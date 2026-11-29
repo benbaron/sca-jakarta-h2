@@ -93,7 +93,7 @@ class SclxBankingSnapshotQueryServiceTest
         }
     }
 
-    private static void seedCompany(
+    static void seedCompany(
             EntityManager em,
             String code,
             String bankName,
@@ -108,6 +108,7 @@ class SclxBankingSnapshotQueryServiceTest
         em.persist(chart);
         company.setActiveChartOfAccounts(chart);
         Account cash = account(chart, "1010", code + " Cash", AccountType.ASSET);
+        cash.setAccountFunction(org.nonprofitbookkeeping.model.AccountFunction.BANK);
         Account income = account(chart, "4100", code + " Income", AccountType.INCOME);
         em.persist(cash);
         em.persist(income);
@@ -137,6 +138,7 @@ class SclxBankingSnapshotQueryServiceTest
         bankAccount.setAccountType("CHECKING");
         bankAccount.setStatementImportFormat(BankingDataFormat.OFX);
         bankAccount.setOpeningBalance(new BigDecimal("1000.0000"));
+        bankAccount.setOpeningDate(LocalDate.of(2026, 6, 30));
         em.persist(bankAccount);
 
         BankImportBatch batch = new BankImportBatch();

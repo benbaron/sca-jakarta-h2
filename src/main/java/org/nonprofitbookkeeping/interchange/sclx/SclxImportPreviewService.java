@@ -122,10 +122,19 @@ public final class SclxImportPreviewService
             List<SclxImportDispositionSelection> dispositionSelections)
     {
         Objects.requireNonNull(source, "source");
+        String sourceName = source.getFileName() == null ? source.toString() : source.getFileName().toString();
+        return previewDocument(sourceName, parser.parse(source, dispositionSelections),
+                mappingSelections, conflictSelections, dispositionSelections);
+    }
+
+    SclxImportPreview previewDocument(String sourceName, SclxParsedDocument document,
+            List<SclxImportMappingSelection> mappingSelections,
+            List<SclxImportConflictSelection> conflictSelections,
+            List<SclxImportDispositionSelection> dispositionSelections)
+    {
         Objects.requireNonNull(mappingSelections, "mappingSelections");
         Objects.requireNonNull(conflictSelections, "conflictSelections");
         Objects.requireNonNull(dispositionSelections, "dispositionSelections");
-        SclxParsedDocument document = parser.parse(source, dispositionSelections);
         List<InterchangeValidationMessage> messages = new ArrayList<>();
         document.compatibilityNotices().forEach(notice -> messages.add(message(
                 notice.blocking() ? InterchangeMessageSeverity.ERROR : InterchangeMessageSeverity.WARNING,
@@ -353,7 +362,6 @@ public final class SclxImportPreviewService
                 extraction.counts().totalEntities(), created,
                 mappedMasterIds.size() + reusedTargetMasters + sourceWins,
                 identical, skipped, warnings, errors);
-        String sourceName = source.getFileName() == null ? source.toString() : source.getFileName().toString();
         InterchangePreview<SclxImportEntityPreview> operation = new InterchangePreview<>(
                 InterchangeFormat.SCLX,
                 InterchangeOperationMode.PREVIEW_ONLY,

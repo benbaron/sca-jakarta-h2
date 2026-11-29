@@ -157,11 +157,19 @@ public final class SclxImportCommitService
             AuthorizationGuard authorizationGuard,
             IntConsumer afterBusinessWrite)
     {
+        this(jpa, companyCodeSupplier, authorizationGuard, afterBusinessWrite,
+                new SclxImportPreviewService(jpa, companyCodeSupplier));
+    }
+
+    SclxImportCommitService(Jpa jpa, Supplier<String> companyCodeSupplier,
+            AuthorizationGuard authorizationGuard, IntConsumer afterBusinessWrite,
+            SclxImportPreviewService previewService)
+    {
         this.jpa = Objects.requireNonNull(jpa, "jpa");
         this.companyCodeSupplier = Objects.requireNonNull(companyCodeSupplier, "companyCodeSupplier");
         this.afterBusinessWrite = Objects.requireNonNull(afterBusinessWrite, "afterBusinessWrite");
         this.authorizationGuard = authorizationGuard;
-        this.previewService = new SclxImportPreviewService(jpa, companyCodeSupplier);
+        this.previewService = Objects.requireNonNull(previewService);
         this.parser = new SclxDocumentParser();
         this.ownership = new CompanyOwnershipService(jpa);
         this.identityService = new InterchangeIdentityService(jpa, ownership);
@@ -216,6 +224,25 @@ public final class SclxImportCommitService
     {
         String commitActor = authoritativeActor(actor);
         Objects.requireNonNull(source, "source");
+        String sourceName = source.getFileName() == null ? source.toString() : source.getFileName().toString();
+        return commit(sourceName, dispositions -> parser.parse(source, dispositions), approvedPreview, commitActor,
+                approvedMappings, approvedExistingCompanyImport, acknowledgedLegacyAllocations, null);
+    }
+
+    SclxImportResult commitCompanyClone(String sourceCompany, SclxParsedDocument snapshot,
+            SclxImportPreview approvedPreview, String actor,
+            java.util.function.Function<EntityManager, Company> createCompany)
+    {
+        return commit(sourceCompany, ignored -> snapshot, approvedPreview, authoritativeActor(actor),
+                false, false, false, Objects.requireNonNull(createCompany));
+    }
+
+    private SclxImportResult commit(String sourceName,
+            java.util.function.Function<List<SclxImportDispositionSelection>, SclxParsedDocument> read,
+            SclxImportPreview approvedPreview, String commitActor,
+            boolean approvedMappings, boolean approvedExistingCompanyImport, boolean acknowledgedLegacyAllocations,
+            java.util.function.Function<EntityManager, Company> createCompany)
+    {
         Objects.requireNonNull(approvedPreview, "approvedPreview");
         List<SclxImportMappingSelection> approvedSelections = approvedPreview.mappings().stream()
                 .filter(value -> value.resolution() == SclxImportMappingRequirement.Resolution.MAPPED)
@@ -227,8 +254,8 @@ public final class SclxImportCommitService
                 .map(value -> new SclxImportConflictSelection(
                         value.entityType(), value.externalId(), value.conflictChoice()))
                 .toList();
-        SclxImportPreview current = previewService.preview(
-                source, approvedSelections, approvedConflictSelections,
+        SclxImportPreview current = previewService.previewDocument(
+                sourceName, read.apply(approvedPreview.dispositions()), approvedSelections, approvedConflictSelections,
                 approvedPreview.dispositions());
         if (!approvedPreview.operation().sourceSha256().equals(current.operation().sourceSha256()))
         {
@@ -264,7 +291,7 @@ public final class SclxImportCommitService
             throw new IllegalStateException(
                     "Approve the nondestructive SCLX import into the existing company before importing.");
         }
-        SclxParsedDocument parsed = parser.parse(source, approvedPreview.dispositions());
+        SclxParsedDocument parsed = read.apply(approvedPreview.dispositions());
         if (!parsed.sha256().equals(current.operation().sourceSha256()))
         {
             throw new IllegalStateException("SCLX source changed while commit validation was running.");
@@ -307,7 +334,8 @@ public final class SclxImportCommitService
             em.getTransaction().begin();
             try
             {
-                Company company = ownership.requireCompany(em, companyCodeSupplier.get());
+                Company company = createCompany == null ? ownership.requireCompany(em, companyCodeSupplier.get())
+                        : createCompany.apply(em);
                 org.nonprofitbookkeeping.service.SupplementalIntegrityService.lock(em, company);
                 if (!company.isActive())
                 {
@@ -408,7 +436,7 @@ public final class SclxImportCommitService
                             "Every governed core, extension, banking, reconciliation, period-close, audit-history, and correction fact was identical; no data changed.");
                 }
                 int writes = policyWrites + categoryWrites;
-                if (!current.targetPopulated())
+                if (!current.targetPopulated() && createCompany == null)
                 {
                     applyOrganization(company, root.path("organization"));
                     afterBusinessWrite.accept(++writes);
@@ -559,10 +587,11 @@ public final class SclxImportCommitService
                 AuditEvent operationAudit = new AuditEvent();
                 operationAudit.setCompany(company);
                 operationAudit.setActor(commitActor);
-                operationAudit.setActionType("SCLX_IMPORTED");
+                operationAudit.setActionType(createCompany == null ? "SCLX_IMPORTED" : "COMPANY_CLONED");
                 operationAudit.setEntityType("Company");
                 operationAudit.setEntityId(String.valueOf(company.getId()));
-                operationAudit.setSummary("Imported governed SCLX active-company business data");
+                operationAudit.setSummary(createCompany == null ? "Imported governed SCLX active-company business data"
+                        : "Created company from reviewed records in " + sourceName);
                 operationAudit.setAfterValue("source=" + current.operation().sourceName()
                         + ",version=" + current.version().externalValue()
                         + ",sha256=" + current.operation().sourceSha256()

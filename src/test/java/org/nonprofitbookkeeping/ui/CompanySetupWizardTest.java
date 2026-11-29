@@ -1,0 +1,97 @@
+package org.nonprofitbookkeeping.ui;
+
+import javafx.application.Platform;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.stage.Stage;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.nonprofitbookkeeping.model.DatabaseSelectionState;
+import org.nonprofitbookkeeping.model.MultiCompanyState;
+import org.nonprofitbookkeeping.persistence.Jpa;
+
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@ResourceLock("ui-service-registry")
+class CompanySetupWizardTest
+{
+    @TempDir Path directory;
+
+    @Test
+    void administrationWizardReviewsBeforeSavingAndRestoresChecklistAfterCompanySelection() throws Exception
+    {
+        FxTestSupport.initToolkitOrSkip();
+        var session = MainWindow.sharedSessionState();
+        var oldDatabase = session.databaseSelection();
+        var oldCompany = session.multiCompany();
+        var oldUser = session.authenticatedUser();
+        Path database = directory.resolve("setup");
+        try (Jpa ignored = new Jpa(database))
+        {
+            session.setDatabaseSelection(new DatabaseSelectionState(database.toString(), List.of(database.toString())));
+            session.setMultiCompany(new MultiCompanyState("DEFAULT", List.of("DEFAULT")));
+            UiServiceRegistry.reconnectToDatabase(database);
+            FxTestSupport.onFx(() ->
+            {
+                Platform.setImplicitExit(false);
+                session.setAuthenticatedUser(UiPermissionTestSessions.admin());
+                var controller = new CompanySessionController(session,
+                        new FileAppStateStore(directory.resolve("state.json")), UiServiceRegistry::companyAdmin);
+                var panel = new AdministrationPanel(controller);
+                var stage = new Stage();
+                try
+                {
+                    stage.setScene(new Scene((javafx.scene.Parent) panel.root(), 820, 530));
+                    stage.show();
+                    var tabs = panel.tabsForTests();
+                    tabs.getSelectionModel().select(tabs.getTabs().stream()
+                            .filter(tab -> tab.getText().equals("Company Setup")).findFirst().orElseThrow());
+                    var root = panel.root();
+                    root.applyCss();
+                    var modes = (ComboBox<?>) root.lookup("#companySetupMode");
+                    assertEquals(List.of("Create from scratch", "Clone an existing company"), modes.getItems());
+                    var next = (Button) root.lookup("#companySetupNext");
+                    next.fire();
+                    ((TextField) root.lookup("#companySetupCode")).setText("WIZARD");
+                    ((TextField) root.lookup("#companySetupName")).setText("Wizard company");
+                    next.fire();
+                    assertTrue(controller.listCompanies().stream().noneMatch(company -> company.code().equals("WIZARD")));
+                    ((Button) root.lookup("#companySetupFinish")).fire();
+                    assertEquals("Saved WIZARD.", ((Label) root.lookup("#companySetupStatus")).getText());
+                    assertTrue(controller.listCompanies().stream().anyMatch(company -> company.code().equals("WIZARD")));
+
+                    // The production company switch recreates open panels before this route is dispatched.
+                    session.setMultiCompany(new MultiCompanyState("WIZARD", List.of("DEFAULT", "WIZARD")));
+                    var rebuilt = new AdministrationPanel(controller);
+                    DrillThroughCoordinator.openPanelWithContext(AppPanelId.SETTINGS, "company-setup:WIZARD");
+                    rebuilt.onPanelShown();
+                    assertEquals("Company Setup", rebuilt.tabsForTests().getSelectionModel().getSelectedItem().getText());
+                    assertFalse(rebuilt.hasUnsavedChanges());
+                    return null;
+                }
+                finally
+                {
+                    stage.close();
+                }
+            });
+        }
+        finally
+        {
+            FxTestSupport.onFx(() ->
+            {
+                session.setDatabaseSelection(oldDatabase);
+                session.setMultiCompany(oldCompany);
+                oldUser.ifPresentOrElse(session::setAuthenticatedUser, session::clearAuthenticatedUser);
+                return null;
+            });
+            UiServiceRegistry.reconnectToDatabase(Path.of(oldDatabase.activeDatabasePath()));
+        }
+    }
+}

@@ -4,7 +4,7 @@ This guide is a quick reference to the current production workspace. For task-ba
 
 ## Company setup and master data
 
-Open **Administration**, then use its **Company Admin** tab for company settings. Use the navigation destinations **Chart of Accounts**, **Funds**, **Budget Categories**, **Payees / Counterparties**, **Merchants**, and **Events / Activities** for maintained master records. Create and search events by name or code in **Events / Activities**. Referenced historical records normally deactivate rather than delete.
+Open **Administration → Company Setup** to create from scratch or clone selected records from another company in the same database. Review any required dependencies before saving. Select the new company on the completion page to use the setup links. Use **Company Admin** to update the profile. Use the navigation destinations **Chart of Accounts**, **Funds**, **Budget Categories**, **Payees / Counterparties**, **Merchants**, and **Events / Activities** for maintained master records. Create and search events by name or code in **Events / Activities**. Referenced historical records normally deactivate rather than delete.
 
 Do not edit H2 directly or maintain event/category/payee/merchant identities in an external spreadsheet. The application saves stable IDs and preserves inactive historical dimensions.
 
@@ -36,7 +36,7 @@ Use **Checks / exceptions…** within Reconcile for delivery, review, Void and R
 
 - **Recognition Assistant** under **PLANNING**: Preview prepaid/deferred proposals, then **Save Selected Recognition**. Preview does not write.
 - **Merchant Settlement Assistant** under **ACCOUNTING**: enter the bank payout, explicit fee and optional evidenced NMR discharge; Preview, then **Save Settlement**. Chargebacks/refunds use Journal correction.
-- **Opening Conversion** under **IMPORT & OVERSIGHT**: inspect opening ledger/register/schedule ties; **Save Conversion Acceptance** records one immutable acceptance fact and creates no balancing entry.
+- **Opening Conversion** under **IMPORT & OVERSIGHT**: prepare balances and supporting records, set the cutover date, then **Preview Conversion**. Fix any blocked checks at their source and preview again. Choose **Continue to acceptance** and **Save Conversion Acceptance** to record the review without posting an entry.
 - **Inventory** under **ASSETS & INVENTORY**: maintain items and preview quantity/value movements. Moving weighted average is authoritative for capitalized stock; expensed supplies remain zero-value inventory facts.
 - **Asset Register** under **ASSETS & INVENTORY**: save acquisitions and governed depreciation/disposal history. Use **Property Custody** to append assignment, confirmation, loan, return, transfer or removal facts; custody-only events do not post accounting.
 

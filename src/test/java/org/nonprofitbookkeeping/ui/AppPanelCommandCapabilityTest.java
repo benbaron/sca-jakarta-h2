@@ -141,18 +141,18 @@ class AppPanelCommandCapabilityTest
             AtomicInteger notifications = new AtomicInteger();
             panel.setCommandCapabilitiesChangedListener(notifications::incrementAndGet);
 
-            panel.tabsForTests().getSelectionModel().select(0);
+            selectAdministrationTab(panel, "Preferences");
             assertEquals(Set.of(AppCommand.SAVE_ACTIVE), panel.commandCapabilities());
 
-            panel.tabsForTests().getSelectionModel().select(1);
+            selectAdministrationTab(panel, "Database Transfer");
             assertEquals(Set.of(), panel.commandCapabilities());
 
-            panel.tabsForTests().getSelectionModel().select(2);
+            selectAdministrationTab(panel, "Company Admin");
             assertEquals(editorCommands(), panel.commandCapabilities());
 
-            panel.tabsForTests().getSelectionModel().select(3);
+            selectAdministrationTab(panel, "Bank Accounts");
             assertEquals(Set.of(AppCommand.POST_VALIDATE), panel.commandCapabilities());
-            panel.tabsForTests().getSelectionModel().select(4);
+            selectAdministrationTab(panel, "User Admin");
             assertEquals(editorCommands(), panel.commandCapabilities());
             panel.usersForTests().tabsForTests().getSelectionModel().select(3);
             assertEquals(Set.of(AppCommand.SAVE_ACTIVE), panel.commandCapabilities());
@@ -162,6 +162,13 @@ class AppPanelCommandCapabilityTest
             assertTrue(notifications.get() >= 4);
             return null;
         });
+    }
+
+    private static void selectAdministrationTab(AdministrationPanel panel, String name)
+    {
+        var tabs = panel.tabsForTests();
+        tabs.getSelectionModel().select(tabs.getTabs().stream()
+                .filter(tab -> name.equals(tab.getText())).findFirst().orElseThrow());
     }
 
     @Test

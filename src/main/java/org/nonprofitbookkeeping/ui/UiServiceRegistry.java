@@ -190,6 +190,12 @@ public final class UiServiceRegistry
         return new PropertyCustodyService(current.jpa(), UiServiceRegistry::activeCompanyCode,
                 current.authorizationGuard());
     }
+    static org.nonprofitbookkeeping.interchange.sclx.CompanyCloneService companyClone()
+    {
+        ServiceBundle current = services();
+        return new org.nonprofitbookkeeping.interchange.sclx.CompanyCloneService(current.jpa(), current.authorizationGuard());
+    }
+
     public static CompanyAdminService companyAdmin() { return services().companyAdmin(); }
     public static CompanyOwnershipService companyOwnership()
     {

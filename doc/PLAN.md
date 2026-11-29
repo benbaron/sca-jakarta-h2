@@ -1,17 +1,49 @@
 ---
-plan_version: 567
+plan_version: 568
 active_phase: P27
-active_slice: P27-C27
+active_slice: P27-C28
 active_status: VERIFYING
-active_branch: codex/P27-C27-unified-events
-active_pull_request: 453
-active_head: af4a2314bb65471a61d7ef043280bfb0fd22abc7
-next_action: "Verify unified event navigation, retained drafts, permissions, overflow and Import return."
+active_branch: codex/P27-C28-company-setup-wizard
+active_pull_request: 454
+active_head: 027215ad45eae7a79e4123e85587a48a2f92b44d
+next_action: "Check the latest Maven PR Tests run for draft #454 and record the full verification result."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C27 Unified Events / Activities workspace
+### P27-C28 Company Setup wizard
+
+Administration → Company Setup provides a new-company profile workflow and
+optional cloning within the open database. Clone review identifies required
+records before one atomic write. Journal, bank statements, reconciliation and
+period-close history have separate choices. Setup-only copies reset chart and
+bank opening amounts and bank opening dates. Source authorization is checked
+for review and create.
+The wizard reuses the existing company snapshot validation and record writer in
+memory. It has no SCLX file step. The Word manual now documents both paths and
+its revised instructions rendered successfully. The focused native JavaFX and H2
+gate passed five cases with no failures, errors or skips. The draft is
+[PR #454](https://github.com/benbaron/sca-jakarta-h2/pull/454).
+Owner check: create from scratch, select the new company, open the setup links, then try a clone with Journal
+enabled and reconciliation disabled. The source and target must stay independent.
+
+Opening Conversion now guides preparation, cutover date, review and acceptance
+as its own wizard. Preparation links open the normal setup editors. Readiness
+checks, content fingerprint and immutable acceptance are unchanged. Going back
+and changing the date invalidates the review. The focused native and financial
+gate passed 14 cases with no failures, errors or skips. The wizard creates no ledger
+entries and does not close a period. Owner check: open Opening Conversion,
+follow the preparation links, preview a date before a configured bank opening,
+confirm acceptance stays disabled, then correct the cutoff and review again.
+
+Adding a tab exposed a numeric position in the Administration command test.
+The test now selects tabs by their displayed names. The focused recheck passed
+seven cases. The superseded full display run was stopped after that failure.
+The native CI route list includes the new Company Setup wizard test. The combined
+wizard, authorization, period-date and accounting gate passed 25 cases without
+failures, errors or skips. Full verification of the latest head remains pending.
+
+### P27-C27 Unified Events / Activities workspace — merged in #453
 
 Accounting and Manage Events share one workspace and hand off stable Activity
 IDs. Accounting keeps its date/fund filters, read-only queries and Journal
