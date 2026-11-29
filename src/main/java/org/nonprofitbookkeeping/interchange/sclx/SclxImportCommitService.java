@@ -226,7 +226,7 @@ public final class SclxImportCommitService
         Objects.requireNonNull(source, "source");
         String sourceName = source.getFileName() == null ? source.toString() : source.getFileName().toString();
         return commit(sourceName, dispositions -> parser.parse(source, dispositions), approvedPreview, commitActor,
-                approvedMappings, approvedExistingCompanyImport, acknowledgedLegacyAllocations, null);
+                approvedMappings, approvedExistingCompanyImport, acknowledgedLegacyAllocations, null, true);
     }
 
     SclxImportResult commitCompanyClone(String sourceCompany, SclxParsedDocument snapshot,
@@ -234,14 +234,20 @@ public final class SclxImportCommitService
             java.util.function.Function<EntityManager, Company> createCompany)
     {
         return commit(sourceCompany, ignored -> snapshot, approvedPreview, authoritativeActor(actor),
-                false, false, false, Objects.requireNonNull(createCompany));
+                false, false, false, Objects.requireNonNull(createCompany), false);
+    }
+
+    SclxImportResult commitSetupData(String sourceName, SclxParsedDocument document, SclxImportPreview review)
+    {
+        return commit(sourceName, ignored -> document, review, authoritativeActor(null),
+                false, true, false, null, false);
     }
 
     private SclxImportResult commit(String sourceName,
             java.util.function.Function<List<SclxImportDispositionSelection>, SclxParsedDocument> read,
             SclxImportPreview approvedPreview, String commitActor,
             boolean approvedMappings, boolean approvedExistingCompanyImport, boolean acknowledgedLegacyAllocations,
-            java.util.function.Function<EntityManager, Company> createCompany)
+            java.util.function.Function<EntityManager, Company> createCompany, boolean applyCompanyProfile)
     {
         Objects.requireNonNull(approvedPreview, "approvedPreview");
         List<SclxImportMappingSelection> approvedSelections = approvedPreview.mappings().stream()
@@ -436,7 +442,7 @@ public final class SclxImportCommitService
                             "Every governed core, extension, banking, reconciliation, period-close, audit-history, and correction fact was identical; no data changed.");
                 }
                 int writes = policyWrites + categoryWrites;
-                if (!current.targetPopulated() && createCompany == null)
+                if (!current.targetPopulated() && applyCompanyProfile)
                 {
                     applyOrganization(company, root.path("organization"));
                     afterBusinessWrite.accept(++writes);

@@ -193,7 +193,13 @@ public final class AdministrationPanel implements AppPanel
     {
         String context = DrillThroughCoordinator.consumeContext(AppPanelId.SETTINGS);
         String prefix = "company-setup:";
-        if (context.startsWith(prefix))
+        if ("company-setup:return".equals(context)) tabs.getSelectionModel().select(companySetupTab);
+        else if ("company-setup:cancel".equals(context))
+        {
+            tabs.getTabs().stream().filter(tab -> tab.getUserData() == companies)
+                    .findFirst().ifPresent(tabs.getSelectionModel()::select);
+        }
+        else if (context.startsWith(prefix))
         {
             String code = context.substring(prefix.length());
             if (code.equalsIgnoreCase(CoaJsonReviewPane.Scope.current().company()))

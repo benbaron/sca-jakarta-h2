@@ -1,17 +1,33 @@
 ---
-plan_version: 569
+plan_version: 570
 active_phase: P27
-active_slice: P27-C29
+active_slice: P27-C30
 active_status: VERIFYING
-active_branch: codex/P27-C29-company-setup-next
-active_pull_request: 455
-active_head: 71c37c7d2e8e76d8656fec0d8f49f654c56afc5c
-next_action: "Verify the fresh database login and wizard role transitions on PR #455."
+active_branch: codex/P27-C30-guided-company-setup
+active_pull_request: null
+active_head: null
+next_action: "Verify wizard page returns and six section JSON round trips, then verify the draft PR."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C29 Company Setup Next button
+### P27-C30 Guided Company Setup and workspace JSON
+
+Company Setup subclasses a common Wizard frame. After creation and selection,
+each master-data area has a page with instructions and an editor link. The
+production workspace keeps the exact originating page for Return to Wizard.
+The last page offers Finish. Cancel stops the guided walk without reversing
+business writes already made in the normal editors.
+
+Funds, Payees / Counterparties, Merchants, Banking, Events / Activities and
+Budget Categories export and review scoped SCLX JSON from each workspace.
+Banking includes linked ledger definitions and their chart and parent
+relationships. Section imports preserve the target profile and use the existing
+validation, authorization, reviewed-source check and atomic writer.
+Owner check: open every editor from the wizard and use Return to Wizard, then
+export and re-import a setup section in a test company.
+
+### P27-C29 Company Setup Next button — merged in #455
 
 Remove the company administration gate from draft navigation. A standing
 message explains why a Manager or Administrator is needed for clone review and

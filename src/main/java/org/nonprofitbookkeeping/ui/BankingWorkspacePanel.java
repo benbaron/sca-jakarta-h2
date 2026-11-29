@@ -464,6 +464,7 @@ public final class BankingWorkspacePanel implements AppPanel
             }
             else
             {
+                if ("banking:accounts".equals(context)) pages.getSelectionModel().select(0);
                 if ("banking:reconcile".equals(context))
                 {
                     pages.getSelectionModel().select(2);
