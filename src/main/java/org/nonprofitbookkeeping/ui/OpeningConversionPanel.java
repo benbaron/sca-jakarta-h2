@@ -160,7 +160,8 @@ public final class OpeningConversionPanel implements AppPanel
                 status.setText("");
                 page.getChildren().addAll(
                         instructions("Use this wizard when you bring opening balances or outstanding items from another bookkeeping system. An empty company can skip conversion."),
-                        instructions("In Chart of Accounts, enter the opening balances from your old trial balance. In Banking, enter each linked account’s opening date and amount to match its ledger account. Bring over any supporting open items, fixed assets and inventory that apply."),
+                        instructions("In Chart of Accounts, use each account’s Opening balance field to enter the amount from your old trial balance."),
+                        instructions("In Banking → Accounts → Bank / account settings, enter each linked account’s Opening date and Opening balance. Match each amount to its ledger account. Bring over any supporting open items, fixed assets and inventory that apply."),
                         new FlowPane(8, 6, destination("Chart of Accounts", AppPanelId.CHART_OF_ACCOUNTS),
                                 destination("Banking", AppPanelId.BANKING),
                                 destination("Journal", AppPanelId.JOURNAL_PANE),

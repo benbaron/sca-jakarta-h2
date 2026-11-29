@@ -191,6 +191,11 @@ public final class CompanyCloneService
             {
                 ((ObjectNode) account).put("openingBalance", "0.00");
             }
+            for (var account : ext.path("bankConfiguration").path("accounts"))
+            {
+                ((ObjectNode) account).put("openingBalance", 0);
+                ((ObjectNode) account).putNull("openingDate");
+            }
         }
     }
 

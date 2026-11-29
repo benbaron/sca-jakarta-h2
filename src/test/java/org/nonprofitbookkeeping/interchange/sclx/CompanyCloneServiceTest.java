@@ -86,6 +86,13 @@ class CompanyCloneServiceTest
                 em.getTransaction().commit();
             }
             var service = service(jpa, ReservedSecurityRole.ADMIN, "SOURCE");
+            var setup = service.finish(service.review("SOURCE", company("BANK_SETUP"), Set.of(BANKS), "SOURCE"));
+            assertTrue(setup.committed(), () -> setup.messages().toString());
+            assertEquals(0, transactionCount(jpa, "BANK_SETUP"));
+            var setupSnapshot = new SclxCoreSnapshotQueryService(jpa, () -> "BANK_SETUP").query(Instant.now());
+            var setupBank = SclxBankConfigurationExtension.data(setupSnapshot.extensions()).accounts().get(0);
+            assertEquals(0, setupBank.openingBalance().signum());
+            assertNull(setupBank.openingDate());
             for (var selection : java.util.Map.of("STATEMENTS", STATEMENTS, "RECONCILED", RECONCILIATION).entrySet())
             {
                 var draft = service.review("SOURCE", company(selection.getKey()), Set.of(selection.getValue()), "SOURCE");

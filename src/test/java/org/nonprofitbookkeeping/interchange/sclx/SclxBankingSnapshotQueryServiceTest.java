@@ -138,6 +138,7 @@ class SclxBankingSnapshotQueryServiceTest
         bankAccount.setAccountType("CHECKING");
         bankAccount.setStatementImportFormat(BankingDataFormat.OFX);
         bankAccount.setOpeningBalance(new BigDecimal("1000.0000"));
+        bankAccount.setOpeningDate(LocalDate.of(2026, 6, 30));
         em.persist(bankAccount);
 
         BankImportBatch batch = new BankImportBatch();
