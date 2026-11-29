@@ -4,9 +4,9 @@ active_phase: P27
 active_slice: P27-C28
 active_status: VERIFYING
 active_branch: codex/P27-C28-company-setup-wizard
-active_pull_request: null
-active_head: null
-next_action: "Run focused wizard and clone tests, then run the full clean verify gate and open the draft PR."
+active_pull_request: 454
+active_head: 4b3c3e55a3137ac6e186bc9b66396b6db240a63f
+next_action: "Review the local clean verify result and GitHub Maven PR Tests for draft #454."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -18,7 +18,12 @@ optional cloning within the open database. Clone review identifies required
 records before one atomic write. Journal, bank statements, reconciliation and
 period-close history have separate choices. Opening balances are reset for
 setup-only chart copies. Source authorization is checked for review and create.
-The Word manual now documents both paths. Owner check: create from scratch,
+The wizard reuses the existing company snapshot validation and record writer in
+memory. It has no SCLX file step. The Word manual now documents both paths and
+its revised instructions rendered successfully. The focused native JavaFX and H2
+gate passed five cases with no failures, errors or skips. The draft is
+[PR #454](https://github.com/benbaron/sca-jakarta-h2/pull/454).
+Owner check: create from scratch,
 select the new company, open the setup links, then try a clone with Journal
 enabled and reconciliation disabled. The source and target must stay independent.
 
