@@ -21,6 +21,8 @@ public final class AdministrationPanel implements AppPanel
     private final SettingsPanel settings;
     private final DatabaseTransferPanel transfers;
     private final CompanyAdminPanel companies;
+    private final CompanySetupWizard companySetup;
+    private final Tab companySetupTab;
     private final CompanyBankAccountsSummaryPanel bankAccounts;
     private final CompanyOwnershipDiagnosticsPanel ownershipDiagnostics;
     private final UserAdminPanel users;
@@ -62,6 +64,8 @@ public final class AdministrationPanel implements AppPanel
         settings = new SettingsPanel(MainWindow.sharedSessionState(), companyController, stateStore);
         transfers = new DatabaseTransferPanel(databaseTransferActions);
         companies = new CompanyAdminPanel(companyController);
+        companySetup = new CompanySetupWizard(companyController);
+        companySetupTab = tab("Company Setup", companySetup);
         bankAccounts = new CompanyBankAccountsSummaryPanel();
         ownershipDiagnostics = new CompanyOwnershipDiagnosticsPanel();
         users = new UserAdminPanel();
@@ -70,6 +74,7 @@ public final class AdministrationPanel implements AppPanel
                 tab("Preferences", settings),
                 tab("Database Transfer", transfers),
                 tab("Company Admin", companies),
+                companySetupTab,
                 tab("Bank Accounts", bankAccounts),
                 tab("User Admin", users),
                 tab("Company Ownership Diagnostics", ownershipDiagnostics),
@@ -81,7 +86,11 @@ public final class AdministrationPanel implements AppPanel
                 .forEach(panel -> panel.setCommandCapabilitiesChangedListener(
                         this::notifyCommandCapabilitiesChanged));
         tabs.getSelectionModel().selectedItemProperty().addListener(
-                (observable, oldTab, newTab) -> notifyCommandCapabilitiesChanged());
+                (observable, oldTab, newTab) ->
+                {
+                    if (newTab != null && newTab.getUserData() instanceof CompanySetupWizard wizard) wizard.onPanelShown();
+                    notifyCommandCapabilitiesChanged();
+                });
         root.setCenter(tabs);
     }
 
@@ -182,6 +191,17 @@ public final class AdministrationPanel implements AppPanel
     @Override
     public void onPanelShown()
     {
+        String context = DrillThroughCoordinator.consumeContext(AppPanelId.SETTINGS);
+        String prefix = "company-setup:";
+        if (context.startsWith(prefix))
+        {
+            String code = context.substring(prefix.length());
+            if (code.equalsIgnoreCase(CoaJsonReviewPane.Scope.current().company()))
+            {
+                companySetup.complete(code);
+                tabs.getSelectionModel().select(companySetupTab);
+            }
+        }
         AppPanel selected = selectedPanel();
         if (selected != null)
         {

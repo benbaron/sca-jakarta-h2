@@ -251,6 +251,26 @@ public class CompanyAdminService
                 null);
     }
 
+    /** Creates a company in a caller-owned setup transaction. */
+    public Company createForSetup(EntityManager em, CompanyCommand command, String activeCompanyCode)
+    {
+        if (!em.getTransaction().isActive() || command.id() != null)
+        {
+            throw new IllegalArgumentException("Company setup requires a new company and an active transaction.");
+        }
+        ServiceAuthorization.require(authorizationGuard, ApplicationPermission.COMPANY_ADMIN,
+                activeCompanyCode, "create company");
+        CompanyCommand clean = validate(command);
+        ensureUniqueCode(em, clean.code(), null);
+        Company company = new Company();
+        writeProfile(company, clean);
+        em.persist(company);
+        em.flush();
+        SecurityBootstrapService.ensureDefaultAssignmentsIfInitialized(em, company);
+        em.flush();
+        return company;
+    }
+
     /** Creates or updates a company by stable ID in one transaction. */
     public CompanyView save(CompanyCommand command, String currentActiveCompanyCode)
     {
@@ -292,17 +312,7 @@ public class CompanyAdminService
                     renameCompanyCodeReferences(em, company.getCode(), clean.code());
                 }
 
-                company.setCode(clean.code());
-                company.setDisplayName(clean.displayName());
-                company.setLegalName(blankToNull(clean.legalName()));
-                company.setBranchType(blankToNull(clean.branchType()));
-                company.setParentOrganization(blankToNull(clean.parentOrganization()));
-                company.setEin(blankToNull(clean.ein()));
-                company.setActive(clean.active());
-                company.setFiscalYearStartMonth(clean.fiscalYearStartMonth());
-                company.setFiscalYearStartDay(clean.fiscalYearStartDay());
-                company.setDefaultCurrency(clean.defaultCurrency());
-                company.touchUpdatedAt();
+                writeProfile(company, clean);
                 if (creating)
                 {
                     em.persist(company);
@@ -335,6 +345,21 @@ public class CompanyAdminService
             Company company = em.find(Company.class, companyId);
             return company == null ? null : company.getCode();
         }
+    }
+
+    private static void writeProfile(Company company, CompanyCommand clean)
+    {
+        company.setCode(clean.code());
+        company.setDisplayName(clean.displayName());
+        company.setLegalName(blankToNull(clean.legalName()));
+        company.setBranchType(blankToNull(clean.branchType()));
+        company.setParentOrganization(blankToNull(clean.parentOrganization()));
+        company.setEin(blankToNull(clean.ein()));
+        company.setActive(clean.active());
+        company.setFiscalYearStartMonth(clean.fiscalYearStartMonth());
+        company.setFiscalYearStartDay(clean.fiscalYearStartDay());
+        company.setDefaultCurrency(clean.defaultCurrency());
+        company.touchUpdatedAt();
     }
 
     private static void enforceActiveLifecycle(
@@ -419,7 +444,7 @@ public class CompanyAdminService
                 .findFirst();
     }
 
-    private static CompanyCommand validate(CompanyCommand command)
+    public static CompanyCommand validate(CompanyCommand command)
     {
         Objects.requireNonNull(command, "command");
         String code = normalizeCode(command.code());

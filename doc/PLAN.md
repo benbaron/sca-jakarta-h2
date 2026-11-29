@@ -1,17 +1,28 @@
 ---
-plan_version: 567
+plan_version: 568
 active_phase: P27
-active_slice: P27-C27
+active_slice: P27-C28
 active_status: VERIFYING
-active_branch: codex/P27-C27-unified-events
-active_pull_request: 453
-active_head: af4a2314bb65471a61d7ef043280bfb0fd22abc7
-next_action: "Verify unified event navigation, retained drafts, permissions, overflow and Import return."
+active_branch: codex/P27-C28-company-setup-wizard
+active_pull_request: null
+active_head: null
+next_action: "Run focused wizard and clone tests, then run the full clean verify gate and open the draft PR."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C27 Unified Events / Activities workspace
+### P27-C28 Company Setup wizard
+
+Administration → Company Setup provides a new-company profile workflow and
+optional cloning within the open database. Clone review identifies required
+records before one atomic write. Journal, bank statements, reconciliation and
+period-close history have separate choices. Opening balances are reset for
+setup-only chart copies. Source authorization is checked for review and create.
+The Word manual now documents both paths. Owner check: create from scratch,
+select the new company, open the setup links, then try a clone with Journal
+enabled and reconciliation disabled. The source and target must stay independent.
+
+### P27-C27 Unified Events / Activities workspace — merged in #453
 
 Accounting and Manage Events share one workspace and hand off stable Activity
 IDs. Accounting keeps its date/fund filters, read-only queries and Journal
