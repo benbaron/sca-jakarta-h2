@@ -4,9 +4,9 @@ active_phase: P27
 active_slice: P27-C30
 active_status: VERIFYING
 active_branch: codex/P27-C30-guided-company-setup
-active_pull_request: null
-active_head: null
-next_action: "Verify wizard page returns and six section JSON round trips, then verify the draft PR."
+active_pull_request: 456
+active_head: 1af84357cb8ac79ffe82be19a61904354f4d23ee
+next_action: "Finish local clean verification and GitHub checks on draft PR #456."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -24,6 +24,7 @@ Budget Categories export and review scoped SCLX JSON from each workspace.
 Banking includes linked ledger definitions and their chart and parent
 relationships. Section imports preserve the target profile and use the existing
 validation, authorization, reviewed-source check and atomic writer.
+The focused gate passed eight cases with no failures, errors, or skips.
 Owner check: open every editor from the wizard and use Return to Wizard, then
 export and re-import a setup section in a test company.
 
