@@ -1,17 +1,25 @@
 ---
-plan_version: 568
+plan_version: 569
 active_phase: P27
-active_slice: P27-C28
+active_slice: P27-C29
 active_status: VERIFYING
-active_branch: codex/P27-C28-company-setup-wizard
-active_pull_request: 454
-active_head: 027215ad45eae7a79e4123e85587a48a2f92b44d
-next_action: "Check the latest Maven PR Tests run for draft #454 and record the full verification result."
+active_branch: codex/P27-C29-company-setup-next
+active_pull_request: null
+active_head: null
+next_action: "Verify both start choices as an Accountant and confirm that creation requires a Manager or Administrator."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C28 Company Setup wizard
+### P27-C29 Company Setup Next button
+
+Remove the company administration gate from draft navigation. A standing
+message explains why a Manager or Administrator is needed for clone review and
+creation. Existing service permission checks still govern both actions.
+The JavaFX regression exercises both start choices, the missing-source message,
+the disabled creation action for an Accountant, and saving as a Manager.
+
+### P27-C28 Company Setup wizard — merged in #454
 
 Administration → Company Setup provides a new-company profile workflow and
 optional cloning within the open database. Clone review identifies required

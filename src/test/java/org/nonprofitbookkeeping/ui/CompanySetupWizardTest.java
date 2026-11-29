@@ -13,9 +13,11 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 import org.nonprofitbookkeeping.model.DatabaseSelectionState;
 import org.nonprofitbookkeeping.model.MultiCompanyState;
 import org.nonprofitbookkeeping.persistence.Jpa;
+import org.nonprofitbookkeeping.service.ReservedSecurityRole;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -41,7 +43,8 @@ class CompanySetupWizardTest
             FxTestSupport.onFx(() ->
             {
                 Platform.setImplicitExit(false);
-                session.setAuthenticatedUser(UiPermissionTestSessions.admin());
+                session.setAuthenticatedUser(UiPermissionTestSessions.session(
+                        Set.of(ReservedSecurityRole.ACCOUNTANT)));
                 var controller = new CompanySessionController(session,
                         new FileAppStateStore(directory.resolve("state.json")), UiServiceRegistry::companyAdmin);
                 var panel = new AdministrationPanel(controller);
@@ -58,12 +61,37 @@ class CompanySetupWizardTest
                     var modes = (ComboBox<?>) root.lookup("#companySetupMode");
                     assertEquals(List.of("Create from scratch", "Clone an existing company"), modes.getItems());
                     var next = (Button) root.lookup("#companySetupNext");
+                    assertTrue(root.lookup("#companySetupPermissionMessage").isVisible());
+                    modes.getSelectionModel().select(1);
+                    assertFalse(next.isDisabled());
+                    next.fire();
+                    assertTrue(((Label) root.lookup("#companySetupStatus")).getText().contains("Select a source"));
+                    ((ComboBox<?>) root.lookup("#companySetupSource")).getSelectionModel().selectFirst();
+                    next.fire();
+                    ((TextField) root.lookup("#companySetupCode")).setText("CLONE");
+                    ((TextField) root.lookup("#companySetupName")).setText("Clone draft");
+                    next.fire();
+                    next.fire();
+                    assertTrue(((Label) root.lookup("#companySetupStatus")).getText().contains("Manager or Administrator"));
+                    var back = (Button) root.lookup("#companySetupBack");
+                    back.fire();
+                    back.fire();
+
+                    modes.getSelectionModel().selectFirst();
+                    assertFalse(next.isDisabled());
                     next.fire();
                     ((TextField) root.lookup("#companySetupCode")).setText("WIZARD");
                     ((TextField) root.lookup("#companySetupName")).setText("Wizard company");
                     next.fire();
                     assertTrue(controller.listCompanies().stream().noneMatch(company -> company.code().equals("WIZARD")));
-                    ((Button) root.lookup("#companySetupFinish")).fire();
+                    var finish = (Button) root.lookup("#companySetupFinish");
+                    assertTrue(finish.isDisabled());
+                    finish.fire();
+                    assertTrue(controller.listCompanies().stream().noneMatch(company -> company.code().equals("WIZARD")));
+                    session.setAuthenticatedUser(UiPermissionTestSessions.manager());
+                    assertFalse(root.lookup("#companySetupPermissionMessage").isVisible());
+                    assertFalse(finish.isDisabled());
+                    finish.fire();
                     assertEquals("Saved WIZARD.", ((Label) root.lookup("#companySetupStatus")).getText());
                     assertTrue(controller.listCompanies().stream().anyMatch(company -> company.code().equals("WIZARD")));
 
