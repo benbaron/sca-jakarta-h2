@@ -13,6 +13,8 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 import org.nonprofitbookkeeping.model.DatabaseSelectionState;
 import org.nonprofitbookkeeping.model.MultiCompanyState;
 import org.nonprofitbookkeeping.persistence.Jpa;
+import org.nonprofitbookkeeping.service.AuthenticationService;
+import org.nonprofitbookkeeping.service.LoginAccountView;
 import org.nonprofitbookkeeping.service.ReservedSecurityRole;
 
 import java.nio.file.Path;
@@ -25,6 +27,36 @@ import static org.junit.jupiter.api.Assertions.*;
 class CompanySetupWizardTest
 {
     @TempDir Path directory;
+
+    @Test
+    void freshDatabaseLoginIdentifiesDefaultCompanyAndSetupAccounts()
+    {
+        FxTestSupport.initToolkitOrSkip();
+        try (Jpa jpa = new Jpa(directory.resolve("fresh-login")))
+        {
+            var authentication = new AuthenticationService(jpa);
+            FxTestSupport.onFx(() ->
+            {
+                var loginSession = new UiSessionState();
+                var login = new AuthenticationPane(loginSession, () -> authentication, () -> {});
+                var root = login.root();
+                var help = (Label) root.lookup("#authenticationCompanySetupHelp");
+                assertTrue(help.getText().contains("(ADMIN, MANAGER)"), help::getText);
+                assertTrue(help.getText().contains("Administration → Company Setup"));
+                assertEquals("Sign in to Default Company (DEFAULT).",
+                        ((Label) root.lookup("#authenticationCompanyMessage")).getText());
+                var accounts = (ComboBox<?>) root.lookup("#authenticationAccountSelector");
+                var manager = accounts.getItems().stream().map(LoginAccountView.class::cast)
+                        .filter(item -> "MANAGER".equals(item.username())).findFirst().orElseThrow();
+                accounts.getSelectionModel().select(accounts.getItems().indexOf(manager));
+                ((Button) root.lookup("#authenticationLoginButton")).fire();
+                var signedIn = loginSession.authenticatedUser().orElseThrow();
+                assertEquals("DEFAULT", signedIn.companyCode());
+                assertTrue(signedIn.effectiveRoles().contains(ReservedSecurityRole.MANAGER));
+                return null;
+            });
+        }
+    }
 
     @Test
     void administrationWizardReviewsBeforeSavingAndRestoresChecklistAfterCompanySelection() throws Exception

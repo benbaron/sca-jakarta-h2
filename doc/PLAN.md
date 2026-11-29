@@ -4,9 +4,9 @@ active_phase: P27
 active_slice: P27-C29
 active_status: VERIFYING
 active_branch: codex/P27-C29-company-setup-next
-active_pull_request: null
-active_head: null
-next_action: "Verify both start choices as an Accountant and confirm that creation requires a Manager or Administrator."
+active_pull_request: 455
+active_head: 71c37c7d2e8e76d8656fec0d8f49f654c56afc5c
+next_action: "Verify the fresh database login and wizard role transitions on PR #455."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -18,6 +18,10 @@ message explains why a Manager or Administrator is needed for clone review and
 creation. Existing service permission checks still govern both actions.
 The JavaFX regression exercises both start choices, the missing-source message,
 the disabled creation action for an Accountant, and saving as a Manager.
+The sign-in screen identifies Default Company on a fresh database and lists the
+accounts whose effective roles allow setup in the current company. Login still
+authenticates normally before any setup work. The Word manual documents the
+starting company and roles. Preview and creation checks remain authoritative.
 
 ### P27-C28 Company Setup wizard — merged in #454
 

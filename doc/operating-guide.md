@@ -4,7 +4,7 @@ This guide is a quick reference to the current production workspace. For task-ba
 
 ## Company setup and master data
 
-Open **Administration → Company Setup** to create from scratch or clone selected records from another company in the same database. Review any required dependencies before saving. Select the new company on the completion page to use the setup links. Use **Company Admin** to update the profile. Use the navigation destinations **Chart of Accounts**, **Funds**, **Budget Categories**, **Payees / Counterparties**, **Merchants**, and **Events / Activities** for maintained master records. Create and search events by name or code in **Events / Activities**. Referenced historical records normally deactivate rather than delete.
+For a fresh database, sign in to **Default Company (DEFAULT)** using **ADMIN** or **MANAGER**. The sign-in screen identifies accounts eligible for Company Setup in the current company. Open **Administration → Company Setup** to create from scratch or clone selected records from another company in the same database. Review any required dependencies before saving. Select the new company on the completion page to use the setup links. Use **Company Admin** to update the profile. Use the navigation destinations **Chart of Accounts**, **Funds**, **Budget Categories**, **Payees / Counterparties**, **Merchants**, and **Events / Activities** for maintained master records. Create and search events by name or code in **Events / Activities**. Referenced historical records normally deactivate rather than delete.
 
 Do not edit H2 directly or maintain event/category/payee/merchant identities in an external spreadsheet. The application saves stable IDs and preserves inactive historical dimensions.
 
