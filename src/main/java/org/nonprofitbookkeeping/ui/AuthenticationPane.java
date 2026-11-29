@@ -12,7 +12,9 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import org.nonprofitbookkeeping.service.ApplicationPermission;
 import org.nonprofitbookkeeping.service.AuthenticationService;
+import org.nonprofitbookkeeping.service.AuthorizationPolicy;
 import org.nonprofitbookkeeping.service.LoginAccountView;
 import org.nonprofitbookkeeping.service.SecurityBootstrapStatus;
 
@@ -29,6 +31,7 @@ final class AuthenticationPane
     private final Label roles = new Label();
     private final Label status = new Label();
     private final Label bootstrapMessage = new Label();
+    private final Label companySetupHelp = new Label();
     private final Button login = new Button("Login");
     private final Button adopt = new Button("Adopt Existing Matching Accounts");
 
@@ -55,6 +58,7 @@ final class AuthenticationPane
 
     void refresh()
     {
+        companySetupHelp.setText("");
         try
         {
             AuthenticationService authentication = authenticationSupplier.get();
@@ -72,10 +76,20 @@ final class AuthenticationPane
             }
             adopt.setVisible(false);
             adopt.setManaged(false);
-            bootstrapMessage.setText("Security accounts are ready for "
-                    + session.multiCompany().activeCompanyCode() + ".");
+            String companyCode = session.multiCompany().activeCompanyCode();
+            bootstrapMessage.setText("DEFAULT".equalsIgnoreCase(companyCode)
+                    ? "Sign in to Default Company (DEFAULT)."
+                    : "Sign in to company " + companyCode + ".");
             Long selectedId = account.getValue() == null ? null : account.getValue().userId();
-            account.getItems().setAll(authentication.loginAccounts(session.multiCompany().activeCompanyCode()));
+            account.getItems().setAll(authentication.loginAccounts(companyCode));
+            var setupAccounts = account.getItems().stream()
+                    .filter(item -> AuthorizationPolicy.allows(item.effectiveRoles(), ApplicationPermission.COMPANY_ADMIN))
+                    .map(LoginAccountView::username)
+                    .toList();
+            companySetupHelp.setText(setupAccounts.isEmpty()
+                    ? "Company Setup requires a Manager or Administrator. No account listed has that role in this company."
+                    : "To create or clone a company, sign in with a Manager or Administrator account ("
+                            + String.join(", ", setupAccounts) + "), then open Administration → Company Setup.");
             if (selectedId != null)
             {
                 account.getItems().stream()
@@ -108,6 +122,10 @@ final class AuthenticationPane
         title.getStyleClass().add("panel-title");
         account.setTooltip(new javafx.scene.control.Tooltip("Choose an account for this company; leave Password blank if none is set."));
         bootstrapMessage.setWrapText(true);
+        bootstrapMessage.setId("authenticationCompanyMessage");
+        companySetupHelp.setId("authenticationCompanySetupHelp");
+        companySetupHelp.setWrapText(true);
+        companySetupHelp.managedProperty().bind(companySetupHelp.textProperty().isNotEmpty());
         roles.setWrapText(true);
         status.setWrapText(true);
 
@@ -134,6 +152,7 @@ final class AuthenticationPane
         root.getChildren().setAll(
                 title,
                 bootstrapMessage,
+                companySetupHelp,
                 form,
                 new HBox(8, login, adopt),
                 status);

@@ -1,5 +1,6 @@
 package org.nonprofitbookkeeping.ui;
 
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.*;
@@ -21,12 +22,16 @@ import java.util.function.Supplier;
 /** Inline company setup within Administration. Leaving its steps retains the draft. */
 final class CompanySetupWizard implements AppPanel
 {
+    private static final String PERMISSION_MESSAGE =
+            "A Manager or Administrator must review a clone or create a company.";
+
     private final CompanySessionController companies;
     private final VBox content = new VBox(10);
     private final ScrollPane root = new ScrollPane(content);
     private final VBox page = new VBox(8);
     private final Label stepTitle = new Label();
     private final Label status = new Label();
+    private final SimpleBooleanProperty reviewBlocked = new SimpleBooleanProperty();
     private final ComboBox<String> mode = new ComboBox<>();
     private final ComboBox<CompanyView> source = new ComboBox<>();
     private final TextField code = new TextField();
@@ -89,15 +94,21 @@ final class CompanySetupWizard implements AppPanel
         {
             field.textProperty().addListener((o, a, b) -> markDraft());
         }
+        back.setId("companySetupBack");
         back.setOnAction(event -> { step = step == 3 && !cloning() ? 1 : step - 1; review = null; render(); });
         next.setId("companySetupNext");
         next.setOnAction(event -> advance());
         finish.setId("companySetupFinish");
         finish.setOnAction(event -> finish());
         restart.setOnAction(event -> restart());
-        UiPermissionGate.gate(next, ApplicationPermission.COMPANY_ADMIN, "Prepare a new company");
-        UiPermissionGate.gate(finish, ApplicationPermission.COMPANY_ADMIN, "Create a company");
-        content.getChildren().addAll(stepTitle, page, new FlowPane(8, 6, back, next, finish, restart), status);
+        var denied = UiPermissionGate.deniedProperty(ApplicationPermission.COMPANY_ADMIN);
+        finish.disableProperty().bind(denied.or(reviewBlocked));
+        Label permissionMessage = label(PERMISSION_MESSAGE);
+        permissionMessage.setId("companySetupPermissionMessage");
+        permissionMessage.visibleProperty().bind(denied);
+        permissionMessage.managedProperty().bind(permissionMessage.visibleProperty());
+        content.getChildren().addAll(stepTitle, page, new FlowPane(8, 6, back, next, finish, restart),
+                permissionMessage, status);
         render();
     }
 
@@ -186,7 +197,7 @@ final class CompanySetupWizard implements AppPanel
         show(finish, step == 3);
         show(restart, step > 0 || dirty);
         finish.setText(cloning() ? "Clone company" : "Create company");
-        finish.setDisable(review != null && review.preview().hasBlockingErrors());
+        reviewBlocked.set(review != null && review.preview().hasBlockingErrors());
         root.setVvalue(0);
     }
 
@@ -227,6 +238,7 @@ final class CompanySetupWizard implements AppPanel
             }
             else
             {
+                requireCompanyAdmin();
                 Set<Part> selected = EnumSet.noneOf(Part.class);
                 choices.forEach((part, choice) -> { if (choice.isSelected()) selected.add(part); });
                 String sourceCode = source.getValue().code();
@@ -250,6 +262,7 @@ final class CompanySetupWizard implements AppPanel
         try
         {
             requireScope();
+            requireCompanyAdmin();
             if (review == null)
             {
                 if (cloning()) throw new IllegalStateException("Review the clone again before creating it.");
@@ -279,9 +292,13 @@ final class CompanySetupWizard implements AppPanel
         {
             throw new IllegalStateException("Return to the original company and database, or start over.");
         }
+    }
+
+    private void requireCompanyAdmin()
+    {
         if (!UiPermissionGate.allows(ApplicationPermission.COMPANY_ADMIN))
         {
-            throw new IllegalStateException("Company Admin permission is required.");
+            throw new IllegalStateException(PERMISSION_MESSAGE);
         }
     }
 
