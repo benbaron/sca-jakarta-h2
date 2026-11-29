@@ -5,8 +5,8 @@ active_slice: P27-C28
 active_status: VERIFYING
 active_branch: codex/P27-C28-company-setup-wizard
 active_pull_request: 454
-active_head: 4b3c3e55a3137ac6e186bc9b66396b6db240a63f
-next_action: "Review the local clean verify result and GitHub Maven PR Tests for draft #454."
+active_head: ff8d977268fea228d485a3d239a725d0d3d14c02
+next_action: "Verify both wizards locally and check the latest Maven PR Tests run for draft #454."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -26,6 +26,19 @@ gate passed five cases with no failures, errors or skips. The draft is
 Owner check: create from scratch,
 select the new company, open the setup links, then try a clone with Journal
 enabled and reconciliation disabled. The source and target must stay independent.
+
+Opening Conversion now guides preparation, cutover date, review and acceptance
+as its own wizard. Preparation links open the normal setup editors. Readiness
+checks, content fingerprint and immutable acceptance are unchanged. Going back
+and changing the date invalidates the review. The wizard creates no ledger
+entries and does not close a period. Owner check: open Opening Conversion,
+follow the preparation links, preview a date before a configured bank opening,
+confirm acceptance stays disabled, then correct the cutoff and review again.
+
+Adding a tab exposed a numeric position in the Administration command test.
+The test now selects tabs by their displayed names. The focused recheck passed
+seven cases. The superseded full display run was stopped after that failure.
+The native CI route list includes the new Company Setup wizard test.
 
 ### P27-C27 Unified Events / Activities workspace — merged in #453
 

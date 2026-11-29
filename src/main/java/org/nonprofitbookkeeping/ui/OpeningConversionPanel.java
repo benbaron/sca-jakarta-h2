@@ -32,6 +32,13 @@ import java.util.function.Supplier;
 public final class OpeningConversionPanel implements AppPanel
 {
     private final VBox root = new VBox(8);
+    private enum Step { PREPARE, DATE, REVIEW, ACCEPT, COMPLETE }
+
+    private Step step = Step.PREPARE;
+    private final VBox page = new VBox(8);
+    private final Label title = new Label();
+    private final ScrollPane header = new ScrollPane();
+    private SplitPane workspace;
     private final DatePicker asOf = new DatePicker(LocalDate.now());
     private final Button previewButton = new Button("Preview Conversion");
     private final Button saveButton = new Button("Save Conversion Acceptance");
@@ -72,7 +79,6 @@ public final class OpeningConversionPanel implements AppPanel
     {
         root.setPadding(new Insets(8));
         root.setMinSize(0, 0);
-        Label title = new Label("Opening Conversion Review");
         title.getStyleClass().add("panel-title");
         title.setTooltip(new javafx.scene.control.Tooltip("Review opening balances. Acceptance records the review without creating entries."));
 
@@ -84,7 +90,20 @@ public final class OpeningConversionPanel implements AppPanel
         note.setPrefRowCount(2);
         status.setId("openingConversionStatus");
         status.setWrapText(true);
-        previewButton.setOnAction(event -> loadPreview());
+        previewButton.setOnAction(event ->
+        {
+            loadPreview();
+            if (preview != null)
+            {
+                showStep(preview.acceptance() == null ? Step.REVIEW : Step.COMPLETE);
+            }
+            else if (step == Step.REVIEW)
+            {
+                String failure = status.getText();
+                showStep(Step.DATE);
+                status.setText(failure);
+            }
+        });
         saveButton.setOnAction(event -> onSave());
         asOf.valueProperty().addListener((observable, oldValue, newValue) -> invalidatePreview());
         note.textProperty().addListener((observable, oldValue, newValue) -> capabilitiesChanged.run());
@@ -105,20 +124,108 @@ public final class OpeningConversionPanel implements AppPanel
                 tab("Supplemental Schedules", openItems),
                 tab("Open-item Gaps", gaps));
         details.setId("openingConversionDetailsTabs");
-        SplitPane workspace = new SplitPane(checks, details);
+        workspace = new SplitPane(checks, details);
         workspace.setId("openingConversionWorkspaceSplit");
         workspace.setOrientation(Orientation.VERTICAL);
         workspace.setDividerPositions(0.42);
         VBox.setVgrow(workspace, Priority.ALWAYS);
 
-        FlowPane actions = new FlowPane(8, 6, new Label("As of"), asOf, previewButton, saveButton);
-        ScrollPane header = new ScrollPane(new VBox(6, title, actions, note, status));
+        VBox headerContent = new VBox(8, title, page, status);
+        header.setContent(headerContent);
+        header.setMinSize(0, 70);
         header.setFitToWidth(true);
         header.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         header.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         header.setId("openingConversionHeaderScroll");
         root.getChildren().addAll(header, workspace);
+        showStep(Step.PREPARE);
+    }
+
+    private void showStep(Step destination)
+    {
+        step = destination;
+        title.setText(switch (step)
+        {
+            case PREPARE -> "1. Prepare opening balances";
+            case DATE -> "2. Set the cutover date";
+            case REVIEW -> "3. Review and resolve differences";
+            case ACCEPT -> "4. Record your acceptance";
+            case COMPLETE -> "Opening conversion accepted";
+        });
+        page.getChildren().clear();
+        switch (step)
+        {
+            case PREPARE ->
+            {
+                status.setText("");
+                page.getChildren().addAll(
+                        instructions("Use this wizard when you bring opening balances or outstanding items from another bookkeeping system. An empty company can skip conversion."),
+                        instructions("In Chart of Accounts, enter the opening balances from your old trial balance. In Banking, enter each linked account’s opening date and amount to match its ledger account. Bring over any supporting open items, fixed assets and inventory that apply."),
+                        new FlowPane(8, 6, destination("Chart of Accounts", AppPanelId.CHART_OF_ACCOUNTS),
+                                destination("Banking", AppPanelId.BANKING),
+                                destination("Journal", AppPanelId.JOURNAL_PANE),
+                                destination("Asset Register", AppPanelId.ASSETS_REGISTER),
+                                destination("Inventory", AppPanelId.INVENTORY)),
+                        navigation("Next", "openingConversionNext", Step.DATE));
+            }
+            case DATE ->
+            {
+                status.setText("");
+                page.getChildren().addAll(
+                        instructions("Choose the date through which you are carrying over balances and outstanding items. Use the date on your old closing records."),
+                        new FlowPane(8, 6, new Label("As of"), asOf),
+                        new FlowPane(8, 6, navigation("Back", "openingConversionBack", Step.PREPARE), previewButton));
+            }
+            case REVIEW ->
+            {
+                Button next = navigation("Continue to acceptance", "openingConversionContinue", Step.ACCEPT);
+                next.setDisable(!preview.saveAvailable());
+                page.getChildren().addAll(
+                        instructions("Review through " + preview.asOfDate()
+                                + ". Use Detail / repair to correct blocked rows at their source, then preview again."),
+                        new FlowPane(8, 6, navigation("Back", "openingConversionBack", Step.DATE),
+                                previewButton, next));
+            }
+            case ACCEPT ->
+            {
+                status.setText("");
+                page.getChildren().addAll(
+                        instructions("Save your sign-off for the reviewed balances through " + preview.asOfDate()
+                                + ". The company retains one acceptance as an audit record. Saving does not post entries or close a period."),
+                        note, new FlowPane(8, 6, navigation("Back to checks", "openingConversionBack", Step.REVIEW), saveButton));
+            }
+            case COMPLETE -> page.getChildren().addAll(
+                    instructions("This company has a recorded opening conversion acceptance. You can review the balances and checks again."),
+                    navigation("Review checks", "openingConversionBack", Step.REVIEW));
+        }
+        workspace.setVisible(step == Step.REVIEW);
+        workspace.setManaged(step == Step.REVIEW);
+        VBox.setVgrow(header, step == Step.REVIEW ? Priority.NEVER : Priority.ALWAYS);
+        header.setPrefViewportHeight(step == Step.REVIEW ? 150 : 260);
+        header.setVvalue(0);
         updateAvailability();
+    }
+
+    private Button navigation(String label, String id, Step destination)
+    {
+        Button button = new Button(label);
+        button.setId(id);
+        button.setOnAction(event -> showStep(destination));
+        return button;
+    }
+
+    private static Button destination(String label, AppPanelId panel)
+    {
+        Button button = new Button(label);
+        button.setOnAction(event -> DrillThroughCoordinator.openPanelWithContext(panel, ""));
+        return button;
+    }
+
+    private static Label instructions(String text)
+    {
+        Label label = new Label(text);
+        label.setWrapText(true);
+        return label;
     }
 
     private void configureChecks()
@@ -258,7 +365,7 @@ public final class OpeningConversionPanel implements AppPanel
 
     private void updateAvailability()
     {
-        saveButton.setDisable(preview == null || !preview.saveAvailable());
+        saveButton.setDisable(step != Step.ACCEPT || preview == null || !preview.saveAvailable());
         capabilitiesChanged.run();
     }
 
@@ -268,7 +375,7 @@ public final class OpeningConversionPanel implements AppPanel
     @Override
     public Set<AppCommand> commandCapabilities()
     {
-        return preview != null && preview.saveAvailable()
+        return step == Step.ACCEPT && preview != null && preview.saveAvailable()
                 && UiPermissionGate.allows(ApplicationPermission.BOOKKEEPING_WRITE)
                 ? Set.of(AppCommand.SAVE_ACTIVE) : Set.of();
     }
@@ -301,12 +408,15 @@ public final class OpeningConversionPanel implements AppPanel
         {
             return "This company already has an immutable opening conversion acceptance.";
         }
-        return "Resolve every blocking conversion check, then preview again.";
+        return preview.ready()
+                ? "Review the checks and continue to the acceptance step."
+                : "Resolve every blocking conversion check, then preview again.";
     }
 
     @Override public boolean hasUnsavedChanges()
     {
-        return preview != null && preview.saveAvailable();
+        return (step == Step.ACCEPT || !note.getText().isBlank())
+                && (preview == null || preview.acceptance() == null);
     }
 
     @Override public void setCommandCapabilitiesChangedListener(Runnable listener)
@@ -332,6 +442,8 @@ public final class OpeningConversionPanel implements AppPanel
             OpeningConversionService.Acceptance accepted = services.get().saveAcceptance(
                     requestId, preview.asOfDate(), preview.fingerprint(), note.getText());
             loadPreview();
+            note.clear();
+            showStep(Step.COMPLETE);
             status.setText("Conversion acceptance saved by " + accepted.actor()
                     + ". No accounting entry was created.");
         }

@@ -95,16 +95,17 @@ class OpeningConversionPanelTest
     {
         FxTestSupport.onFx(() ->
         {
-            DatePicker asOf = (DatePicker) panel.root().lookup("#openingConversionAsOf");
-            asOf.setValue(CUTOFF);
-            ((Button) panel.root().lookup("#openingConversionPreview")).fire();
-            assertTrue(panel.supportsCommand(AppCommand.SAVE_ACTIVE));
-            assertTrue(panel.hasUnsavedChanges());
+            assertFalse(panel.supportsCommand(AppCommand.SAVE_ACTIVE));
+            preview(CUTOFF);
+            assertFalse(panel.supportsCommand(AppCommand.SAVE_ACTIVE));
             assertEquals("Save Conversion Acceptance", panel.commandLabel(AppCommand.SAVE_ACTIVE));
             assertFalse(((TableView<?>) panel.root().lookup("#openingConversionChecks")).getItems().isEmpty());
             assertEquals(2, ((TableView<?>) panel.root().lookup("#openingConversionAccountOpenings")).getItems().size());
             assertEquals(5, ((TabPane) panel.root().lookup("#openingConversionDetailsTabs")).getTabs().size());
 
+            button("openingConversionContinue").fire();
+            assertTrue(panel.supportsCommand(AppCommand.SAVE_ACTIVE));
+            assertTrue(panel.hasUnsavedChanges());
             MainWindow.sharedSessionState().setAuthenticatedUser(UiPermissionTestSessions.viewer());
             assertFalse(panel.supportsCommand(AppCommand.SAVE_ACTIVE));
             assertTrue(((Button) panel.root().lookup("#openingConversionSave")).isDisabled());
@@ -117,7 +118,7 @@ class OpeningConversionPanelTest
             assertTrue(panel.commandResultMessage(AppCommand.SAVE_ACTIVE).contains("No accounting entry was created"));
             assertEquals(1L, auditCount());
 
-            ((Button) panel.root().lookup("#openingConversionPreview")).fire();
+            button("openingConversionBack").fire();
             assertTrue(panel.saveUnavailableReason().contains("immutable"));
             return null;
         });
@@ -128,6 +129,7 @@ class OpeningConversionPanelTest
     {
         FxTestSupport.onFx(() ->
         {
+            preview(CUTOFF);
             SplitPane split = (SplitPane) panel.root().lookup("#openingConversionWorkspaceSplit");
             assertEquals(Orientation.VERTICAL, split.getOrientation());
             assertEquals(2, split.getItems().size());
@@ -146,6 +148,35 @@ class OpeningConversionPanelTest
             }
             return null;
         });
+    }
+
+    @Test
+    void aBlockedReviewCannotProceedAndCanChangeTheCutoverDate()
+    {
+        FxTestSupport.onFx(() ->
+        {
+            preview(CUTOFF.minusDays(31));
+            assertTrue(button("openingConversionContinue").isDisabled());
+            assertEquals(0, auditCount());
+            button("openingConversionBack").fire();
+            ((DatePicker) panel.root().lookup("#openingConversionAsOf")).setValue(CUTOFF);
+            button("openingConversionPreview").fire();
+            assertFalse(button("openingConversionContinue").isDisabled());
+            assertEquals(0, auditCount());
+            return null;
+        });
+    }
+
+    private void preview(LocalDate cutoff)
+    {
+        button("openingConversionNext").fire();
+        ((DatePicker) panel.root().lookup("#openingConversionAsOf")).setValue(cutoff);
+        button("openingConversionPreview").fire();
+    }
+
+    private Button button(String id)
+    {
+        return (Button) panel.root().lookup("#" + id);
     }
 
     private void seed()
