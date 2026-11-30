@@ -460,7 +460,8 @@ final class JavaFxSclxExportDialogs implements SclxExportDialogs
         ButtonType record = null;
         if (failure != null)
         {
-            alert.getButtonTypes().add(diagnostics);
+            alert.getButtonTypes().setAll(
+                    new ButtonType("Close", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE), diagnostics);
             if (failure.recordId() != null)
             {
                 record = new ButtonType(failure.target()

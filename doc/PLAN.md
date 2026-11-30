@@ -4,9 +4,9 @@ active_phase: P27
 active_slice: P27-C31
 active_status: VERIFYING
 active_branch: codex/P27-C31-actionable-errors
-active_pull_request: null
-active_head: null
-next_action: "Verify the Manager company switch, native icon, and surveyed correction links."
+active_pull_request: 457
+active_head: 2ad28f081b820dd793d117293f7a4a1bb1aab185
+next_action: "Finish verification of the Manager switch, native icon and remedy routes on PR #457."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
