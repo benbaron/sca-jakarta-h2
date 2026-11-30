@@ -103,6 +103,17 @@ final class AccountingReadinessPane extends BorderPane
         status.setText("Scope or access changed. Preview again for the current company and dates.");
     }
 
+    void reviewBlockers()
+    {
+        if (findings.getItems().isEmpty()) preview();
+        else
+        {
+            findings.getItems().stream().filter(row -> row.severity() == AccountingReadiness.Severity.BLOCKER)
+                    .findFirst().ifPresent(findings.getSelectionModel()::select);
+            findings.requestFocus();
+        }
+    }
+
     private void preview()
     {
         if (busy.get() || !UiPermissionGate.allows(ApplicationPermission.EXPORT))

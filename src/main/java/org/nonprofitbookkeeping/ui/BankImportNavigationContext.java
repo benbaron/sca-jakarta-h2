@@ -37,10 +37,15 @@ final class BankImportNavigationContext
 
     static OptionalLong parseAccountReturn(String context)
     {
-        if (context == null || !context.startsWith("banking:account=")) return OptionalLong.empty();
+        return recordId(context, "banking:account=");
+    }
+
+    static OptionalLong recordId(String context, String prefix)
+    {
+        if (context == null || !context.startsWith(prefix)) return OptionalLong.empty();
         try
         {
-            long value = Long.parseLong(context.substring("banking:account=".length()));
+            long value = Long.parseLong(context.substring(prefix.length()));
             return value > 0 ? OptionalLong.of(value) : OptionalLong.empty();
         }
         catch (NumberFormatException ex) { return OptionalLong.empty(); }

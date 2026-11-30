@@ -22,7 +22,7 @@ class SclxImportPreviewProductionRouteSourceTest
         String compactRegistry = registry.replaceAll("\\s+", "");
 
         assertTrue(panel.contains("Preview SCLX…"));
-        assertTrue(panel.contains("Re-preview Same SCLX"));
+        assertTrue(panel.contains("Preview again"));
         assertTrue(panel.contains("repreviewSameSclxButton"));
         assertTrue(panel.contains("SCLX Active Company Files"));
         assertTrue(compactPanel.contains("runPreviewOperation(\"import-preview-sclx\""));

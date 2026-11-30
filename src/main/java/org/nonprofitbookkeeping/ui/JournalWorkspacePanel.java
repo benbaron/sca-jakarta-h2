@@ -117,6 +117,9 @@ public final class JournalWorkspacePanel implements AppPanel
     private final Label creditTotal = new Label("$0.00");
     private final Label differenceTotal = new Label("$0.00");
     private final Label balanceStatus = new Label("Needs attention");
+    private final Button goToInvalidLine = new Button("Go to line");
+    private int invalidLine = -1;
+    private String invalidColumn;
     private final Label validationMessage = new Label("Enter at least two meaningful, balanced lines.");
     private final Button editButton = new Button("Edit Selected");
     private final Button saveButton = new Button("Save Entry");
@@ -377,7 +380,21 @@ public final class JournalWorkspacePanel implements AppPanel
         validationMessage.setWrapText(true);
         validationMessage.setId("journalEntryValidation");
 
-        VBox content = new VBox(8, editorMode, form, totals, validationMessage);
+        goToInvalidLine.setId("journalGoToInvalidLine");
+        Wizard.show(goToInvalidLine, false);
+        goToInvalidLine.setOnAction(event ->
+        {
+            if (invalidLine < 0 || invalidLine >= lineTable.getItems().size()) return;
+            var column = lineTable.getColumns().stream().filter(value -> invalidColumn.equals(value.getId()))
+                    .findFirst().orElse(null);
+            lineTable.getSelectionModel().clearAndSelect(invalidLine);
+            lineTable.getFocusModel().focus(invalidLine, column);
+            lineTable.scrollTo(invalidLine);
+            if (column != null) lineTable.scrollToColumn(column);
+            lineTable.requestFocus();
+        });
+        validationMessage.textProperty().addListener((o, a, b) -> Wizard.show(goToInvalidLine, false));
+        VBox content = new VBox(8, editorMode, form, totals, validationMessage, goToInvalidLine);
         content.setPadding(new Insets(6));
         content.setMinSize(Region.USE_PREF_SIZE, 0);
         ScrollPane scroll = scrollable(content, true);
@@ -1171,7 +1188,7 @@ public final class JournalWorkspacePanel implements AppPanel
         }
         catch (IllegalArgumentException ex)
         {
-            validationMessage.setText(ex.getMessage());
+            showEntryError(ex);
             publishSaveResult(false, "Save blocked: " + ex.getMessage());
             return;
         }
@@ -1181,6 +1198,7 @@ public final class JournalWorkspacePanel implements AppPanel
         {
             String message = String.join(" ", result.errors());
             validationMessage.setText(message);
+            showBalanceRemedy(command);
             publishSaveResult(false, "Save blocked: " + message);
             return;
         }
@@ -1250,6 +1268,41 @@ public final class JournalWorkspacePanel implements AppPanel
         capabilitiesChanged.run();
     }
 
+    private static final class EntryLineException extends IllegalArgumentException
+    {
+        private final int row;
+        private final String column;
+
+        private EntryLineException(int row, String column, String message)
+        {
+            super(message);
+            this.row = row;
+            this.column = column;
+        }
+    }
+
+    private void showEntryError(IllegalArgumentException failure)
+    {
+        validationMessage.setText(failure.getMessage());
+        if (failure instanceof EntryLineException line)
+        {
+            invalidLine = line.row;
+            invalidColumn = line.column;
+            Wizard.show(goToInvalidLine, true);
+        }
+    }
+
+    private void showBalanceRemedy(TransactionCommand command)
+    {
+        BigDecimal difference = command.lines().stream().map(line -> line.debit().subtract(line.credit()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (difference.signum() == 0 || lineTable.getItems().isEmpty()) return;
+        invalidLine = java.util.stream.IntStream.range(0, lineTable.getItems().size())
+                .filter(i -> lineTable.getItems().get(i).hasAnyInput()).findFirst().orElse(0);
+        invalidColumn = "debit";
+        Wizard.show(goToInvalidLine, true);
+    }
+
     private TransactionCommand buildCommand()
     {
         if (entryDate.getValue() == null)
@@ -1267,25 +1320,33 @@ public final class JournalWorkspacePanel implements AppPanel
             }
             if (row.getAccount() == null || row.getAccount().id() == null)
             {
-                throw new IllegalArgumentException("Entry line " + rowNumber + " requires an account.");
+                throw new EntryLineException(rowNumber - 1, "account", "Entry line " + rowNumber + " requires an account.");
             }
             if (row.getFund() == null || row.getFund().id() == null)
             {
-                throw new IllegalArgumentException("Entry line " + rowNumber + " requires a fund.");
+                throw new EntryLineException(rowNumber - 1, "fund", "Entry line " + rowNumber + " requires a fund.");
             }
             BigDecimal debit = parseMoney(row.getDebit());
             BigDecimal credit = parseMoney(row.getCredit());
             if (debit == null || credit == null)
             {
-                throw new IllegalArgumentException("Entry line " + rowNumber + " contains an invalid amount.");
+                throw new EntryLineException(rowNumber - 1, "debit", "Entry line " + rowNumber + " contains an invalid amount.");
+            }
+            if (debit.stripTrailingZeros().scale() > 2 || credit.stripTrailingZeros().scale() > 2
+                    || (long) debit.precision() - debit.scale() > 15 || (long) credit.precision() - credit.scale() > 15)
+            {
+                String key = debit.stripTrailingZeros().scale() > 2 || (long) debit.precision() - debit.scale() > 15
+                        ? "debit" : "credit";
+                throw new EntryLineException(rowNumber - 1, key,
+                        "Entry line " + rowNumber + " amounts must have at most 15 integer digits and two decimal places.");
             }
             if (debit.signum() < 0 || credit.signum() < 0 || (debit.signum() > 0 && credit.signum() > 0))
             {
-                throw new IllegalArgumentException("Entry line " + rowNumber + " must contain one non-negative debit or credit amount, not both.");
+                throw new EntryLineException(rowNumber - 1, "debit", "Entry line " + rowNumber + " must contain one non-negative debit or credit amount, not both.");
             }
             if (debit.signum() == 0 && credit.signum() == 0)
             {
-                throw new IllegalArgumentException("Entry line " + rowNumber + " has no accounting amount.");
+                throw new EntryLineException(rowNumber - 1, "debit", "Entry line " + rowNumber + " has no accounting amount.");
             }
             lineCommands.add(new TransactionLineCommand(
                     row.getAccount().id(),
@@ -1865,12 +1926,13 @@ public final class JournalWorkspacePanel implements AppPanel
             {
                 String message = String.join(" ", result.errors());
                 validationMessage.setText(message);
+                showBalanceRemedy(command);
                 status.setText("Validation blocked: " + message);
             }
         }
         catch (IllegalArgumentException ex)
         {
-            validationMessage.setText(ex.getMessage());
+            showEntryError(ex);
             status.setText("Validation blocked: " + ex.getMessage());
         }
     }

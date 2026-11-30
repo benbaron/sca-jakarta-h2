@@ -45,7 +45,10 @@ class DraftAccountDeletionServiceTest
             metadata(jpa,child);
             long receipts = count(jpa,"InterchangeIdentity");
             long audit = count(jpa,"AuditEvent");
-            assertTrue(service.previewAccountDeletion(chart,parent).blockers().stream().anyMatch(x -> x.contains("child accounts")));
+            var blockedParent = service.previewAccountDeletion(chart, parent);
+            assertTrue(blockedParent.blockers().stream().anyMatch(x -> x.contains("child accounts")));
+            assertTrue(blockedParent.references().stream().anyMatch(reference ->
+                    reference.kind() == AccountDeletionPreview.ReferenceKind.CHILD && reference.id() == child));
             var preview = service.previewAccountDeletion(chart,child);
             assertTrue(preview.canDelete());
             assertEquals(1,preview.aliases());

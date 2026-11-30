@@ -22,8 +22,8 @@ public class UiSessionState
             false,
             true,
             UserPrivilegeLevel.ACCOUNTANT);
-    private MultiCompanyState multiCompany = new MultiCompanyState("DEFAULT", List.of("DEFAULT"));
-    private DatabaseSelectionState databaseSelection = defaultDatabaseSelection();
+    private volatile MultiCompanyState multiCompany = new MultiCompanyState("DEFAULT", List.of("DEFAULT"));
+    private volatile DatabaseSelectionState databaseSelection = defaultDatabaseSelection();
     private volatile AuthenticatedUserSession authenticatedUser;
 
     private final List<Consumer<AppPreferencesState>> preferenceListeners = new CopyOnWriteArrayList<>();
@@ -72,6 +72,19 @@ public class UiSessionState
     public void setMultiCompany(MultiCompanyState next)
     {
         this.multiCompany = next;
+        companyListeners.forEach(listener -> listener.accept(next));
+    }
+
+    void selectAuthenticatedCompany(MultiCompanyState next, AuthenticatedUserSession rebound)
+    {
+        if (rebound == null)
+        {
+            setMultiCompany(next);
+            return;
+        }
+        multiCompany = next;
+        authenticatedUser = rebound;
+        notifyAuthenticationChanged();
         companyListeners.forEach(listener -> listener.accept(next));
     }
 

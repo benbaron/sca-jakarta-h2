@@ -1,17 +1,32 @@
 ---
-plan_version: 570
+plan_version: 571
 active_phase: P27
-active_slice: P27-C30
+active_slice: P27-C31
 active_status: VERIFYING
-active_branch: codex/P27-C30-guided-company-setup
-active_pull_request: 456
-active_head: 1af84357cb8ac79ffe82be19a61904354f4d23ee
-next_action: "Finish local clean verification and GitHub checks on draft PR #456."
+active_branch: codex/P27-C31-actionable-errors
+active_pull_request: null
+active_head: null
+next_action: "Verify the Manager company switch, native icon, and surveyed correction links."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C30 Guided Company Setup and workspace JSON
+### P27-C31 Actionable errors, layout authorization and application icon
+
+Install the original navy, teal and amber ledger at the JavaFX icon sizes.
+When selecting a company, publish the new company and authenticated role scope
+together before notifying panel listeners. Delayed Funds layout writes apply
+only while the original company/database remains active and authorized.
+
+Add review links to the surveyed workflows. Preserve accounting guards and
+drafts. Use stable IDs for directly identified records, typed blocker or
+confirmation state for other actions, and retain the explanatory details for
+ambiguous references. See [implemented error remedies](actionable-error-survey.md).
+Owner check: switch companies as MANAGER, adjust the Funds layout, and verify
+it saves for the current company. Verify the application icon on the desktop
+and follow the supplied links from a validation error to its source.
+
+### P27-C30 Guided Company Setup and workspace JSON — merged in #456
 
 Company Setup subclasses a common Wizard frame. After creation and selection,
 each master-data area has a page with instructions and an editor link. The

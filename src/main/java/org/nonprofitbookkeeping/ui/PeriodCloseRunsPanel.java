@@ -32,6 +32,7 @@ import org.nonprofitbookkeeping.service.PeriodCloseCoverage;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Locale;
+import java.util.Objects;
 
 /** Authoritative period-close, reopen, and factual-history workspace. */
 public class PeriodCloseRunsPanel implements AppPanel
@@ -50,6 +51,7 @@ public class PeriodCloseRunsPanel implements AppPanel
     private final TableView<PeriodCloseRangeView> ranges = new TableView<>();
     private final TableView<PeriodCloseEventView> history = new TableView<>();
     private final Label status = new Label();
+    private final Button resolveClose = new Button();
     private final Button close = new Button("Save Closed Range");
     private final Button reopen = new Button("Reopen Selected");
     private final java.util.function.Supplier<PeriodCloseRangeService> services;
@@ -169,7 +171,16 @@ public class PeriodCloseRunsPanel implements AppPanel
         HBox actions = new HBox(8, useActiveMonth, close, reopen, refresh);
         actions.getStyleClass().add("panel-action-row");
         status.setWrapText(true);
-        VBox header = new VBox(8, title, form, actions, status, new Separator());
+        Button openEvidence = new Button("Open Review Evidence");
+        openEvidence.setId("periodCloseOpenReviewEvidence");
+        openEvidence.setOnAction(event -> openEvidence());
+        resolveClose.setId("periodCloseResolveBlocker");
+        Wizard.show(resolveClose, false);
+        status.textProperty().addListener((o, a, b) -> Wizard.show(resolveClose, false));
+        startDate.valueProperty().addListener((o, a, b) -> Wizard.show(resolveClose, false));
+        endDate.valueProperty().addListener((o, a, b) -> Wizard.show(resolveClose, false));
+        VBox header = new VBox(8, title, form, actions,
+                new javafx.scene.layout.FlowPane(8, 6, openEvidence, resolveClose), status, new Separator());
         header.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
         javafx.scene.control.ScrollPane headerScroll = new javafx.scene.control.ScrollPane(header);
         headerScroll.setId("periodCloseHeaderScroll");
@@ -371,6 +382,8 @@ public class PeriodCloseRunsPanel implements AppPanel
         rangeKind.setValue("CALCULATED");
     }
 
+    private void openEvidence() { tabs.getSelectionModel().select(2); }
+
     private void closeRange()
     {
         if (closing.get())
@@ -401,7 +414,37 @@ public class PeriodCloseRunsPanel implements AppPanel
                 },
                 ex -> {
                     closing.set(false);
-                    if (scope.equals(scopeKey())) status.setText("Could not close range: " + UiErrors.safeMessage(ex));
+                    if (scope.equals(scopeKey()))
+                    {
+                        status.setText("Could not close range: " + UiErrors.safeMessage(ex));
+                        if (ex instanceof PeriodCloseRangeService.CloseBlocker blocker)
+                        {
+                            resolveClose.setText(switch (blocker.remedy())
+                            {
+                                case READINESS -> "Review blocking findings";
+                                case EVIDENCE -> "Open Review Evidence";
+                                case WARNING -> "Review warning";
+                            });
+                            resolveClose.setOnAction(event ->
+                            {
+                                if (!scope.equals(scopeKey()) || !Objects.equals(start, startDate.getValue())
+                                        || !Objects.equals(end, endDate.getValue())) return;
+                                switch (blocker.remedy())
+                                {
+                                    case READINESS -> {
+                                        tabs.getSelectionModel().select(1);
+                                        readiness.reviewBlockers();
+                                    }
+                                    case EVIDENCE -> openEvidence();
+                                    case WARNING -> {
+                                        tabs.getSelectionModel().select(3);
+                                        evidence.focusWarning(blocker.findingId());
+                                    }
+                                }
+                            });
+                            Wizard.show(resolveClose, true);
+                        }
+                    }
                     else reload();
                     completion.completeExceptionally(ex);
                 });

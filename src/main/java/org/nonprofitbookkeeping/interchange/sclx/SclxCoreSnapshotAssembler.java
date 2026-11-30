@@ -1064,15 +1064,24 @@ public final class SclxCoreSnapshotAssembler
         }
         requireTransactionOwnership(line.getTxn(), company, includedTransactions, includedCounterparties);
         SclxChartScope.requireAccount(line.getAccount(), activeChart, "account",
-                "Journal transaction #" + line.getTxn().getId() + " dated " + line.getTxn().getTxnDate());
+                "Journal transaction #" + line.getTxn().getId() + " dated " + line.getTxn().getTxnDate(),
+                "Review the entry’s account selection in Journal.",
+                SclxOwnershipFailure.Target.JOURNAL, line.getTxn().getId());
+        if (line.getFund() != null && !SclxChartScope.sameCompany(line.getFund().getCompany(), company))
+        {
+            throw new SclxOwnershipFailure("Transaction line fund is outside the selected company.",
+                    SclxOwnershipFailure.Target.JOURNAL, line.getTxn().getId());
+        }
         requireFundOwnership(line.getFund(), company);
         if (line.getBudgetCategory() != null && line.getBudgetCategory().getCompany() != company)
         {
-            throw new IllegalArgumentException("transaction line budget category is outside the selected company");
+            throw new SclxOwnershipFailure("Transaction line budget category is outside the selected company.",
+                    SclxOwnershipFailure.Target.JOURNAL, line.getTxn().getId());
         }
         if (line.getActivity() != null && line.getActivity().getCompany() != company)
         {
-            throw new IllegalArgumentException("transaction line activity is outside the selected company");
+            throw new SclxOwnershipFailure("Transaction line activity is outside the selected company.",
+                    SclxOwnershipFailure.Target.JOURNAL, line.getTxn().getId());
         }
         if (line.getMerchant() != null)
         {

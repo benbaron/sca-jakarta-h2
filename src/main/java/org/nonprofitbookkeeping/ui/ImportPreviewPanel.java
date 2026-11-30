@@ -68,6 +68,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Consumer;
@@ -136,7 +137,12 @@ public class ImportPreviewPanel implements AppPanel
     private final javafx.beans.value.ChangeListener<Boolean> nmrPolicyPermissionListener =
             (observable, oldValue, newValue) -> updateSclxCommitAvailability();
 	private final Button previewSclx = new Button("Preview SCLX…");
-	private final Button repreviewSclx = new Button("Re-preview Same SCLX");
+	private final Button repreviewSclx = new Button("Preview again");
+    private final Button resolveMapping = new Button("Resolve mapping");
+    private final Button reviewSclxApprovals = new Button("Review approvals");
+    private final Button reviewBankApproval = new Button("Review bank approval");
+    private final Button reviewBankTarget = new Button("Review selected bank account");
+    private final Button repreviewBankSource = new Button("Preview bank file again");
 	private final Button commitSclx = new Button("Save Previewed SCLX Import…");
 	private final Button applySclxMappings = new Button("Re-preview with SCLX Choices");
 	private final Button previewBank = new Button("Preview Bank OFX/QFX…");
@@ -400,7 +406,36 @@ public class ImportPreviewPanel implements AppPanel
 		
 		status.setId("importPreviewStatus");
 		status.setWrapText(true);
-		VBox controls = new VBox(6, title,
+        resolveMapping.setId("resolveSclxMapping");
+        resolveMapping.setOnAction(event -> {
+            var mapping = firstBlockedMapping();
+            if (mapping == null) return;
+            previewTabs.getSelectionModel().select(3);
+            sclxMappings.getSelectionModel().select(mapping);
+            sclxMappings.scrollTo(mapping);
+            sclxMappings.requestFocus();
+        });
+        reviewSclxApprovals.setId("reviewSclxApprovals");
+        reviewSclxApprovals.setOnAction(event -> firstPendingApproval().ifPresent(javafx.scene.Node::requestFocus));
+        reviewBankApproval.setId("reviewBankApproval");
+        reviewBankApproval.setOnAction(event -> confirmBankIdentity.requestFocus());
+        reviewBankTarget.setId("reviewBankImportTarget");
+        reviewBankTarget.setOnAction(event -> {
+            long id = lastNormalizedBankCsvReview != null ? lastNormalizedBankCsvReview.bankAccountId()
+                    : lastBankReview == null ? -1 : lastBankReview.bankAccountId();
+            if (id > 0) DrillThroughCoordinator.openPanelWithContext(AppPanelId.BANKING, "banking:review-account=" + id);
+        });
+        repreviewBankSource.setId("previewSameBankSource");
+        repreviewBankSource.setOnAction(event -> {
+            if (lastNormalizedBankCsvReview != null) previewNormalizedBankCsv(lastNormalizedBankCsvReview.source());
+            else if (lastBankReview != null && lastBankCsvCommitService != null) previewBankCsv(lastBankReview.source());
+            else if (lastBankReview != null) previewBank(lastBankReview.source());
+        });
+        for (Button action : List.of(resolveMapping, reviewSclxApprovals, reviewBankApproval, reviewBankTarget, repreviewBankSource))
+        {
+            Wizard.show(action, false);
+        }
+        VBox controls = new VBox(6, title,
 			new HBox(8, previewSclx, repreviewSclx, previewCoa, commitAccepted, previewExchequer),
 			new HBox(8, new Label("Configured bank account"), bankAccount,
 				previewBank, previewNormalizedBankCsv),
@@ -411,7 +446,9 @@ public class ImportPreviewPanel implements AppPanel
 				applySclxMappings, confirmExistingCompanyImport,
 				confirmSclxMappings, commitSclx,
 				confirmBankIdentity, commitBankReview),
-			new HBox(8, operationProgress, operationStage, cancelOperation),
+            new javafx.scene.layout.FlowPane(8, 6, resolveMapping, reviewSclxApprovals,
+                    reviewBankApproval, reviewBankTarget, repreviewBankSource),
+            new HBox(8, operationProgress, operationStage, cancelOperation),
 			status, new Separator());
 		ScrollPane controlsScroll = new ScrollPane(controls);
 		controlsScroll.setId("importPreviewControlsScroll");
@@ -1982,6 +2019,20 @@ public class ImportPreviewPanel implements AppPanel
 		
 	}
 	
+    private SclxImportMappingRequirement firstBlockedMapping()
+    {
+        return sclxMappings.getItems().stream()
+                .filter(row -> row.resolution() == SclxImportMappingRequirement.Resolution.CONFLICT
+                        || row.resolution() == SclxImportMappingRequirement.Resolution.UNRESOLVED)
+                .findFirst().orElse(null);
+    }
+
+    private Optional<CheckBox> firstPendingApproval()
+    {
+        return List.of(confirmExistingCompanyImport, confirmSclxMappings, confirmLegacySclxAllocations).stream()
+                .filter(check -> check.isManaged() && !check.isSelected()).findFirst();
+    }
+
 	private void updateSclxCommitAvailability()
 	{
 		boolean ready = lastSclxSource != null && lastSclxPreview != null &&
@@ -1989,7 +2040,9 @@ public class ImportPreviewPanel implements AppPanel
 			!sclxActor.getText().isBlank();
         boolean policyDenied = lastSclxPreview != null && hasNmrPolicies(lastSclxPreview)
                 && !UiPermissionGate.allows(ApplicationPermission.COMPANY_ADMIN);
-		commitSclx.setDisable(!ready);
+        Wizard.show(resolveMapping, lastSclxPreview != null && firstBlockedMapping() != null);
+        Wizard.show(reviewSclxApprovals, lastSclxPreview != null && firstPendingApproval().isPresent());
+        commitSclx.setDisable(!ready);
         commitSclx.setTooltip(policyDenied ? new Tooltip(
                 "Importing saved NMR policy versions requires Company Administration permission (ADMIN/MANAGER).") : null);
 		
@@ -2396,6 +2449,17 @@ public class ImportPreviewPanel implements AppPanel
 				activeCompanyCode.get()) &&
 			lastNormalizedBankCsvReview
 				.commitAllowed(confirmBankIdentity.isSelected());
+        var match = lastNormalizedBankCsvReview != null ? lastNormalizedBankCsvReview.accountMatchStatus()
+                : lastBankReview == null ? null : lastBankReview.accountMatchStatus();
+        boolean hasCurrentBankReview = lastNormalizedBankCsvReview != null
+                ? Objects.equals(lastNormalizedBankCsvReview.companyCode(), activeCompanyCode.get())
+                : lastBankReview != null && Objects.equals(lastBankReview.companyCode(), activeCompanyCode.get());
+        Wizard.show(reviewBankTarget, hasCurrentBankReview && match ==
+                org.nonprofitbookkeeping.interchange.bank.BankStatementAccountMatcher.Status.BLOCKING);
+        Wizard.show(reviewBankApproval, hasCurrentBankReview && match ==
+                org.nonprofitbookkeeping.interchange.bank.BankStatementAccountMatcher.Status.CONFIRMATION_REQUIRED
+                && !confirmBankIdentity.isSelected());
+        Wizard.show(repreviewBankSource, hasCurrentBankReview);
 		commitBankReview.setDisable(
 			!(regularReady || normalizedReady) ||
 				sclxActor.getText().isBlank());
