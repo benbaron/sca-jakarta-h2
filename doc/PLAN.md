@@ -4,9 +4,9 @@ active_phase: P27
 active_slice: P27-C32
 active_status: VERIFYING
 active_branch: codex/P27-C32-chart-json-wizard
-active_pull_request: null
-active_head: null
-next_action: "Verify chart JSON wizard navigation, copied proposals and atomic Done."
+active_pull_request: 458
+active_head: 578e6792
+next_action: "Run the chart JSON regression and clean verify, then inspect the checks for PR #458."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -19,7 +19,10 @@ Proposal changes, removals and copies are transient. Copy requires a new
 account code and starts with zero opening balance. Back retains applied
 changes and target changes are revalidated. The final Done action commits
 the reviewed batch atomically and returns to the chart list. Cancel explicitly
-discards a review; Return to Accounts pauses it. Owner check: select a file,
+discards a review. Return to Accounts pauses it. A reviewed merge can update
+the import receipt for the same saved record when the proposed content changes.
+The Word manual describes the four pages. [Draft PR #458](https://github.com/benbaron/sca-jakarta-h2/pull/458)
+contains the implementation. Owner check: select a file,
 change mode, copy and edit a proposal, confirm no writes before Done, and
 verify the original file and existing chart selection afterward.
 
