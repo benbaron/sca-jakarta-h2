@@ -60,7 +60,8 @@ class ChartOfAccountsJsonReviewTest
             var importer = new ChartOfAccountsJsonImportService(jpa, () -> "REVIEW");
             var seed = new CoaImportReviewDraft(json.preview(request(file, CoaImportMode.MERGE_BY_CODE)));
             correctSubtype(seed);
-            assertTrue(importer.commit(json.preview(seed.request(false))).committed());
+            var initial = importer.commit(json.preview(seed.request(false)));
+            assertTrue(initial.committed(), initial.messages().toString());
 
             var draft = new CoaImportReviewDraft(json.preview(request(file, CoaImportMode.MERGE_BY_CODE)));
             correctSubtype(draft);
@@ -75,7 +76,8 @@ class ChartOfAccountsJsonReviewTest
             draft.apply(copiedRow, definition(draft.account(copiedRow), "1050", copy.parentCode(), copy.subtype(), BigDecimal.ZERO));
             var accepted = json.preview(draft.request(false));
             assertFalse(accepted.hasBlockingErrors(), accepted.messages().toString());
-            assertTrue(importer.commit(accepted).committed());
+            var result = importer.commit(accepted);
+            assertTrue(result.committed(), result.messages().toString());
             assertEquals(4, count(jpa, "Account"));
         }
     }
