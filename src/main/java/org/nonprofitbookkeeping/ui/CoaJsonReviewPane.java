@@ -127,8 +127,8 @@ final class CoaJsonReviewPane extends Wizard
         this.chooseFile = chooseFile;
         this.returnToAccounts = back;
         this.format = format;
-        root.setId("coaJsonReviewPane");
-        fitPageToHeight();
+        keepNavigationVisible();
+        root().setId("coaJsonReviewPane");
         this.back.setId("coaReviewPrevious");
         finish.setId("coaReviewCommit");
         finish.setText("Done");
@@ -182,7 +182,7 @@ final class CoaJsonReviewPane extends Wizard
         session.onMultiCompanyChanged(ignored -> onFx(scopeChanged));
         session.onDatabaseSelectionChanged(ignored -> onFx(scopeChanged));
         CompanyTableStateBinder.applyProductionPanel(proposalPage, AppPanelId.CHART_OF_ACCOUNTS);
-        FullTextTooltipInstaller.install(root);
+        FullTextTooltipInstaller.install(root());
         showStep(Step.FILE);
     }
 

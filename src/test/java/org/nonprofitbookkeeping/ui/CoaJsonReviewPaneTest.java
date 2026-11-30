@@ -524,6 +524,13 @@ class CoaJsonReviewPaneTest
         await(() -> stage.getWidth() <= 550 && panel.root().lookup("#coaReviewApply").getBoundsInLocal().getWidth() > 0);
         FxTestSupport.onFx(() ->
         {
+            for (String id : List.of("coaReviewPrevious", "coaReviewNext", "coaReviewCancel"))
+            {
+                Button navigation = button(id);
+                assertTrue(navigation.isVisible());
+                var bounds = navigation.localToScene(navigation.getBoundsInLocal());
+                assertTrue(bounds.getMaxY() <= stage.getScene().getHeight(), id + " must stay onscreen");
+            }
             javafx.scene.Node cursor = button("coaReviewApply");
             while (!(cursor instanceof ScrollPane)) cursor = cursor.getParent();
             ScrollPane form = (ScrollPane) cursor;
