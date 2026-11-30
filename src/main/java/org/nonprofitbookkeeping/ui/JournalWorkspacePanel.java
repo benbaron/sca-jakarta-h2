@@ -118,7 +118,7 @@ public final class JournalWorkspacePanel implements AppPanel
     private final Label differenceTotal = new Label("$0.00");
     private final Label balanceStatus = new Label("Needs attention");
     private final Button goToInvalidLine = new Button("Go to line");
-    private int invalidLine = -1;
+    private EditorLine invalidLine;
     private String invalidColumn;
     private final Label validationMessage = new Label("Enter at least two meaningful, balanced lines.");
     private final Button editButton = new Button("Edit Selected");
@@ -384,12 +384,13 @@ public final class JournalWorkspacePanel implements AppPanel
         Wizard.show(goToInvalidLine, false);
         goToInvalidLine.setOnAction(event ->
         {
-            if (invalidLine < 0 || invalidLine >= lineTable.getItems().size()) return;
+            int row = lineTable.getItems().indexOf(invalidLine);
+            if (row < 0) return;
             var column = lineTable.getColumns().stream().filter(value -> invalidColumn.equals(value.getId()))
                     .findFirst().orElse(null);
-            lineTable.getSelectionModel().clearAndSelect(invalidLine);
-            lineTable.getFocusModel().focus(invalidLine, column);
-            lineTable.scrollTo(invalidLine);
+            lineTable.getSelectionModel().clearAndSelect(row);
+            lineTable.getFocusModel().focus(row, column);
+            lineTable.scrollTo(row);
             if (column != null) lineTable.scrollToColumn(column);
             lineTable.requestFocus();
         });
@@ -1286,7 +1287,7 @@ public final class JournalWorkspacePanel implements AppPanel
         validationMessage.setText(failure.getMessage());
         if (failure instanceof EntryLineException line)
         {
-            invalidLine = line.row;
+            invalidLine = lineTable.getItems().get(line.row);
             invalidColumn = line.column;
             Wizard.show(goToInvalidLine, true);
         }
@@ -1297,8 +1298,7 @@ public final class JournalWorkspacePanel implements AppPanel
         BigDecimal difference = command.lines().stream().map(line -> line.debit().subtract(line.credit()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (difference.signum() == 0 || lineTable.getItems().isEmpty()) return;
-        invalidLine = java.util.stream.IntStream.range(0, lineTable.getItems().size())
-                .filter(i -> lineTable.getItems().get(i).hasAnyInput()).findFirst().orElse(0);
+        invalidLine = lineTable.getItems().stream().filter(EditorLine::hasAnyInput).findFirst().orElse(null);
         invalidColumn = "debit";
         Wizard.show(goToInvalidLine, true);
     }

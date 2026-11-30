@@ -685,7 +685,11 @@ public class ChartOfAccountsPanel implements AppPanel
             loadingCharts = false;
             showChartAccounts();
             if (!keepDraft && accountDraftScope != null && !accountDraftScope.currentScope()) clearFormForNew();
-            if (requestedAccount != null)
+            if (keepDraft && focusedAccount.isPresent())
+            {
+                status.setText("Save or cancel the current account edits, then open the requested account again.");
+            }
+            else if (requestedAccount != null)
             {
                 suppressSelection = true;
                 try
