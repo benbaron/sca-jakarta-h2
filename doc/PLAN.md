@@ -5,8 +5,8 @@ active_slice: P27-C32
 active_status: VERIFYING
 active_branch: codex/P27-C32-chart-json-wizard
 active_pull_request: 458
-active_head: 578e6792
-next_action: "Run the chart JSON regression and clean verify, then inspect the checks for PR #458."
+active_head: 57e68951
+next_action: "Finish the pinned-navigation JavaFX regression and inspect the final checks on PR #458."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -22,7 +22,12 @@ the reviewed batch atomically and returns to the chart list. Cancel explicitly
 discards a review. Return to Accounts pauses it. A reviewed merge can update
 the import receipt for the same saved record when the proposed content changes.
 The Word manual describes the four pages. [Draft PR #458](https://github.com/benbaron/sca-jakarta-h2/pull/458)
-contains the implementation. Owner check: select a file,
+contains the implementation. The chart JSON, chart editor and interchange
+gate passed 54 tests at `b30d06bc`, with no failures, errors or skips.
+A narrow display preview led to keeping navigation visible below the
+scrollable page. The rendered 550 × 590 window with 18 px text shows Back,
+Next and Cancel while the account editor scrolls. GitHub clean headless
+verification passed on the pre-footer head. Owner check: select a file,
 change mode, copy and edit a proposal, confirm no writes before Done, and
 verify the original file and existing chart selection afterward.
 
