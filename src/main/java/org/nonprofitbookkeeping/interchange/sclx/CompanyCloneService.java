@@ -206,11 +206,11 @@ public final class CompanyCloneService
             "property-custody-event", "period-close-range", "period-close-event", "audit-event", "budget",
             "budget-line", "budget-category", "transaction", "transaction-line", "supplemental-detail", "fund-transfer");
 
-    private JsonNode remap(JsonNode value, UUID namespace, boolean reference)
+    static JsonNode remap(JsonNode value, UUID namespace, boolean reference)
     {
         if (value instanceof ObjectNode object)
         {
-            ObjectNode target = mapper.createObjectNode();
+            ObjectNode target = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
             object.fields().forEachRemaining(field ->
             {
                 String key = field.getKey();
@@ -222,7 +222,7 @@ public final class CompanyCloneService
         }
         if (value instanceof ArrayNode array)
         {
-            ArrayNode target = mapper.createArrayNode();
+            ArrayNode target = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.arrayNode();
             array.forEach(item -> target.add(remap(item, namespace, reference)));
             return target;
         }

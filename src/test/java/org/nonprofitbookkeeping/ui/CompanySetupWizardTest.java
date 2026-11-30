@@ -116,7 +116,7 @@ class CompanySetupWizardTest
                     ((TextField) root.lookup("#companySetupName")).setText("Wizard company");
                     next.fire();
                     assertTrue(controller.listCompanies().stream().noneMatch(company -> company.code().equals("WIZARD")));
-                    var finish = (Button) root.lookup("#companySetupFinish");
+                    var finish = (Button) root.lookup("#companySetupNext");
                     assertTrue(finish.isDisabled());
                     finish.fire();
                     assertTrue(controller.listCompanies().stream().noneMatch(company -> company.code().equals("WIZARD")));
@@ -130,14 +130,46 @@ class CompanySetupWizardTest
                     // The production company switch recreates open panels before this route is dispatched.
                     session.setMultiCompany(new MultiCompanyState("WIZARD", List.of("DEFAULT", "WIZARD")));
                     var rebuilt = new AdministrationPanel(controller);
+                    var host = new PanelHost();
+                    stage.setScene(new Scene(host, 820, 530));
+                    host.showReplacement(AppPanelId.SETTINGS, rebuilt);
+                    DrillThroughCoordinator.configureOpener(host::show);
                     DrillThroughCoordinator.openPanelWithContext(AppPanelId.SETTINGS, "company-setup:WIZARD");
-                    rebuilt.onPanelShown();
                     assertEquals("Company Setup", rebuilt.tabsForTests().getSelectionModel().getSelectedItem().getText());
                     assertFalse(rebuilt.hasUnsavedChanges());
+                    var destinations = List.of(AppPanelId.CHART_OF_ACCOUNTS, AppPanelId.FUNDS,
+                            AppPanelId.COUNTERPARTIES, AppPanelId.MERCHANTS, AppPanelId.BANKING,
+                            AppPanelId.ACTIVITIES, AppPanelId.BUDGET_CATEGORIES);
+                    var wizard = rebuilt.root();
+                    host.applyCss();
+                    assertFalse(wizard.lookup("#companySetupBack").isVisible());
+                    for (int index = 0; index < destinations.size(); index++)
+                    {
+                        ((Button) wizard.lookup("#companySetupOpenDestination")).fire();
+                        assertEquals(destinations.get(index), host.activePanelId());
+                        host.applyCss();
+                        host.layout();
+                        var destination = host.getSelectionModel().getSelectedItem().getContent();
+                        if (index > 0)
+                        {
+                            assertNotNull(destination.lookup("#setupImportJson"));
+                            assertNotNull(destination.lookup("#setupExportJson"));
+                        }
+                        var returnButton = (Button) destination.lookup("#returnToWizard");
+                        assertTrue(returnButton.isVisible());
+                        returnButton.fire();
+                        assertEquals(AppPanelId.SETTINGS, host.activePanelId());
+                        assertTrue(wizard.lookup("#companySetupOpenDestination").isVisible());
+                        if (index < destinations.size() - 1) ((Button) wizard.lookup("#companySetupNext")).fire();
+                    }
+                    assertFalse(wizard.lookup("#companySetupNext").isVisible());
+                    ((Button) wizard.lookup("#companySetupFinish")).fire();
+                    assertFalse(wizard.lookup("#companySetupFinish").isVisible());
                     return null;
                 }
                 finally
                 {
+                    DrillThroughCoordinator.configureOpener(null);
                     stage.close();
                 }
             });

@@ -318,6 +318,13 @@ public final class UiServiceRegistry
                 new SclxCoreSnapshotQueryService(current.jpa(), () -> fixedCompanyCode),
                 () -> fixedDatabasePath);
     }
+    static org.nonprofitbookkeeping.interchange.sclx.SetupDataTransfer setupDataTransfer(CoaJsonReviewPane.Scope scope)
+    {
+        ServiceBundle current = services();
+        return new org.nonprofitbookkeeping.interchange.sclx.SetupDataTransfer(
+                current.jpa(), current.authorizationGuard(), scope.company(), Path.of(scope.database()));
+    }
+
     public static SclxImportPreviewService sclxImportPreview()
     {
         return sclxImportPreview(activeCompanyCode());

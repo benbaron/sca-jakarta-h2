@@ -11,6 +11,8 @@ final class DrillThroughCoordinator
     private static final AtomicReference<String> CONTEXT = new AtomicReference<>();
     private static final Map<AppPanelId, String> PANEL_CONTEXT = new ConcurrentHashMap<>();
     private static final Map<AppPanelId, ImportAddSuggestion> IMPORT_ADD_CONTEXT = new ConcurrentHashMap<>();
+    record WizardReturn(java.util.function.BooleanSupplier available, Runnable goBack) {}
+    private static final Map<AppPanelId, WizardReturn> WIZARD_RETURNS = new ConcurrentHashMap<>();
     private static volatile Consumer<AppPanelId> opener = id -> {};
 
     private DrillThroughCoordinator()
@@ -88,6 +90,20 @@ final class DrillThroughCoordinator
         String context = PANEL_CONTEXT.remove(panelId);
         debug("Consumed context for " + panelId + ": '" + safeContext(context) + "'.");
         return context == null ? "" : context;
+    }
+
+    static void openFromWizard(AppPanelId destination, String context,
+            java.util.function.BooleanSupplier available, Runnable goBack)
+    {
+        AppPanelId id = AppPanelId.canonical(destination);
+        WIZARD_RETURNS.put(id, new WizardReturn(available, goBack));
+        try { openPanelWithContext(destination, context); }
+        finally { WIZARD_RETURNS.remove(id); }
+    }
+
+    static WizardReturn consumeWizardReturn(AppPanelId id)
+    {
+        return WIZARD_RETURNS.remove(id);
     }
 
     static void openForImportAdd(AppPanelId destination, String literalName)

@@ -1,12 +1,9 @@
 package org.nonprofitbookkeeping.ui;
 
 import javafx.beans.property.SimpleBooleanProperty;
-import javafx.geometry.Insets;
-import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.VBox;
 import org.nonprofitbookkeeping.interchange.sclx.CompanyCloneService;
 import org.nonprofitbookkeeping.interchange.sclx.CompanyCloneService.Part;
 import org.nonprofitbookkeeping.service.ApplicationPermission;
@@ -14,23 +11,20 @@ import org.nonprofitbookkeeping.service.CompanyAdminService;
 import org.nonprofitbookkeeping.service.CompanyCommand;
 import org.nonprofitbookkeeping.service.CompanyView;
 
+import java.util.List;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.function.Supplier;
 
 /** Inline company setup within Administration. Leaving its steps retains the draft. */
-final class CompanySetupWizard implements AppPanel
+final class CompanySetupWizard extends Wizard
 {
     private static final String PERMISSION_MESSAGE =
             "A Manager or Administrator must review a clone or create a company.";
 
     private final CompanySessionController companies;
-    private final VBox content = new VBox(10);
-    private final ScrollPane root = new ScrollPane(content);
-    private final VBox page = new VBox(8);
-    private final Label stepTitle = new Label();
-    private final Label status = new Label();
+    private final SimpleBooleanProperty creating = new SimpleBooleanProperty();
     private final SimpleBooleanProperty reviewBlocked = new SimpleBooleanProperty();
     private final ComboBox<String> mode = new ComboBox<>();
     private final ComboBox<CompanyView> source = new ComboBox<>();
@@ -41,10 +35,18 @@ final class CompanySetupWizard implements AppPanel
     private final TextField fiscalDay = new TextField("1");
     private final TextField currency = new TextField("USD");
     private final EnumMap<Part, CheckBox> choices = new EnumMap<>(Part.class);
-    private final Button back = new Button("Back");
-    private final Button next = new Button("Next");
-    private final Button finish = new Button("Create company");
-    private final Button restart = new Button("Start over");
+    private record SetupPage(String name, AppPanelId panel, String instructions) {}
+    private static final List<SetupPage> SETUP = List.of(
+            new SetupPage("Chart of Accounts", AppPanelId.CHART_OF_ACCOUNTS, "Create or select the chart you will use to post entries."),
+            new SetupPage("Funds", AppPanelId.FUNDS, "Create the funds used to track restrictions and allocations."),
+            new SetupPage("Payees / Counterparties", AppPanelId.COUNTERPARTIES, "Add the people and organizations you pay or receive money from."),
+            new SetupPage("Merchants", AppPanelId.MERCHANTS, "Add the merchants that appear on your transactions."),
+            new SetupPage("Banking", AppPanelId.BANKING, "Set up banks and link each bank account to its ledger account."),
+            new SetupPage("Events / Activities", AppPanelId.ACTIVITIES, "Add the events and activities you want to track."),
+            new SetupPage("Budget Categories", AppPanelId.BUDGET_CATEGORIES, "Add categories for planning and reporting."));
+
+    private int setupPage;
+    private boolean finished;
     private int step;
     private boolean busy;
     private boolean dirty;
@@ -56,14 +58,8 @@ final class CompanySetupWizard implements AppPanel
 
     CompanySetupWizard(CompanySessionController companies)
     {
+        super("companySetup");
         this.companies = companies;
-        root.setId("companySetupWizard");
-        root.setFitToWidth(true);
-        root.setMinSize(0, 0);
-        content.setPadding(new Insets(12));
-        stepTitle.getStyleClass().add("panel-title");
-        status.setWrapText(true);
-        status.setId("companySetupStatus");
         mode.setId("companySetupMode");
         mode.getItems().setAll("Create from scratch", "Clone an existing company");
         mode.getSelectionModel().selectFirst();
@@ -94,21 +90,13 @@ final class CompanySetupWizard implements AppPanel
         {
             field.textProperty().addListener((o, a, b) -> markDraft());
         }
-        back.setId("companySetupBack");
-        back.setOnAction(event -> { step = step == 3 && !cloning() ? 1 : step - 1; review = null; render(); });
-        next.setId("companySetupNext");
-        next.setOnAction(event -> advance());
-        finish.setId("companySetupFinish");
-        finish.setOnAction(event -> finish());
-        restart.setOnAction(event -> restart());
         var denied = UiPermissionGate.deniedProperty(ApplicationPermission.COMPANY_ADMIN);
-        finish.disableProperty().bind(denied.or(reviewBlocked));
+        next.disableProperty().bind(reviewBlocked.or(creating.and(denied)));
         Label permissionMessage = label(PERMISSION_MESSAGE);
         permissionMessage.setId("companySetupPermissionMessage");
         permissionMessage.visibleProperty().bind(denied);
         permissionMessage.managedProperty().bind(permissionMessage.visibleProperty());
-        content.getChildren().addAll(stepTitle, page, new FlowPane(8, 6, back, next, finish, restart),
-                permissionMessage, status);
+        addFooter(permissionMessage);
         render();
     }
 
@@ -130,7 +118,7 @@ final class CompanySetupWizard implements AppPanel
             case 0 ->
             {
                 stepTitle.setText("1. Choose how to start");
-                page.getChildren().add(mode);
+                page.getChildren().addAll(label("Start with an empty company or copy selected records from a company in this database."), mode);
                 if (cloning()) page.getChildren().addAll(label("Source company"), source);
             }
             case 1 ->
@@ -144,7 +132,7 @@ final class CompanySetupWizard implements AppPanel
                 fields.addRow(2, label("Legal name (optional)"), legalName);
                 fields.addRow(3, label("Fiscal-year start month and day"), new FlowPane(8, 6, fiscalMonth, fiscalDay));
                 fields.addRow(4, label("Default currency"), currency);
-                page.getChildren().add(fields);
+                page.getChildren().addAll(label("Enter a unique company code. Set the fiscal year and currency for the new books."), fields);
             }
             case 2 ->
             {
@@ -168,52 +156,98 @@ final class CompanySetupWizard implements AppPanel
                     review.preview().operation().messages().stream().filter(message -> message.blocking())
                             .limit(20).forEach(message -> page.getChildren().add(label(message.message())));
                 }
-                else page.getChildren().add(label("Create an empty company and open the setup checklist."));
+                else page.getChildren().add(label("The company will start with empty books."));
+                page.getChildren().add(label("Choose Next to save the company and continue to the setup pages."));
             }
-            default ->
-            {
-                stepTitle.setText("Company created");
-                Button use = new Button("Select " + completedCode);
-                use.setOnAction(event ->
-                {
-                    var result = companies.select(completedCode);
-                    status.setText(result.message());
-                    if (result.selected())
-                    {
-                        DrillThroughCoordinator.openPanelWithContext(AppPanelId.SETTINGS,
-                                "company-setup:" + completedCode);
-                    }
-                });
-                page.getChildren().addAll(label("Select the new company before adding or reviewing its setup records."), use,
-                        setupLink("Chart of Accounts", AppPanelId.CHART_OF_ACCOUNTS),
-                        setupLink("Funds", AppPanelId.FUNDS), setupLink("Payees / Counterparties", AppPanelId.COUNTERPARTIES),
-                        setupLink("Merchants", AppPanelId.MERCHANTS), setupLink("Banking", AppPanelId.BANKING),
-                        setupLink("Events / Activities", AppPanelId.ACTIVITIES),
-                        setupLink("Budget Categories", AppPanelId.BUDGET_CATEGORIES));
-            }
+            default -> renderSetupPage();
         }
-        show(back, !done && step > 0);
-        show(next, step < 3);
-        show(finish, step == 3);
-        show(restart, step > 0 || dirty);
-        finish.setText(cloning() ? "Clone company" : "Create company");
-        reviewBlocked.set(review != null && review.preview().hasBlockingErrors());
-        root.setVvalue(0);
+        boolean last = done && setupPage == SETUP.size() - 1;
+        navigation(step == 0 || (done && setupPage == 0), last);
+        show(back, back.isVisible() && !finished && (!done || selectedCompany()));
+        show(next, next.isVisible() && !finished && (!done || selectedCompany()));
+        show(finish, last && !finished && selectedCompany());
+        show(cancel, !finished);
+        creating.set(step == 3);
+        reviewBlocked.set(step == 3 && review != null && review.preview().hasBlockingErrors());
     }
 
-    private Button setupLink(String title, AppPanelId destination)
+    private boolean selectedCompany()
     {
-        Button link = new Button(title);
-        link.setOnAction(event ->
+        return completedCode != null && completedCode.equalsIgnoreCase(CoaJsonReviewPane.Scope.current().company());
+    }
+
+    private void renderSetupPage()
+    {
+        if (finished)
         {
-            if (!completedCode.equalsIgnoreCase(CoaJsonReviewPane.Scope.current().company()))
+            stepTitle.setText("Company setup complete");
+            Button again = new Button("Start another company");
+            again.setOnAction(event -> resetWizard());
+            page.getChildren().add(again);
+            return;
+        }
+        if (!selectedCompany())
+        {
+            stepTitle.setText("Company created");
+            Button use = new Button("Select " + completedCode);
+            use.setOnAction(event ->
             {
-                status.setText("Select " + completedCode + " before opening setup.");
-                return;
-            }
-            DrillThroughCoordinator.openPanelWithContext(destination, "");
+                var result = companies.select(completedCode);
+                status.setText(result.message());
+                if (result.selected())
+                {
+                    DrillThroughCoordinator.openPanelWithContext(AppPanelId.SETTINGS, "company-setup:" + completedCode);
+                }
+            });
+            page.getChildren().addAll(label("Select the new company to continue setup."), use);
+            return;
+        }
+        SetupPage destination = SETUP.get(setupPage);
+        stepTitle.setText((setupPage + 1) + " of " + SETUP.size() + " · " + destination.name());
+        Button open = new Button("Open " + destination.name());
+        open.setId("companySetupOpenDestination");
+        open.setOnAction(event ->
+        {
+            int origin = setupPage;
+            var scope = CoaJsonReviewPane.Scope.current();
+            String context = destination.panel() == AppPanelId.BANKING ? "banking:accounts" : "";
+            openEditor(destination.panel(), context, () -> !finished && step == 4 && scope.currentScope(),
+                    () ->
+                    {
+                        setupPage = origin;
+                        render();
+                        DrillThroughCoordinator.openPanelWithContext(AppPanelId.SETTINGS, "company-setup:return");
+                    });
         });
-        return link;
+        page.getChildren().addAll(label(destination.instructions()), open);
+    }
+
+    @Override protected void previousPage()
+    {
+        if (step == 4) setupPage--;
+        else
+        {
+            step = step == 3 && !cloning() ? 1 : step - 1;
+            review = null;
+        }
+        render();
+    }
+
+    @Override protected void nextPage()
+    {
+        if (step == 3) createCompany();
+        else if (step == 4)
+        {
+            setupPage++;
+            render();
+        }
+        else advance();
+    }
+
+    @Override protected void finishWizard()
+    {
+        finished = true;
+        render();
     }
 
     private void advance()
@@ -256,7 +290,7 @@ final class CompanySetupWizard implements AppPanel
         }
     }
 
-    private void finish()
+    private void createCompany()
     {
         if (busy || step != 3) return;
         try
@@ -323,6 +357,8 @@ final class CompanySetupWizard implements AppPanel
     void complete(String company)
     {
         completedCode = company;
+        setupPage = 0;
+        finished = false;
         step = 4;
         dirty = false;
         review = null;
@@ -330,10 +366,21 @@ final class CompanySetupWizard implements AppPanel
         render();
     }
 
-    private void restart()
+    @Override protected void cancelWizard()
     {
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, "Start a new setup wizard? Unsaved setup choices will be cleared.");
-        if (dirty && confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
+        if (dirty || completedCode != null)
+        {
+            String message = completedCode == null ? "Cancel company setup and discard the draft?"
+                    : "Stop guided setup? The company and records you saved are already in the database.";
+            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, message);
+            if (confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
+        }
+        resetWizard();
+        DrillThroughCoordinator.openPanelWithContext(AppPanelId.SETTINGS, "company-setup:cancel");
+    }
+
+    private void resetWizard()
+    {
         mode.getSelectionModel().selectFirst();
         code.clear();
         name.clear();
@@ -344,6 +391,8 @@ final class CompanySetupWizard implements AppPanel
         currency.setText("USD");
         choices.forEach((part, choice) -> choice.setSelected(part.ordinal() <= Part.BANKS.ordinal()));
         step = 0;
+        completedCode = null;
+        finished = false;
         dirty = false;
         scope = null;
         review = null;
@@ -368,20 +417,6 @@ final class CompanySetupWizard implements AppPanel
         }
     }
 
-    private static Label label(String text)
-    {
-        Label label = new Label(text);
-        label.setWrapText(true);
-        return label;
-    }
-
-    private static void show(Button button, boolean visible)
-    {
-        button.setVisible(visible);
-        button.setManaged(visible);
-    }
-
-    @Override public Node root() { return root; }
     @Override public String title() { return "Company Setup"; }
     @Override public boolean hasUnsavedChanges() { return dirty || busy; }
 }

@@ -1,6 +1,7 @@
 package org.nonprofitbookkeeping.ui;
 
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 
@@ -15,6 +16,9 @@ import java.util.Set;
 public class PanelHost extends TabPane
 {
     private final PanelFactory panelFactory;
+    private record WizardVisit(Tab origin, DrillThroughCoordinator.WizardReturn action) {}
+
+    private final Map<AppPanelId, Button> wizardReturns = new EnumMap<>(AppPanelId.class);
     private final Map<AppPanelId, AppPanel> panels = new EnumMap<>(AppPanelId.class);
     private final Map<AppPanelId, Tab> tabs = new EnumMap<>(AppPanelId.class);
     private AppPanelId activeId;
@@ -34,6 +38,8 @@ public class PanelHost extends TabPane
         getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) ->
         {
             activeId = newTab == null ? null : panelIdFor(newTab);
+            var returnButton = activeId == null ? null : wizardReturns.get(activeId);
+            if (returnButton != null) updateWizardReturn(returnButton);
             AppPanel panel = activeId == null ? null : panels.get(activeId);
             if (panel != null)
             {
@@ -71,6 +77,13 @@ public class PanelHost extends TabPane
         getSelectionModel().select(tab);
         activeId = id;
         AppPanel panel = panels.get(id);
+        var request = DrillThroughCoordinator.consumeWizardReturn(id);
+        var returnButton = wizardReturns.get(id);
+        if (returnButton != null)
+        {
+            if (request != null) returnButton.setUserData(new WizardVisit(previouslySelected, request));
+            updateWizardReturn(returnButton);
+        }
         if (panel instanceof EventsWorkspacePanel events) events.showDestination(requestedId);
         if (panel instanceof BankingWorkspacePanel banking) banking.showLegacyDestination(requestedId);
         if (panel != null && previouslySelected == tab)
@@ -109,6 +122,7 @@ public class PanelHost extends TabPane
         getTabs().clear();
         tabs.clear();
         panels.clear();
+        wizardReturns.clear();
         activeId = null;
         commandCapabilitiesChangedListener.run();
     }
@@ -126,6 +140,7 @@ public class PanelHost extends TabPane
         getTabs().clear();
         tabs.clear();
         panels.clear();
+        wizardReturns.clear();
         activeId = null;
 
         for (AppPanelId id : openIds)
@@ -306,7 +321,34 @@ public class PanelHost extends TabPane
 
     private Tab createTab(AppPanelId id, AppPanel panel)
     {
-        Tab tab = new Tab(panel.title(), PanelViewport.wrap(panel.root()));
+        var section = SetupDataActions.section(id);
+        boolean setupDestination = section != null || id == AppPanelId.CHART_OF_ACCOUNTS;
+        javafx.scene.Node body = panel.root();
+        if (setupDestination)
+        {
+            var back = new Button("Return to Wizard");
+            back.setId("returnToWizard");
+            back.managedProperty().bind(back.visibleProperty());
+            back.setVisible(false);
+            back.setOnAction(event ->
+            {
+                if (canReturn(back))
+                {
+                    ((WizardVisit) back.getUserData()).action().goBack().run();
+                }
+                else back.setVisible(false);
+            });
+            wizardReturns.put(id, back);
+            var actions = new javafx.scene.layout.FlowPane(8, 6, back);
+            actions.setPadding(new javafx.geometry.Insets(5, 8, 5, 8));
+            javafx.scene.Node header = section == null ? actions : SetupDataActions.install(actions, section, panel);
+            actions.managedProperty().bind(actions.visibleProperty());
+            if (section == null) actions.visibleProperty().bind(back.visibleProperty());
+            var frame = new javafx.scene.layout.BorderPane(body);
+            frame.setTop(header);
+            body = frame;
+        }
+        Tab tab = new Tab(panel.title(), PanelViewport.wrap(body));
         tab.setUserData(id);
         tab.setClosable(!WorkspaceLayoutPolicy.isPermanentTab(id));
         panel.setCommandCapabilitiesChangedListener(this::notifyCommandCapabilitiesChanged);
@@ -321,9 +363,21 @@ public class PanelHost extends TabPane
         {
             tabs.remove(id);
             panels.remove(id);
+            wizardReturns.remove(id);
             commandCapabilitiesChangedListener.run();
         });
         return tab;
+    }
+
+    private void updateWizardReturn(Button button)
+    {
+        button.setVisible(canReturn(button));
+    }
+
+    private boolean canReturn(Button button)
+    {
+        return button.getUserData() instanceof WizardVisit visit
+                && getTabs().contains(visit.origin()) && visit.action().available().getAsBoolean();
     }
 
     private AppPanelId panelIdFor(Tab tab)
