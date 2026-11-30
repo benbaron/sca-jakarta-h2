@@ -51,6 +51,36 @@ class ChartOfAccountsJsonReviewTest
     }
 
     @Test
+    void aCopiedProposalCannotUpdateAnExistingAccount() throws Exception
+    {
+        try (Jpa jpa = database())
+        {
+            Path file = source();
+            var json = json(jpa);
+            var importer = new ChartOfAccountsJsonImportService(jpa, () -> "REVIEW");
+            var seed = new CoaImportReviewDraft(json.preview(request(file, CoaImportMode.MERGE_BY_CODE)));
+            correctSubtype(seed);
+            assertTrue(importer.commit(json.preview(seed.request(false))).committed());
+
+            var draft = new CoaImportReviewDraft(json.preview(request(file, CoaImportMode.MERGE_BY_CODE)));
+            correctSubtype(draft);
+            var copy = CoaImportReviewDraft.copyDefinition(draft.account(1));
+            assertEquals(BigDecimal.ZERO, copy.openingBalance());
+            draft.addCopy(definition(copy, draft.account(1).code(), copy.parentCode(), copy.subtype(), BigDecimal.ZERO));
+            var blocked = json.preview(draft.request(false));
+            assertTrue(blocked.messages().stream().anyMatch(message -> message.code().equals("COA_COPY_TARGET_EXISTS")));
+            assertEquals(3, count(jpa, "Account"));
+
+            int copiedRow = draft.rows().get(3);
+            draft.apply(copiedRow, definition(draft.account(copiedRow), "1050", copy.parentCode(), copy.subtype(), BigDecimal.ZERO));
+            var accepted = json.preview(draft.request(false));
+            assertFalse(accepted.hasBlockingErrors(), accepted.messages().toString());
+            assertTrue(importer.commit(accepted).committed());
+            assertEquals(4, count(jpa, "Account"));
+        }
+    }
+
+    @Test
     void removesMultipleProposalsAndRevalidatesTheirDependantsWithoutDeletingSavedAccounts() throws Exception
     {
         try (Jpa jpa = database())

@@ -60,6 +60,12 @@ abstract class Wizard implements AppPanel
         DrillThroughCoordinator.openFromWizard(destination, context, available, returnToPage);
     }
 
+    protected final void fitPageToHeight()
+    {
+        root.setFitToHeight(true);
+        VBox.setVgrow(page, javafx.scene.layout.Priority.ALWAYS);
+    }
+
     protected final void addFooter(Node node)
     {
         content.getChildren().add(node);

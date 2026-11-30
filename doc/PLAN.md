@@ -1,15 +1,27 @@
 ---
-plan_version: 570
+plan_version: 572
 active_phase: P27
-active_slice: P27-C30
+active_slice: P27-C32
 active_status: VERIFYING
-active_branch: codex/P27-C30-guided-company-setup
-active_pull_request: 456
-active_head: 1af84357cb8ac79ffe82be19a61904354f4d23ee
-next_action: "Finish local clean verification and GitHub checks on draft PR #456."
+active_branch: codex/P27-C32-chart-json-wizard
+active_pull_request: null
+active_head: null
+next_action: "Verify chart JSON wizard navigation, copied proposals and atomic Done."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
+
+### P27-C32 Chart JSON import wizard
+
+Chart of Accounts → Import Chart JSON opens the shared four-step wizard.
+The file page leads to Import Mode and Next previews Proposed Accounts.
+Proposal changes, removals and copies are transient. Copy requires a new
+account code and starts with zero opening balance. Back retains applied
+changes and target changes are revalidated. The final Done action commits
+the reviewed batch atomically and returns to the chart list. Cancel explicitly
+discards a review; Return to Accounts pauses it. Owner check: select a file,
+change mode, copy and edit a proposal, confirm no writes before Done, and
+verify the original file and existing chart selection afterward.
 
 ### P27-C30 Guided Company Setup and workspace JSON
 
