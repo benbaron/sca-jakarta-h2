@@ -43,6 +43,7 @@ import java.util.function.Supplier;
 public final class DashboardHomePanel implements AppPanel
 {
     private final Hyperlink periodCloseLink = new Hyperlink();
+    private final Label periodState = new Label("Period state unavailable");
     private long loadGeneration;
 
     private static final int RECENT_TRANSACTION_LIMIT = 25;
@@ -209,12 +210,17 @@ public final class DashboardHomePanel implements AppPanel
         if (available)
         {
             LocalDate start = period.startDate().orElseThrow(), end = period.endDate().orElseThrow();
-            periodCloseLink.setText(companyFormat.formatDate(start) + " through " + companyFormat.formatDate(end)
-                    + " · " + displayStatus(period.status()) + " · View Close Ranges");
+            periodState.setText(companyFormat.formatDate(start) + " through " + companyFormat.formatDate(end)
+                    + " · " + displayStatus(period.status()));
+            periodCloseLink.setText(periodState.getText() + " · View Close Ranges");
             String context = PeriodCloseNavigation.context(snapshot.organization().code(), null, start, end);
             periodCloseLink.setOnAction(event -> open(AppPanelId.PERIOD_CLOSE_RUNS, context));
         }
-        else periodCloseLink.setText("Period state unavailable");
+        else
+        {
+            periodState.setText("Period state unavailable");
+            periodCloseLink.setText(periodState.getText());
+        }
         bookCash.setText(companyFormat.formatMoney(snapshot.bookCash()));
         clearedCash.setText(snapshot.reconciledCash()
                 .map(value -> "Reconciled " + companyFormat.formatMoney(value))
@@ -297,12 +303,18 @@ public final class DashboardHomePanel implements AppPanel
         periodCloseLink.setId("dashboardPeriodCloseLink");
         periodCloseLink.setWrapText(true);
         periodCloseLink.setTooltip(new javafx.scene.control.Tooltip("View overlapping close ranges without changing the active period or reopening."));
+        periodCloseLink.visibleProperty().bind(MainWindow.sharedSessionState().periodCloseEnabledProperty());
+        periodCloseLink.managedProperty().bind(periodCloseLink.visibleProperty());
+        periodState.setId("dashboardPeriodState");
+        periodState.setWrapText(true);
+        periodState.visibleProperty().bind(periodCloseLink.visibleProperty().not());
+        periodState.managedProperty().bind(periodState.visibleProperty());
         VBox body = new VBox(
                 8,
                 muted("All Bank Accounts"),
                 amountRow,
                 clearedCash,
-                mutedNode(cashAsOf), periodCloseLink);
+                mutedNode(cashAsOf), periodState, periodCloseLink);
         return card("Cash Balances", body, null);
     }
 

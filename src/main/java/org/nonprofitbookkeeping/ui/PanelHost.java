@@ -127,6 +127,12 @@ public class PanelHost extends TabPane
         commandCapabilitiesChangedListener.run();
     }
 
+    void hide(AppPanelId id)
+    {
+        Tab tab = tabs.get(canonicalPanelId(id));
+        if (tab != null) getTabs().remove(tab);
+    }
+
     /**
      * Recreates every open panel from the current panel factory while preserving
      * the open destinations and active tab. Database-bound panels use this after
@@ -134,7 +140,7 @@ public class PanelHost extends TabPane
      */
     public void refreshOpenPanels()
     {
-        List<AppPanelId> openIds = tabs.keySet().stream().toList();
+        List<AppPanelId> openIds = tabs.keySet().stream().filter(this::isOpen).toList();
         AppPanelId previouslyActive = activeId;
 
         getTabs().clear();

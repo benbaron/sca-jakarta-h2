@@ -36,6 +36,7 @@ public class FileAppStateStore implements AppStateStore
     private static final String K_PRIV = "preferences.defaultPrivilege";
     private static final String K_CORRECTION = "preferences.correctionMethod";
     private static final String K_CLOSED_PERIOD = "preferences.closedPeriodPolicy";
+    private static final String K_PERIOD_CLOSE_ENABLED = "preferences.periodCloseEnabled";
     private static final String K_REQUIRE_REOPEN_REASON = "preferences.requireReopenReason";
     private static final String K_REOPEN_SCOPE = "preferences.defaultReopenScope";
     private static final String K_CONFIRM_DELETE = "preferences.confirmEnteredTransactionDeletion";
@@ -93,7 +94,8 @@ public class FileAppStateStore implements AppStateStore
                 requireReason,
                 reopenScope,
                 confirmDelete,
-                periodStartDay));
+                periodStartDay,
+                Boolean.parseBoolean(p.getProperty(K_PERIOD_CLOSE_ENABLED, "false"))));
     }
 
     @Override
@@ -242,6 +244,7 @@ public class FileAppStateStore implements AppStateStore
         p.setProperty(K_PRIV, state.defaultPrivilege().name());
         p.setProperty(K_CORRECTION, state.correctionMethod().name());
         p.setProperty(K_CLOSED_PERIOD, state.closedPeriodPolicy().name());
+        p.setProperty(K_PERIOD_CLOSE_ENABLED, Boolean.toString(state.periodCloseEnabled()));
         p.setProperty(K_REQUIRE_REOPEN_REASON, Boolean.toString(state.requireReopenReason()));
         p.setProperty(K_REOPEN_SCOPE, state.defaultReopenScope().name());
         p.setProperty(K_CONFIRM_DELETE, Boolean.toString(state.confirmEnteredTransactionDeletion()));

@@ -102,6 +102,15 @@ public class ProductionWorkspaceWindow extends BorderPane
         }
 
         navigationPane = new NavigationPane(this::openPanel, () -> setNavigationVisible(false));
+        MainWindow.sharedSessionState().periodCloseEnabledProperty().addListener((observable, wasEnabled, enabled) ->
+        {
+            if (!enabled && panelHost.isOpen(AppPanelId.PERIOD_CLOSE_RUNS))
+            {
+                panelHost.hide(AppPanelId.PERIOD_CLOSE_RUNS);
+                navigationPane.highlight(panelHost.activePanelId());
+                activePanelLabel.setText("Workspace: " + panelHost.getActiveTitle());
+            }
+        });
         DrillThroughCoordinator.configureOpener(this::openPanel);
 
         workspaceContext.activeDatabasePathProperty().addListener(
@@ -129,6 +138,12 @@ public class ProductionWorkspaceWindow extends BorderPane
     public void openPanel(AppPanelId panelId)
     {
         UiDebug.log("workspace", "openPanel requested for " + panelId + ".");
+        if (panelId == AppPanelId.PERIOD_CLOSE_RUNS
+                && !MainWindow.sharedSessionState().preferences().periodCloseEnabled())
+        {
+            DrillThroughCoordinator.consumeContext(panelId);
+            return;
+        }
         if (databaseFailure != null && panelId != AppPanelId.DASHBOARD)
         {
             UiDebug.log("workspace", "openPanel blocked by database failure for " + panelId + ".");

@@ -46,7 +46,8 @@ public class FileAppStateStoreTest
                 true,
                 ReopenScope.CURRENT_SESSION,
                 false,
-                4);
+                4,
+                true);
         MultiCompanyState company = new MultiCompanyState("BARONY-BLUE", List.of("BARONY-BLUE", "BARONY-RED"));
         DatabaseSelectionState db = new DatabaseSelectionState("/data/barony-blue.mv.db", List.of("/data/barony-blue.mv.db", "/data/barony-red.mv.db"));
 
@@ -57,6 +58,14 @@ public class FileAppStateStoreTest
         assertEquals(prefs, store.loadPreferences().orElseThrow());
         assertEquals(company, store.loadMultiCompany().orElseThrow());
         assertEquals(db, store.loadDatabaseSelection().orElseThrow());
+    }
+
+    @Test
+    void legacyPreferencesDefaultToPeriodCloseHidden(@TempDir Path tempDir) throws Exception
+    {
+        Path file = tempDir.resolve("ui-state.properties");
+        java.nio.file.Files.writeString(file, "preferences.theme=DARK\n");
+        assertFalse(new FileAppStateStore(file).loadPreferences().orElseThrow().periodCloseEnabled());
     }
 
     @Test

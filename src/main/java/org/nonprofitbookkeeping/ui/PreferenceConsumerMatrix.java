@@ -30,6 +30,7 @@ public final class PreferenceConsumerMatrix
             active("rememberWindowState", "user machine", "MainApp window geometry and shell dividers", "Applies after restart."),
             deferred("defaultPrivilege", "compatibility", "Authentication and effective authorization use the signed-in account and company role assignments; this legacy stored privilege label is not used."),
             active("correctionMethod", "desktop session", "Journal correction/delete action", "Applies to subsequent Journal actions."),
+            active("periodCloseEnabled", "user machine", "Workspace and Period Close navigation", "Applies immediately."),
             active("closedPeriodPolicy", "desktop session", "PeriodCloseRunsPanel reopening defaults", "Applies when Period Close opens or refreshes."),
             active("requireReopenReason", "desktop session", "PeriodCloseRunsPanel reopening defaults", "Applies when Period Close opens or refreshes."),
             deferred("defaultReopenScope", "compatibility", "Calculated/custom close ranges have no session-scoped reopen mode."),

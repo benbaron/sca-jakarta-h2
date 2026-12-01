@@ -29,6 +29,7 @@ class PeriodCloseStatePanelTest
     private MultiCompanyState oldCompany;
     private java.util.Optional<AuthenticatedUserSession> oldUser;
     private LocalDate oldPeriod;
+    private org.nonprofitbookkeeping.model.AppPreferencesState oldPreferences;
     private javafx.stage.Stage stage;
     private Jpa jpa;
     private PeriodCloseRunsPanel panel;
@@ -43,10 +44,12 @@ class PeriodCloseStatePanelTest
         session = MainWindow.sharedSessionState();
         oldDatabase = session.databaseSelection(); oldCompany = session.multiCompany();
         oldUser = session.authenticatedUser(); oldPeriod = ActivePeriodContext.get();
+        oldPreferences = session.preferences();
         Path db = directory.resolve("period-state");
         FxTestSupport.onFx(() ->
         {
             Platform.setImplicitExit(false);
+            FxTestSupport.setPeriodCloseEnabled(session, true);
             session.setMultiCompany(new MultiCompanyState("DEFAULT", List.of("DEFAULT", "OTHER")));
             session.setAuthenticatedUser(UiPermissionTestSessions.manager());
             session.setDatabaseSelection(new DatabaseSelectionState(db.toString(), List.of(db.toString())));
@@ -91,6 +94,7 @@ class PeriodCloseStatePanelTest
             session.setDatabaseSelection(oldDatabase); session.setMultiCompany(oldCompany);
             oldUser.ifPresentOrElse(session::setAuthenticatedUser, session::clearAuthenticatedUser);
             ActivePeriodContext.set(oldPeriod);
+            session.setPreferences(oldPreferences);
             return null;
         });
         if (jpa != null) jpa.close();
@@ -191,6 +195,14 @@ class PeriodCloseStatePanelTest
         {
             Hyperlink link = (Hyperlink) dashboard.root().lookup("#dashboardPeriodCloseLink");
             assertTrue(link.getText().contains("Closed"), link.getText());
+            Label state = (Label) dashboard.root().lookup("#dashboardPeriodState");
+            FxTestSupport.setPeriodCloseEnabled(session, false);
+            assertFalse(link.isVisible());
+            assertTrue(state.isVisible());
+            assertTrue(state.getText().contains("Closed"));
+            FxTestSupport.setPeriodCloseEnabled(session, true);
+            assertTrue(link.isVisible());
+            assertFalse(state.isVisible());
             assertTrue(link.isWrapText());
             stage.getScene().getRoot().applyCss(); stage.getScene().getRoot().layout();
             assertTrue(link.getHeight() >= link.prefHeight(link.getWidth()) - 1,

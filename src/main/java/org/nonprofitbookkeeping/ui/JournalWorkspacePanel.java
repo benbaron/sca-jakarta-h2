@@ -244,7 +244,7 @@ public final class JournalWorkspacePanel implements AppPanel
         fundFilter.setOnAction(event -> reloadJournal());
         eventFilter.setOnAction(event -> reloadJournal());
 
-        status.textProperty().addListener((observable, oldText, text) -> closedRangeLink.setVisible(false));
+        status.textProperty().addListener((observable, oldText, text) -> PeriodCloseNavigation.clearFailure(closedRangeLink));
         VBox header = new VBox(6, title, filters, actions, status, closedRangeLink, new Separator());
         ScrollPane headerScroll = scrollable(header, true);
         headerScroll.setId("journalWorkspaceFiltersScroll");

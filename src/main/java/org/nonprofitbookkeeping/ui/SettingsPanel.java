@@ -27,6 +27,7 @@ import org.nonprofitbookkeeping.model.UiThemePreference;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.time.YearMonth;
 
 /**
  * Represents the SettingsPanel component in the nonprofit bookkeeping application.
@@ -40,6 +41,8 @@ public class SettingsPanel implements AppPanel
     private final CheckBox nativeWindow = new CheckBox("Use unified native window decorations (restart required)");
     private final CheckBox rememberState = new CheckBox("Restore window size, position, and maximized state on startup");
     private final ComboBox<CorrectionMethod> correctionMethod = new ComboBox<>();
+    private final CheckBox periodCloseEnabled = new CheckBox("Enable Period Close");
+    private final ComboBox<YearMonth> activePeriod = new ComboBox<>();
     private final ComboBox<ClosedPeriodPolicy> closedPeriodPolicy = new ComboBox<>();
     private final CheckBox requireReopenReason = new CheckBox("Require a reason when reopening a closed period");
     private final Spinner<Integer> periodStartDay = new Spinner<>();
@@ -142,6 +145,9 @@ public class SettingsPanel implements AppPanel
         grid.add(new Label("Correction method"), 0, row);
         grid.add(correctionMethod, 1, row++);
 
+        periodCloseEnabled.setId("settingsPeriodCloseEnabled");
+        grid.add(periodCloseEnabled, 0, row++, 2, 1);
+
         grid.add(new Label("Closed-period policy"), 0, row);
         grid.add(closedPeriodPolicy, 1, row++);
 
@@ -149,6 +155,22 @@ public class SettingsPanel implements AppPanel
 
         grid.add(new Label("Period start day"), 0, row);
         grid.add(periodStartDay, 1, row++);
+
+        activePeriod.setId("settingsActivePeriod");
+        Button setPeriod = new Button("Set Active Period");
+        setPeriod.setId("settingsSetActivePeriod");
+        setPeriod.setTooltip(new javafx.scene.control.Tooltip("Set the shared accounting month for Journal and reports."));
+        setPeriod.disableProperty().bind(activePeriod.valueProperty().isNull());
+        setPeriod.setOnAction(event ->
+        {
+            ActivePeriodContext.select(activePeriod.getValue(), session.preferences().periodStartDayOfMonth());
+            refreshActivePeriod();
+        });
+        HBox periodControls = new HBox(8, new Label("Accounting period"), activePeriod, setPeriod);
+        periodControls.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        periodControls.visibleProperty().bind(session.periodCloseEnabledProperty().not());
+        periodControls.managedProperty().bind(periodControls.visibleProperty());
+        grid.add(periodControls, 0, row++, 2, 1);
 
         grid.add(new Label("Money symbol"), 0, row);
         grid.add(currencySymbol, 1, row++);
@@ -190,6 +212,8 @@ public class SettingsPanel implements AppPanel
         nativeWindow.setSelected(p.useNativeWindowDecorations());
         rememberState.setSelected(p.rememberWindowState());
         correctionMethod.getSelectionModel().select(p.correctionMethod());
+        periodCloseEnabled.setSelected(p.periodCloseEnabled());
+        refreshActivePeriod();
         closedPeriodPolicy.getSelectionModel().select(p.closedPeriodPolicy());
         requireReopenReason.setSelected(p.requireReopenReason());
         periodStartDay.getValueFactory().setValue(p.periodStartDayOfMonth());
@@ -275,6 +299,19 @@ public class SettingsPanel implements AppPanel
         UiServiceRegistry.companyUiPreferences().save(companyCode, readCompanyUiPreferences());
     }
 
+    private void refreshActivePeriod()
+    {
+        var selectedStart = ActivePeriodContext.get();
+        activePeriod.getItems().setAll(ActivePeriodContext.periodChoicesFor(selectedStart));
+        activePeriod.setValue(YearMonth.from(selectedStart));
+    }
+
+    @Override
+    public void onPanelShown()
+    {
+        refreshActivePeriod();
+    }
+
     AppPreferencesState readPreferences()
     {
         AppPreferencesState current = session.preferences();
@@ -288,7 +325,8 @@ public class SettingsPanel implements AppPanel
                 requireReopenReason.isSelected(),
                 current.defaultReopenScope(),
                 confirmDeletion.isSelected(),
-                periodStartDay.getValue() == null ? 1 : periodStartDay.getValue());
+                periodStartDay.getValue() == null ? 1 : periodStartDay.getValue(),
+                periodCloseEnabled.isSelected());
     }
 
     MultiCompanyState readMultiCompany()

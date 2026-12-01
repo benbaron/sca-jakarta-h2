@@ -72,6 +72,10 @@ public class NavigationPane extends VBox
         addItem(content, AppPanelId.OPENING_CONVERSION, "Opening Conversion", UiIcons.Glyph.NOTE);
         addItem(content, AppPanelId.APPROVAL_AUDIT, "Audit History", UiIcons.Glyph.NOTE);
         addItem(content, AppPanelId.PERIOD_CLOSE_RUNS, "Period Close", UiIcons.Glyph.CLOCK);
+        Button periodClose = index.get(AppPanelId.PERIOD_CLOSE_RUNS);
+        periodClose.visibleProperty().bind(MainWindow.sharedSessionState().periodCloseEnabledProperty());
+        periodClose.managedProperty().bind(periodClose.visibleProperty());
+        periodClose.disableProperty().bind(periodClose.visibleProperty().not());
 
         section(content, "REPORTS");
         addItem(content, AppPanelId.REPORT_LIBRARY, "Report Library", UiIcons.Glyph.REPORT);
@@ -130,14 +134,14 @@ public class NavigationPane extends VBox
     /** Returns the panel ids currently exposed by navigation. */
     public EnumSet<AppPanelId> visiblePanels()
     {
-        return index.isEmpty()
-                ? EnumSet.noneOf(AppPanelId.class)
-                : EnumSet.copyOf(index.keySet());
+        EnumSet<AppPanelId> visible = EnumSet.noneOf(AppPanelId.class);
+        index.forEach((id, button) -> { if (button.isVisible()) visible.add(id); });
+        return visible;
     }
 
     EnumSet<AppPanelId> indexedPanelIds()
     {
-        return visiblePanels();
+        return EnumSet.copyOf(index.keySet());
     }
 
     private void addItem(VBox target, AppPanelId id, String label, UiIcons.Glyph glyph)
