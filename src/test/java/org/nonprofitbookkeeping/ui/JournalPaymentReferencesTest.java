@@ -206,12 +206,22 @@ class JournalPaymentReferencesTest
         await(() -> ((Label) panel.root().lookup("#journalWorkspaceStatusLabel")).getText().contains("closed"));
         FxTestSupport.onFx(() ->
         {
-            var link = (javafx.scene.control.Hyperlink) panel.root().lookup("#journalClosedRangeLink");
-            assertFalse(link.isVisible());
+            assertFalse(panel.root().lookup("#journalClosedRangeLink").isVisible());
             FxTestSupport.setPeriodCloseEnabled(MainWindow.sharedSessionState(), true);
-            assertTrue(link.isVisible());
+            return null;
+        });
+        await(() -> {
+            var link = (Hyperlink) panel.root().lookup("#journalClosedRangeLink");
+            return link.isVisible() && link.getHeight() > 0;
+        });
+        FxTestSupport.onFx(() ->
+        {
+            var link = (Hyperlink) panel.root().lookup("#journalClosedRangeLink");
             var header = (javafx.scene.control.ScrollPane) panel.root().lookup("#journalWorkspaceFiltersScroll");
-            header.setVvalue(header.getVmax()); panel.root().applyCss(); ((javafx.scene.Parent) panel.root()).layout();
+            panel.root().applyCss();
+            ((javafx.scene.Parent) panel.root()).layout();
+            header.setVvalue(header.getVmax());
+            header.layout();
             var viewport = header.lookup(".viewport");
             var clip = viewport.localToScene(viewport.getLayoutBounds());
             var bounds = link.localToScene(link.getBoundsInLocal());

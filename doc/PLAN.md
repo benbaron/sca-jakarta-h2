@@ -2,11 +2,11 @@
 plan_version: 573
 active_phase: P27
 active_slice: P27-C33
-active_status: IN_PROGRESS
+active_status: VERIFYING
 active_branch: codex/P27-C33-period-close-preference
-active_pull_request: null
-active_head: null
-next_action: "Verify the off-by-default Period Close preference through Administration and the production workspace."
+active_pull_request: 459
+active_head: b6993e14
+next_action: "Inspect the final clean Maven and GitHub checks for PR #459, then await owner review."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -19,6 +19,14 @@ drill-through links. Applying the preference hides an open tab and retains its
 draft for the current workspace. Dashboard still shows date coverage. Period
 defaults are selectable in Preferences while Period Close is hidden. Existing
 close ranges and accounting write protections remain authoritative.
+
+Across the focused JavaFX and H2 run and the Journal layout rerun, all 31
+selected tests passed. The rerun waits for the newly visible Journal link to
+lay out before checking its scroll position. The Word manual was rendered and
+the updated instructions were confirmed. Local clean verification and GitHub
+checks remain in progress. Owner check in a test database: enable and disable
+Period Close in Preferences, restart to confirm the setting, and check that a
+previously closed date still rejects posting with the preference off.
 
 ### P27-C32 Chart JSON import wizard — merged in #458
 
