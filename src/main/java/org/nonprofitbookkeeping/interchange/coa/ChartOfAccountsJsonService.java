@@ -348,6 +348,11 @@ public final class ChartOfAccountsJsonService
             }
             else rebased.add(message);
         }
+        if (accounts.size() + (long) edits.copies().size() > MAX_ACCOUNT_COUNT)
+        {
+            throw new IllegalArgumentException("Too many proposed accounts. The maximum is " + MAX_ACCOUNT_COUNT + ".");
+        }
+        accounts.addAll(edits.copies());
         messages.clear();
         messages.addAll(rebased);
         if (accounts.isEmpty()) messages.add(error("COA_REVIEW_EMPTY", "$.accounts", "No proposed accounts remain to import."));
@@ -640,6 +645,7 @@ public final class ChartOfAccountsJsonService
         validatePostingParents(chart.accounts(), effectiveCodes, parentByTarget, rowByTarget, messages);
 
         List<CoaPreviewItem> items = new ArrayList<>();
+        int firstCopy = chart.accounts().size() - (request.reviewEdits() == null ? 0 : request.reviewEdits().copies().size());
         for (int index = 0; index < chart.accounts().size(); index++)
         {
             CoaAccountData account = chart.accounts().get(index);
@@ -655,6 +661,14 @@ public final class ChartOfAccountsJsonService
             {
                 items.add(new CoaPreviewItem(
                         account, targetCode, CoaPreviewItem.Disposition.CREATE, null, false));
+                continue;
+            }
+
+            if (index >= firstCopy)
+            {
+                messages.add(error("COA_COPY_TARGET_EXISTS", "$.accounts[" + index + "].code",
+                        "Choose an unused account code for this copy. " + targetCode + " already exists in the target chart."));
+                items.add(new CoaPreviewItem(account, targetCode, CoaPreviewItem.Disposition.BLOCKED, current.id(), current.hasHistory()));
                 continue;
             }
 

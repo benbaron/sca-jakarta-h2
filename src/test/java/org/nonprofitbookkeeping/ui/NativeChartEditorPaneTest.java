@@ -666,8 +666,8 @@ class NativeChartEditorPaneTest
             assertTrue(((Label)node("coaInterchangeStatus")).getText().contains("destination exists"));
             button("coaImportJsonButton").fire();
             layout();
-            assertNotNull(node("coaJsonImportMode"));
-            assertNotNull(node("coaReviewPreview"));
+            assertNotNull(node("coaReviewChooseFile"));
+            assertFalse(button("coaReviewNext").isDisabled());
             assertTrue(button("coaImportJsonButton").isVisible());
             return null;
         });
@@ -1008,19 +1008,16 @@ class NativeChartEditorPaneTest
         {
             button("coaImportJsonButton").fire();
             layout();
+            button("coaReviewNext").fire();
+            layout();
             importMode().setValue(org.nonprofitbookkeeping.interchange.coa.CoaImportMode.CREATE_NEW_CHART);
             field("coaJsonTargetChartName").setText("From JSON");
             field("coaJsonTargetChartVersion").setText("1");
             assertEquals("Create a new chart",importMode().getConverter().toString(importMode().getValue()));
-            button("coaReviewPreview").fire();
+            button("coaReviewNext").fire();
             return null;
         });
         commitJsonReview();
-        FxTestSupport.onFx(() ->
-        {
-            button("coaReviewBack").fire();
-            return null;
-        });
         await(() -> !accounts.loadingCharts() && accounts.chartChoices().size()==2);
         assertEquals(2,targetCharts());
         assertChartToolbar();
@@ -1030,11 +1027,13 @@ class NativeChartEditorPaneTest
         {
             button("coaImportJsonButton").fire();
             layout();
+            button("coaReviewNext").fire();
+            layout();
             importMode().setValue(org.nonprofitbookkeeping.interchange.coa.CoaImportMode.MERGE_BY_CODE);
             @SuppressWarnings("unchecked") ComboBox<CompanyChartView> targets=(ComboBox<CompanyChartView>)node("coaJsonTargetChart");
             assertEquals(target,targets.getValue().id());
             assertEquals("Merge into an existing chart",importMode().getConverter().toString(importMode().getValue()));
-            button("coaReviewPreview").fire();
+            button("coaReviewNext").fire();
             return null;
         });
         commitJsonReview();
@@ -1045,11 +1044,6 @@ class NativeChartEditorPaneTest
             assertEquals("Imported leaf",em.createQuery("from Account where chart.name='From JSON' and code='1010'",Account.class).getSingleResult().getName());
             assertNull(em.createQuery("from Company where code='DEFAULT'",Company.class).getSingleResult().getActiveChartOfAccounts());
         }
-        FxTestSupport.onFx(() ->
-        {
-            button("coaReviewBack").fire();
-            return null;
-        });
         await(() -> !accounts.loadingCharts());
         FxTestSupport.onFx(() ->
         {
@@ -1086,11 +1080,12 @@ class NativeChartEditorPaneTest
         FxTestSupport.onFx(() ->
         {
             check("coaReviewAcknowledged").setSelected(true);
+            button("coaReviewNext").fire();
             assertFalse(button("coaReviewCommit").isDisabled(),"Reviewed import must be ready: "+((Label)node("coaReviewStatus")).getText());
             button("coaReviewCommit").fire();
             return null;
         });
-        await(() -> ((Label)node("coaReviewStatus")).getText().startsWith("Imported reviewed accounts"));
+        await(() -> node("coaReviewCommit") == null && globalStatus().startsWith("Imported reviewed accounts"));
         assertChartToolbar();
     }
 

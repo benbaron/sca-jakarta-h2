@@ -1,15 +1,35 @@
 ---
-plan_version: 570
+plan_version: 572
 active_phase: P27
-active_slice: P27-C30
+active_slice: P27-C32
 active_status: VERIFYING
-active_branch: codex/P27-C30-guided-company-setup
-active_pull_request: 456
-active_head: 1af84357cb8ac79ffe82be19a61904354f4d23ee
-next_action: "Finish local clean verification and GitHub checks on draft PR #456."
+active_branch: codex/P27-C32-chart-json-wizard
+active_pull_request: 458
+active_head: 57e68951
+next_action: "Finish the pinned-navigation JavaFX regression and inspect the final checks on PR #458."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
+
+### P27-C32 Chart JSON import wizard
+
+Chart of Accounts → Import Chart JSON opens the shared four-step wizard.
+The file page leads to Import Mode and Next previews Proposed Accounts.
+Proposal changes, removals and copies are transient. Copy requires a new
+account code and starts with zero opening balance. Back retains applied
+changes and target changes are revalidated. The final Done action commits
+the reviewed batch atomically and returns to the chart list. Cancel explicitly
+discards a review. Return to Accounts pauses it. A reviewed merge can update
+the import receipt for the same saved record when the proposed content changes.
+The Word manual describes the four pages. [Draft PR #458](https://github.com/benbaron/sca-jakarta-h2/pull/458)
+contains the implementation. The chart JSON, chart editor and interchange
+gate passed 54 tests at `b30d06bc`, with no failures, errors or skips.
+A narrow display preview led to keeping navigation visible below the
+scrollable page. The rendered 550 × 590 window with 18 px text shows Back,
+Next and Cancel while the account editor scrolls. GitHub clean headless
+verification passed on the pre-footer head. Owner check: select a file,
+change mode, copy and edit a proposal, confirm no writes before Done, and
+verify the original file and existing chart selection afterward.
 
 ### P27-C30 Guided Company Setup and workspace JSON
 

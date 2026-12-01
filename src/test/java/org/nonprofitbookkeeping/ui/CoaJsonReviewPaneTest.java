@@ -88,7 +88,11 @@ class CoaJsonReviewPaneTest
             openJson();
             stage.getScene().getRoot().applyCss();
             stage.getScene().getRoot().layout();
-            button("coaReviewPreview").fire();
+            assertFalse(button("coaReviewPrevious").isVisible());
+            assertTrue(button("coaReviewChooseFile").isVisible());
+            button("coaReviewNext").fire();
+            assertNotNull(combo("coaJsonImportMode"));
+            button("coaReviewNext").fire();
             return null;
         });
         await(() -> proposals() != null && proposals().getItems().size() == 3 && !button("coaReviewRefresh").isDisabled());
@@ -117,26 +121,76 @@ class CoaJsonReviewPaneTest
     }
 
     @Test
+    void copyIsEditableAndBackRetainsItUntilDone() throws Exception
+    {
+        long before = accountCount();
+        FxTestSupport.onFx(() ->
+        {
+            proposals().getSelectionModel().select(1);
+            button("coaReviewCopy").fire();
+            stage.getScene().getRoot().applyCss();
+            stage.getScene().getRoot().layout();
+            assertEquals("", field("coaReviewCode").getText());
+            assertEquals("Checking proposal", field("coaReviewName").getText());
+            field("coaReviewCode").setText("9050");
+            field("coaReviewName").setText("Copied checking");
+            button("coaReviewApply").fire();
+            return null;
+        });
+        await(() -> proposals() != null && proposals().getItems().size() == 4
+                && status().startsWith("Account changes applied"));
+        assertEquals(before, accountCount());
+        FxTestSupport.onFx(() ->
+        {
+            button("coaReviewPrevious").fire();
+            button("coaReviewNext").fire();
+            stage.getScene().getRoot().applyCss();
+            stage.getScene().getRoot().layout();
+            assertEquals(4, proposals().getItems().size());
+            edit(2);
+            button("coaReviewClearSubtype").fire();
+            button("coaReviewApply").fire();
+            return null;
+        });
+        await(() -> status().startsWith("Account changes applied"));
+        FxTestSupport.onFx(() ->
+        {
+            check("coaReviewAcknowledged").setSelected(true);
+            button("coaReviewNext").fire();
+            assertTrue(button("coaReviewCommit").isVisible());
+            assertFalse(button("coaReviewCommit").isDisabled());
+            return null;
+        });
+        assertEquals(before, accountCount());
+        FxTestSupport.onFx(() -> { button("coaReviewCommit").fire(); return null; });
+        await(() -> status().startsWith("Imported reviewed accounts"));
+        assertEquals(before + 4, accountCount());
+    }
+
+    @Test
     void conflictingTargetOffersBothRemediesAndMergeRetainsAppliedEdits() throws Exception
     {
         FxTestSupport.onFx(() ->
         {
+            button("coaReviewPrevious").fire();
             var existing = (org.nonprofitbookkeeping.service.CompanyChartView) combo("coaJsonTargetChart").getValue();
             combo("coaJsonImportMode").setValue(org.nonprofitbookkeeping.interchange.coa.CoaImportMode.CREATE_NEW_CHART);
             field("coaJsonTargetChartName").setText(existing.name());
             field("coaJsonTargetChartVersion").setText(existing.version());
-            button("coaReviewPreview").fire();
+            button("coaReviewNext").fire();
             return null;
         });
-        await(() -> !button("coaReviewPreview").isDisabled()
-                && panel.root().lookup("#coaReviewChangeChart") != null);
+        await(() -> panel.root().lookup("#coaReviewChangeChart") != null);
         FxTestSupport.onFx(() ->
         {
             assertTrue(((Label) panel.root().lookup("#coaReviewBlockingMessage")).getText().contains("already exists"));
             assertFalse(proposalRow(0).getStyleClass().contains("import-entry-invalid"));
             button("coaReviewChangeChart").fire();
-            assertEquals(0, pages().getSelectionModel().getSelectedIndex());
-            assertEquals("Review Target Changes", button("coaReviewPreview").getText());
+            assertNotNull(combo("coaJsonImportMode"));
+            assertEquals("Next", button("coaReviewNext").getText());
+            button("coaReviewNext").fire();
+            stage.getScene().getRoot().applyCss();
+            stage.getScene().getRoot().layout();
             edit(2);
             button("coaReviewClearSubtype").fire();
             field("coaReviewName").setText("Retained proposal edit");
@@ -149,10 +203,11 @@ class CoaJsonReviewPaneTest
         {
             check("coaReviewAcknowledged").setSelected(true);
             button("coaReviewMergeConflict").fire();
+            button("coaReviewNext").fire();
             return null;
         });
         await(() -> status().startsWith("Review the proposed accounts")
-                && pages().getSelectionModel().getSelectedIndex() == 1 && !button("coaReviewPreview").isDisabled());
+                && pages() != null && pages().getSelectionModel().getSelectedIndex() == 0);
         FxTestSupport.onFx(() ->
         {
             assertFalse(check("coaReviewAcknowledged").isSelected());
@@ -192,7 +247,7 @@ class CoaJsonReviewPaneTest
         {
             button("coaReviewFixParent").fire();
             assertEquals("9000", field("coaReviewCode").getText());
-            assertEquals(2, pages().getSelectionModel().getSelectedIndex());
+            assertEquals("Edit Account", pages().getSelectionModel().getSelectedItem().getText());
             return null;
         });
     }
@@ -235,6 +290,10 @@ class CoaJsonReviewPaneTest
             assertTrue(button("coaReviewCommit").isDisabled());
             check("coaReviewAcknowledged").setSelected(true);
             assertFalse(button("coaReviewCommit").isDisabled());
+            button("coaReviewNext").fire();
+            assertEquals("Done", button("coaReviewCommit").getText());
+            assertTrue(button("coaReviewCommit").isVisible());
+            assertFalse(button("coaReviewNext").isVisible());
             panel.executeCommand(AppCommand.SAVE_ACTIVE);
             assertFalse(panel.commandCapabilities().contains(AppCommand.SAVE_ACTIVE), "Save cannot run twice while busy");
             return null;
@@ -244,7 +303,8 @@ class CoaJsonReviewPaneTest
         assertEquals(original, Files.readString(file));
         FxTestSupport.onFx(() ->
         {
-            assertTrue(button("coaReviewCommit").isDisabled());
+            assertNull(button("coaReviewCommit"));
+            assertNotNull(panel.root().lookup("#chartOfAccountsSelection"));
             assertFalse(panel.hasUnsavedChanges());
             return null;
         });
@@ -273,7 +333,7 @@ class CoaJsonReviewPaneTest
             assertNotNull(panel.root().lookup("#chartOfAccountsSelection"));
             openJson();
             assertEquals("Unapplied literal name", field("coaReviewName").getText());
-            button("coaReviewCancel").fire();
+            button("coaReviewCancelEdit").fire();
             edit(2);
             assertEquals("Net assets proposal", field("coaReviewName").getText());
             assertEquals(AccountSubtype.INVENTORY, combo("coaReviewSubtype").getValue());
@@ -325,7 +385,7 @@ class CoaJsonReviewPaneTest
             openJson();
             assertFalse(check("coaReviewAcknowledged").isSelected());
             assertTrue(button("coaReviewCommit").isDisabled());
-            assertTrue(status().contains("Start New Review"));
+            assertTrue(status().contains("Choose Next"));
             return null;
         });
     }
@@ -335,10 +395,11 @@ class CoaJsonReviewPaneTest
     {
         FxTestSupport.onFx(() ->
         {
+            button("coaReviewPrevious").fire();
             ComboBox<?> targets = (ComboBox<?>) panel.root().lookup("#coaJsonTargetChart");
             Object original = targets.getValue();
             assertNotNull(original);
-            var review = (CoaJsonReviewPane) panel.root().lookup("#coaJsonReviewPane");
+            var review = panel.reviewForTests();
             MainWindow.sharedSessionState().setMultiCompany(new MultiCompanyState("OTHER", List.of("DEFAULT", "OTHER")));
             // A resumed review can receive the account loader's choices for the other company.
             review.configureTargets(List.of(), null);
@@ -407,16 +468,13 @@ class CoaJsonReviewPaneTest
             assertFalse(panel.commandCapabilities().contains(AppCommand.SAVE_ACTIVE));
             MainWindow.sharedSessionState().setMultiCompany(new MultiCompanyState("DEFAULT", List.of("DEFAULT")));
             assertTrue(button("coaReviewCommit").isDisabled(), "Returning to the original company still requires refresh");
-            pages().getSelectionModel().select(0);
+            button("coaReviewPrevious").fire();
             assertFalse(panel.commandCapabilities().contains(AppCommand.SAVE_ACTIVE));
-            field("coaJsonTargetChartName").setText("Changed options");
-            pages().getSelectionModel().select(1);
-            check("coaReviewAcknowledged").setSelected(true);
-            assertTrue(button("coaReviewCommit").isDisabled());
             MainWindow.sharedSessionState().setAuthenticatedUser(UiPermissionTestSessions.viewer());
-            assertTrue(button("coaReviewApply").isDisabled());
-            assertTrue(button("coaReviewPreview").isDisabled());
+            assertTrue(button("coaReviewNext").isDisabled());
             MainWindow.sharedSessionState().setAuthenticatedUser(UiPermissionTestSessions.manager());
+            button("coaReviewNext").fire();
+            assertTrue(button("coaReviewCommit").isDisabled());
             return null;
         });
         long before = accountCount();
@@ -440,7 +498,7 @@ class CoaJsonReviewPaneTest
         FxTestSupport.onFx(() ->
         {
             assertHorizontalBar(proposals());
-            pages().getSelectionModel().select(3);
+            pages().getSelectionModel().select(2);
             return null;
         });
         await(() -> panel.root().lookup("#coaJsonValidationMessages") != null);
@@ -456,7 +514,7 @@ class CoaJsonReviewPaneTest
             stage.getScene().getRoot().applyCss();
             stage.getScene().getRoot().layout();
             assertTrue(((TextArea) panel.root().lookup("#coaReviewOriginalSource")).getText().contains("INVENTORY"));
-            pages().getSelectionModel().select(1);
+            pages().getSelectionModel().select(0);
             edit(2);
             stage.setWidth(550);
             stage.setHeight(590);
@@ -466,6 +524,13 @@ class CoaJsonReviewPaneTest
         await(() -> stage.getWidth() <= 550 && panel.root().lookup("#coaReviewApply").getBoundsInLocal().getWidth() > 0);
         FxTestSupport.onFx(() ->
         {
+            for (String id : List.of("coaReviewPrevious", "coaReviewNext", "coaReviewCancel"))
+            {
+                Button navigation = button(id);
+                assertTrue(navigation.isVisible());
+                var bounds = navigation.localToScene(navigation.getBoundsInLocal());
+                assertTrue(bounds.getMaxY() <= stage.getScene().getHeight(), id + " must stay onscreen");
+            }
             javafx.scene.Node cursor = button("coaReviewApply");
             while (!(cursor instanceof ScrollPane)) cursor = cursor.getParent();
             ScrollPane form = (ScrollPane) cursor;
@@ -542,7 +607,7 @@ class CoaJsonReviewPaneTest
             name.setSortType(TableColumn.SortType.DESCENDING);
             table.getSortOrder().add(name);
             table.sort();
-            pages().getSelectionModel().select(3);
+            pages().getSelectionModel().select(2);
             stage.getScene().getRoot().applyCss();
             stage.getScene().getRoot().layout();
             TableView<org.nonprofitbookkeeping.interchange.InterchangeValidationMessage> diagnostics =
@@ -591,7 +656,8 @@ class CoaJsonReviewPaneTest
 
     private String status()
     {
-        return panel.root().lookup("#coaReviewStatus") instanceof Label label ? label.getText() : "Account maintenance";
+        return panel.root().lookup("#coaReviewStatus") instanceof Label label ? label.getText()
+                : ((Label) panel.root().lookup("#coaInterchangeStatus")).getText();
     }
     private void openJson()
     {
