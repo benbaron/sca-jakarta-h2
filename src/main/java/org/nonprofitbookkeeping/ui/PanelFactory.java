@@ -90,7 +90,6 @@ public final class PanelFactory
         factories.put(AppPanelId.PROPERTY_CUSTODY, PropertyCustodyPanel::new);
         factories.put(AppPanelId.PERIOD_CLOSE_RUNS, PeriodCloseRunsPanel::new);
         factories.put(AppPanelId.IMPORT_PREVIEW, importPreviewFactory);
-        factories.put(AppPanelId.OPENING_CONVERSION, OpeningConversionPanel::new);
         factories.put(AppPanelId.APPROVAL_AUDIT, ApprovalAuditPanel::new);
         factories.put(AppPanelId.REPORT_LIBRARY, ReportLibraryPanel::new);
         factories.put(AppPanelId.CHART_OF_ACCOUNTS, ChartOfAccountsInterchangePanel::new);
@@ -110,6 +109,7 @@ public final class PanelFactory
         result.add(AppPanelId.RECONCILIATION_RUNS);
         result.add(AppPanelId.BANK_TRANSACTIONS);
         result.add(AppPanelId.EVENT_ACCOUNTING);
+        result.add(AppPanelId.OPENING_CONVERSION);
         return result;
     }
 

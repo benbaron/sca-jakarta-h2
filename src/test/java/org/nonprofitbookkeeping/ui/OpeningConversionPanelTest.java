@@ -2,12 +2,12 @@ package org.nonprofitbookkeeping.ui;
 
 import jakarta.persistence.EntityManager;
 import javafx.application.Platform;
-import javafx.geometry.Orientation;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.DatePicker;
-import javafx.scene.control.SplitPane;
 import javafx.scene.control.TabPane;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -27,11 +27,13 @@ import org.nonprofitbookkeeping.model.NormalBalance;
 import org.nonprofitbookkeeping.persistence.Jpa;
 import org.nonprofitbookkeeping.service.AuthorizationGuard;
 import org.nonprofitbookkeeping.service.OpeningConversionService;
+import org.nonprofitbookkeeping.service.OpeningConversionService.Area;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -45,7 +47,7 @@ class OpeningConversionPanelTest
     @TempDir Path directory;
     private Jpa jpa;
     private Stage stage;
-    private OpeningConversionPanel panel;
+    private OpeningConversionService service;
     private Optional<org.nonprofitbookkeeping.service.AuthenticatedUserSession> previousUser;
 
     @BeforeEach
@@ -53,19 +55,15 @@ class OpeningConversionPanelTest
     {
         FxTestSupport.initToolkitOrSkip();
         previousUser = MainWindow.sharedSessionState().authenticatedUser();
-        jpa = new Jpa(directory.resolve("opening-conversion-ui"));
+        jpa = new Jpa(directory.resolve("opening-balances-ui"));
         seed();
-        AuthorizationGuard guard = new AuthorizationGuard(
-                jpa, MainWindow.sharedSessionState()::authenticatedUser);
-        OpeningConversionService service = new OpeningConversionService(jpa, () -> "DEFAULT", guard);
+        var guard = new AuthorizationGuard(jpa, MainWindow.sharedSessionState()::authenticatedUser);
+        service = new OpeningConversionService(jpa, () -> "DEFAULT", guard);
         FxTestSupport.onFx(() ->
         {
             Platform.setImplicitExit(false);
             MainWindow.sharedSessionState().setAuthenticatedUser(UiPermissionTestSessions.manager());
-            panel = new OpeningConversionPanel(() -> service, () -> true);
             stage = new Stage();
-            stage.setScene(new Scene((VBox) panel.root(), 900, 700));
-            stage.show();
             return null;
         });
     }
@@ -73,110 +71,122 @@ class OpeningConversionPanelTest
     @AfterEach
     void cleanup()
     {
+        if (jpa == null) return;
         FxTestSupport.onFx(() ->
         {
-            if (stage != null)
-            {
-                stage.close();
-            }
-            previousUser.ifPresentOrElse(
-                    MainWindow.sharedSessionState()::setAuthenticatedUser,
+            if (stage != null) stage.close();
+            previousUser.ifPresentOrElse(MainWindow.sharedSessionState()::setAuthenticatedUser,
                     MainWindow.sharedSessionState()::clearAuthenticatedUser);
             return null;
         });
-        if (jpa != null)
-        {
-            jpa.close();
-        }
+        jpa.close();
     }
 
     @Test
-    void previewExposesRealTablesSharedSavePermissionAndRetainedAcceptance()
+    void combinedReviewRequiresAcknowledgementAndWritePermissionAndRecordsOneSignOff() throws Exception
     {
+        var opened = new java.util.concurrent.atomic.AtomicReference<AppPanelId>();
+        OpeningBalancesReview review = FxTestSupport.onFx(() -> view(Area.SETUP, opened::set, CUTOFF));
+        await(review);
         FxTestSupport.onFx(() ->
         {
-            assertFalse(panel.supportsCommand(AppCommand.SAVE_ACTIVE));
-            preview(CUTOFF);
-            assertFalse(panel.supportsCommand(AppCommand.SAVE_ACTIVE));
-            assertEquals("Save Conversion Acceptance", panel.commandLabel(AppCommand.SAVE_ACTIVE));
-            assertFalse(((TableView<?>) panel.root().lookup("#openingConversionChecks")).getItems().isEmpty());
-            assertEquals(2, ((TableView<?>) panel.root().lookup("#openingConversionAccountOpenings")).getItems().size());
-            assertEquals(5, ((TabPane) panel.root().lookup("#openingConversionDetailsTabs")).getTabs().size());
-
-            button("openingConversionContinue").fire();
-            assertTrue(panel.supportsCommand(AppCommand.SAVE_ACTIVE));
-            assertTrue(panel.hasUnsavedChanges());
+            var sign = button(review, "openingBalancesSignOff");
+            assertTrue(sign.isVisible());
+            assertTrue(sign.isDisabled());
+            assertFalse(((TableView<?>) review.root().lookup("#openingBalancesChecks")).getItems().isEmpty());
+            button(review, "openingBalancesOpenBANK").fire();
+            assertEquals(AppPanelId.BANKING, opened.get());
+            assertEquals(CUTOFF, review.date());
+            ((CheckBox) review.root().lookup("#openingBalancesAttested")).setSelected(true);
+            assertFalse(sign.isDisabled());
             MainWindow.sharedSessionState().setAuthenticatedUser(UiPermissionTestSessions.viewer());
-            assertFalse(panel.supportsCommand(AppCommand.SAVE_ACTIVE));
-            assertTrue(((Button) panel.root().lookup("#openingConversionSave")).isDisabled());
+            assertTrue(sign.isDisabled());
             MainWindow.sharedSessionState().setAuthenticatedUser(UiPermissionTestSessions.manager());
-            assertTrue(panel.supportsCommand(AppCommand.SAVE_ACTIVE));
-
-            assertTrue(panel.executeCommand(AppCommand.SAVE_ACTIVE).handled());
-            assertFalse(panel.hasUnsavedChanges());
-            assertFalse(panel.supportsCommand(AppCommand.SAVE_ACTIVE));
-            assertTrue(panel.commandResultMessage(AppCommand.SAVE_ACTIVE).contains("No accounting entry was created"));
-            assertEquals(1L, auditCount());
-
-            button("openingConversionBack").fire();
-            assertTrue(panel.saveUnavailableReason().contains("immutable"));
+            assertFalse(sign.isDisabled());
+            sign.fire();
+            assertTrue(sign.isDisabled());
             return null;
         });
+        await(review);
+        assertEquals(1L, auditCount());
+        FxTestSupport.onFx(() ->
+        {
+            assertFalse(button(review, "openingBalancesSignOff").isVisible());
+            assertFalse(review.hasUnsavedChanges());
+            assertTrue(((Label) review.root().lookup("#openingBalancesStatus")).getText().contains("signed off by"));
+            button(review, "openingBalancesPreview").fire();
+            return null;
+        });
+        await(review);
+        assertFalse(FxTestSupport.onFx(() -> button(review, "openingBalancesSignOff").isVisible()));
+        assertEquals(1L, auditCount());
     }
 
     @Test
-    void layoutKeepsReviewRegionsResizableAndScrollable()
+    void ownerViewsShowOnlyTheirChecksAndCarryTheSameCutover() throws Exception
     {
-        FxTestSupport.onFx(() ->
+        for (Area area : java.util.List.of(Area.ACCOUNTS, Area.BANK, Area.FIXED_ASSET, Area.INVENTORY, Area.JOURNAL))
         {
-            preview(CUTOFF);
-            SplitPane split = (SplitPane) panel.root().lookup("#openingConversionWorkspaceSplit");
-            assertEquals(Orientation.VERTICAL, split.getOrientation());
-            assertEquals(2, split.getItems().size());
-            split.setDividerPositions(.25);
-            stage.setWidth(520);
-            panel.root().setStyle("-fx-font-size: 17px;");
-            panel.root().applyCss();
-            ((VBox) panel.root()).layout();
-            assertNotNull(panel.root().lookup("#openingConversionHeaderScroll"));
-            for (String id : new String[]{"openingConversionChecks", "openingConversionAccountOpenings",
-                    "openingConversionBankOpenings", "openingConversionOutstandingBankItems",
-                    "openingConversionOpenItems", "openingConversionOpenItemGaps"})
+            OpeningBalancesReview review = FxTestSupport.onFx(() -> view(area, ignored -> {}, CUTOFF));
+            await(review);
+            FxTestSupport.onFx(() ->
             {
-                TableView<?> table = (TableView<?>) panel.root().lookup("#" + id);
-                assertEquals(TableView.UNCONSTRAINED_RESIZE_POLICY, table.getColumnResizePolicy());
-            }
-            return null;
-        });
+                assertEquals(CUTOFF, ((DatePicker) review.root().lookup("#openingBalancesCutover")).getValue());
+                assertTrue(review.root().lookup("#openingBalancesSignOff") == null);
+                var tabs = (TabPane) review.root().lookup("#openingBalancesDetails");
+                var checkTable = (TableView<?>) tabs.getTabs().get(0).getContent();
+                assertFalse(checkTable.getItems().isEmpty());
+                assertTrue(checkTable.getItems().stream().map(OpeningConversionService.Check.class::cast)
+                        .allMatch(row -> row.owner() == area));
+                assertEquals(TableView.UNCONSTRAINED_RESIZE_POLICY, checkTable.getColumnResizePolicy());
+                if (area == Area.BANK)
+                {
+                    var banks = (TableView<?>) tabs.getTabs().get(1).getContent();
+                    assertEquals(1, banks.getItems().size());
+                    assertEquals("Operating", ((OpeningConversionService.BankOpening) banks.getItems().get(0)).bankAccountName());
+                }
+                return null;
+            });
+        }
+        assertEquals(0L, auditCount());
     }
 
     @Test
-    void aBlockedReviewCannotProceedAndCanChangeTheCutoverDate()
+    void aBlockedReviewMustBePreviewedAgainAfterTheCutoverChanges() throws Exception
     {
+        OpeningBalancesReview review = FxTestSupport.onFx(() -> view(Area.SETUP, ignored -> {}, CUTOFF.minusDays(31)));
+        await(review);
         FxTestSupport.onFx(() ->
         {
-            preview(CUTOFF.minusDays(31));
-            assertTrue(button("openingConversionContinue").isDisabled());
-            assertEquals(0, auditCount());
-            button("openingConversionBack").fire();
-            ((DatePicker) panel.root().lookup("#openingConversionAsOf")).setValue(CUTOFF);
-            button("openingConversionPreview").fire();
-            assertFalse(button("openingConversionContinue").isDisabled());
-            assertEquals(0, auditCount());
+            assertFalse(button(review, "openingBalancesSignOff").isVisible());
+            ((DatePicker) review.root().lookup("#openingBalancesCutover")).setValue(CUTOFF);
+            assertFalse(button(review, "openingBalancesSignOff").isVisible());
+            button(review, "openingBalancesPreview").fire();
             return null;
         });
+        await(review);
+        assertTrue(FxTestSupport.onFx(() -> button(review, "openingBalancesSignOff").isVisible()));
+        assertEquals(0L, auditCount());
     }
 
-    private void preview(LocalDate cutoff)
+    private OpeningBalancesReview view(Area area, java.util.function.Consumer<AppPanelId> owner, LocalDate cutoff)
     {
-        button("openingConversionNext").fire();
-        ((DatePicker) panel.root().lookup("#openingConversionAsOf")).setValue(cutoff);
-        button("openingConversionPreview").fire();
+        var review = new OpeningBalancesReview(area, owner, () -> service);
+        stage.setScene(new Scene((VBox) review.root(), 900, 700));
+        stage.show();
+        review.enter(cutoff);
+        review.preview();
+        return review;
     }
 
-    private Button button(String id)
+    private static void await(OpeningBalancesReview review) throws Exception
     {
-        return (Button) panel.root().lookup("#" + id);
+        FxTestSupport.onFx(review::completion).get(30, TimeUnit.SECONDS);
+    }
+
+    private static Button button(OpeningBalancesReview review, String id)
+    {
+        return (Button) review.root().lookup("#" + id);
     }
 
     private void seed()

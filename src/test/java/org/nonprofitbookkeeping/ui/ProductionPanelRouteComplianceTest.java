@@ -90,6 +90,7 @@ class ProductionPanelRouteComplianceTest
                 expectedRoutes.remove(AppPanelId.RECONCILIATION_RUNS);
                 expectedRoutes.remove(AppPanelId.BANK_TRANSACTIONS);
                 expectedRoutes.remove(AppPanelId.EVENT_ACCOUNTING);
+                expectedRoutes.remove(AppPanelId.OPENING_CONVERSION);
                 assertEquals(expectedRoutes, canonicalRoutes,
                         "Production smoke must enumerate every canonical destination exactly once.");
                 for (AppPanelId panelId : canonicalRoutes)

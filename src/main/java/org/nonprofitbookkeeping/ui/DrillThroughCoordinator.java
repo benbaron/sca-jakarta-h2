@@ -11,7 +11,7 @@ final class DrillThroughCoordinator
     private static final AtomicReference<String> CONTEXT = new AtomicReference<>();
     private static final Map<AppPanelId, String> PANEL_CONTEXT = new ConcurrentHashMap<>();
     private static final Map<AppPanelId, ImportAddSuggestion> IMPORT_ADD_CONTEXT = new ConcurrentHashMap<>();
-    record WizardReturn(java.util.function.BooleanSupplier available, Runnable goBack) {}
+    record WizardReturn(java.util.function.BooleanSupplier available, Runnable goBack, java.time.LocalDate cutover) {}
     private static final Map<AppPanelId, WizardReturn> WIZARD_RETURNS = new ConcurrentHashMap<>();
     private static volatile Consumer<AppPanelId> opener = id -> {};
 
@@ -76,7 +76,8 @@ final class DrillThroughCoordinator
         }
         PANEL_CONTEXT.put(panelId, normalizedContext);
         debug("Opening " + panelId + " with context '" + safeContext(normalizedContext) + "'.");
-        opener.accept(requestedPanelId == AppPanelId.EVENT_ACCOUNTING ? requestedPanelId : panelId);
+        opener.accept(requestedPanelId == AppPanelId.EVENT_ACCOUNTING || requestedPanelId == AppPanelId.OPENING_CONVERSION
+                ? requestedPanelId : panelId);
         debug("Open request dispatched for " + panelId + ".");
     }
 
@@ -95,8 +96,14 @@ final class DrillThroughCoordinator
     static void openFromWizard(AppPanelId destination, String context,
             java.util.function.BooleanSupplier available, Runnable goBack)
     {
+        openFromWizard(destination, context, available, goBack, null);
+    }
+
+    static void openFromWizard(AppPanelId destination, String context,
+            java.util.function.BooleanSupplier available, Runnable goBack, java.time.LocalDate cutover)
+    {
         AppPanelId id = AppPanelId.canonical(destination);
-        WIZARD_RETURNS.put(id, new WizardReturn(available, goBack));
+        WIZARD_RETURNS.put(id, new WizardReturn(available, goBack, cutover));
         try { openPanelWithContext(destination, context); }
         finally { WIZARD_RETURNS.remove(id); }
     }

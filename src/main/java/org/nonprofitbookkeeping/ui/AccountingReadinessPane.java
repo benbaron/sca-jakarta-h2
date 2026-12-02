@@ -206,7 +206,7 @@ final class AccountingReadinessPane extends BorderPane
             case CUSTODY -> "Property Custody";
             case BUDGET -> "Budget Editor";
             case TRANSFERS -> "Fund Transfers";
-            case OPENING_CONVERSION -> "Opening Conversion";
+            case OPENING_CONVERSION -> "Review Opening Balances";
             case CHART -> "Chart of Accounts";
             case REPORTS -> "Report Library";
         };

@@ -10,6 +10,7 @@ import org.nonprofitbookkeeping.service.ApplicationPermission;
 import org.nonprofitbookkeeping.service.CompanyAdminService;
 import org.nonprofitbookkeeping.service.CompanyCommand;
 import org.nonprofitbookkeeping.service.CompanyView;
+import org.nonprofitbookkeeping.service.OpeningConversionService;
 
 import java.util.List;
 import java.util.EnumMap;
@@ -26,6 +27,7 @@ final class CompanySetupWizard extends Wizard
     private final CompanySessionController companies;
     private final SimpleBooleanProperty creating = new SimpleBooleanProperty();
     private final SimpleBooleanProperty reviewBlocked = new SimpleBooleanProperty();
+    private final SimpleBooleanProperty openingReviewVisible = new SimpleBooleanProperty();
     private final ComboBox<String> mode = new ComboBox<>();
     private final ComboBox<CompanyView> source = new ComboBox<>();
     private final TextField code = new TextField();
@@ -35,6 +37,8 @@ final class CompanySetupWizard extends Wizard
     private final TextField fiscalDay = new TextField("1");
     private final TextField currency = new TextField("USD");
     private final EnumMap<Part, CheckBox> choices = new EnumMap<>(Part.class);
+    private final OpeningBalancesReview openingReview =
+            new OpeningBalancesReview(OpeningConversionService.Area.SETUP, this::openOpeningOwner);
     private record SetupPage(String name, AppPanelId panel, String instructions) {}
     private static final List<SetupPage> SETUP = List.of(
             new SetupPage("Chart of Accounts", AppPanelId.CHART_OF_ACCOUNTS, "Create or select the chart you will use to post entries."),
@@ -51,10 +55,13 @@ final class CompanySetupWizard extends Wizard
     private boolean busy;
     private boolean dirty;
     private boolean refreshingSources;
+    private boolean existingCompanyReview;
     private CompanyCommand profile;
     private String completedCode;
+    private CoaJsonReviewPane.Scope completedScope;
     private CompanyCloneService.Review review;
     private CoaJsonReviewPane.Scope scope;
+    private Runnable capabilitiesChanged = () -> {};
 
     CompanySetupWizard(CompanySessionController companies)
     {
@@ -94,9 +101,15 @@ final class CompanySetupWizard extends Wizard
         next.disableProperty().bind(reviewBlocked.or(creating.and(denied)));
         Label permissionMessage = label(PERMISSION_MESSAGE);
         permissionMessage.setId("companySetupPermissionMessage");
-        permissionMessage.visibleProperty().bind(denied);
+        permissionMessage.visibleProperty().bind(denied.and(openingReviewVisible.not()));
         permissionMessage.managedProperty().bind(permissionMessage.visibleProperty());
         addFooter(permissionMessage);
+        back.disableProperty().bind(openingReview.busyProperty());
+        finish.disableProperty().bind(openingReview.busyProperty());
+        cancel.disableProperty().bind(openingReview.busyProperty());
+        openingReview.saveDisabledProperty().addListener((observable, previous, current) -> capabilitiesChanged.run());
+        openingReviewVisible.addListener((observable, previous, current) -> capabilitiesChanged.run());
+        PanelViewport.prepare(openingReview.root(), "company-opening-balances");
         render();
     }
 
@@ -112,7 +125,21 @@ final class CompanySetupWizard extends Wizard
     private void render()
     {
         boolean done = step == 4;
+        boolean opening = existingCompanyReview || (done && !finished && selectedCompany() && setupPage == SETUP.size());
+        openingReviewVisible.set(opening);
         page.getChildren().clear();
+        if (opening)
+        {
+            stepTitle.setText(existingCompanyReview ? "Review Opening Balances"
+                    : (SETUP.size() + 1) + " of " + (SETUP.size() + 1) + " · Review Opening Balances");
+            openingReview.enter(null);
+            page.getChildren().add(openingReview.root());
+            navigation(false, true);
+            show(cancel, true);
+            creating.set(false);
+            reviewBlocked.set(false);
+            return;
+        }
         switch (step)
         {
             case 0 ->
@@ -120,6 +147,7 @@ final class CompanySetupWizard extends Wizard
                 stepTitle.setText("1. Choose how to start");
                 page.getChildren().addAll(label("Start with an empty company or copy selected records from a company in this database."), mode);
                 if (cloning()) page.getChildren().addAll(label("Source company"), source);
+                page.getChildren().add(reviewExistingOpenings());
             }
             case 1 ->
             {
@@ -161,11 +189,10 @@ final class CompanySetupWizard extends Wizard
             }
             default -> renderSetupPage();
         }
-        boolean last = done && setupPage == SETUP.size() - 1;
-        navigation(step == 0 || (done && setupPage == 0), last);
+        navigation(step == 0 || (done && setupPage == 0), false);
         show(back, back.isVisible() && !finished && (!done || selectedCompany()));
         show(next, next.isVisible() && !finished && (!done || selectedCompany()));
-        show(finish, last && !finished && selectedCompany());
+        show(finish, false);
         show(cancel, !finished);
         creating.set(step == 3);
         reviewBlocked.set(step == 3 && review != null && review.preview().hasBlockingErrors());
@@ -173,7 +200,7 @@ final class CompanySetupWizard extends Wizard
 
     private boolean selectedCompany()
     {
-        return completedCode != null && completedCode.equalsIgnoreCase(CoaJsonReviewPane.Scope.current().company());
+        return completedScope != null && completedScope.currentScope();
     }
 
     private void renderSetupPage()
@@ -183,7 +210,7 @@ final class CompanySetupWizard extends Wizard
             stepTitle.setText("Company setup complete");
             Button again = new Button("Start another company");
             again.setOnAction(event -> resetWizard());
-            page.getChildren().add(again);
+            page.getChildren().addAll(again, reviewExistingOpenings());
             return;
         }
         if (!selectedCompany())
@@ -203,7 +230,7 @@ final class CompanySetupWizard extends Wizard
             return;
         }
         SetupPage destination = SETUP.get(setupPage);
-        stepTitle.setText((setupPage + 1) + " of " + SETUP.size() + " · " + destination.name());
+        stepTitle.setText((setupPage + 1) + " of " + (SETUP.size() + 1) + " · " + destination.name());
         Button open = new Button("Open " + destination.name());
         open.setId("companySetupOpenDestination");
         open.setOnAction(event ->
@@ -224,6 +251,12 @@ final class CompanySetupWizard extends Wizard
 
     @Override protected void previousPage()
     {
+        if (existingCompanyReview)
+        {
+            existingCompanyReview = false;
+            render();
+            return;
+        }
         if (step == 4) setupPage--;
         else
         {
@@ -246,8 +279,45 @@ final class CompanySetupWizard extends Wizard
 
     @Override protected void finishWizard()
     {
-        finished = true;
+        if (openingReview.hasUnsavedChanges())
+        {
+            status.setText("Save the sign-off or clear the note and acknowledgement before finishing.");
+            return;
+        }
+        if (existingCompanyReview) existingCompanyReview = false;
+        else finished = true;
+        status.setText("");
         render();
+    }
+
+    void openOpeningBalances()
+    {
+        if (busy || openingReview.busyProperty().get()) return;
+        if (!(step == 4 && !finished && selectedCompany() && setupPage == SETUP.size())) existingCompanyReview = true;
+        status.setText("");
+        render();
+    }
+
+    private Button reviewExistingOpenings()
+    {
+        Button review = new Button("Review Opening Balances for the Selected Company");
+        review.setId("companySetupReviewExistingOpenings");
+        review.setOnAction(event -> openOpeningBalances());
+        return review;
+    }
+
+    private void openOpeningOwner(AppPanelId destination)
+    {
+        var origin = CoaJsonReviewPane.Scope.current();
+        var cutover = openingReview.date();
+        if (cutover == null || !openingReviewVisible.get()) return;
+        String context = destination == AppPanelId.BANKING ? "banking:accounts" : "";
+        DrillThroughCoordinator.openFromWizard(destination, context,
+                () -> openingReviewVisible.get() && origin.currentScope(), () ->
+                {
+                    DrillThroughCoordinator.openPanelWithContext(AppPanelId.SETTINGS, "company-setup:return");
+                    openingReview.preview();
+                }, cutover);
     }
 
     private void advance()
@@ -357,6 +427,7 @@ final class CompanySetupWizard extends Wizard
     void complete(String company)
     {
         completedCode = company;
+        completedScope = new CoaJsonReviewPane.Scope(CoaJsonReviewPane.Scope.current().database(), company);
         setupPage = 0;
         finished = false;
         step = 4;
@@ -368,6 +439,18 @@ final class CompanySetupWizard extends Wizard
 
     @Override protected void cancelWizard()
     {
+        if (existingCompanyReview)
+        {
+            if (openingReview.hasUnsavedChanges())
+            {
+                Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, "Discard the opening balance sign-off draft?");
+                if (confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
+                openingReview.clearDraft();
+            }
+            existingCompanyReview = false;
+            render();
+            return;
+        }
         if (dirty || completedCode != null)
         {
             String message = completedCode == null ? "Cancel company setup and discard the draft?"
@@ -392,9 +475,11 @@ final class CompanySetupWizard extends Wizard
         choices.forEach((part, choice) -> choice.setSelected(part.ordinal() <= Part.BANKS.ordinal()));
         step = 0;
         completedCode = null;
+        completedScope = null;
         finished = false;
         dirty = false;
         scope = null;
+        openingReview.clearDraft();
         review = null;
         status.setText("");
         render();
@@ -418,5 +503,30 @@ final class CompanySetupWizard extends Wizard
     }
 
     @Override public String title() { return "Company Setup"; }
-    @Override public boolean hasUnsavedChanges() { return dirty || busy; }
+    @Override public boolean hasUnsavedChanges() { return dirty || busy || openingReview.hasUnsavedChanges(); }
+
+    @Override public Set<AppCommand> commandCapabilities()
+    {
+        return openingReviewVisible.get() && !openingReview.saveDisabledProperty().get()
+                ? Set.of(AppCommand.SAVE_ACTIVE) : Set.of();
+    }
+
+    @Override public java.util.Optional<ApplicationPermission> requiredPermission(AppCommand command)
+    {
+        return command == AppCommand.SAVE_ACTIVE
+                ? java.util.Optional.of(ApplicationPermission.BOOKKEEPING_WRITE) : java.util.Optional.empty();
+    }
+
+    @Override public String commandLabel(AppCommand command)
+    {
+        return command == AppCommand.SAVE_ACTIVE ? "Save Opening Balance Sign-off" : super.commandLabel(command);
+    }
+
+    @Override public void onSave() { openingReview.recordAcceptance(); }
+    @Override public String commandResultMessage(AppCommand command) { return openingReview.status(); }
+    @Override public void setCommandCapabilitiesChangedListener(Runnable listener) { capabilitiesChanged = listener; }
+    @Override public void setCommandResultListener(java.util.function.Consumer<RunCommandResult> listener)
+    {
+        openingReview.onSaveResult(listener);
+    }
 }

@@ -1,17 +1,27 @@
 ---
-plan_version: 573
+plan_version: 574
 active_phase: P27
-active_slice: P27-C33
-active_status: VERIFYING
-active_branch: codex/P27-C33-period-close-preference
-active_pull_request: 459
-active_head: b6993e14
-next_action: "Inspect the final clean Maven and GitHub checks for PR #459, then await owner review."
+active_slice: P27-C34
+active_status: IN_PROGRESS
+active_branch: codex/P27-C34-opening-balances-review
+active_pull_request: null
+active_head: null
+next_action: "Verify Company Setup, the five owning workspaces, and the existing opening balance sign-off authority."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C33 Period Close preference
+### P27-C34 Opening balance reviews in Company Setup and source workspaces
+
+Place the combined cutoff review and one-time sign-off at the end of Company
+Setup. Existing companies can open it from the wizard's first page. Chart of
+Accounts, Banking, Asset Register, Inventory and Journal show their own checks
+and detail rows from the current conversion service. Navigation from the wizard
+carries its cutover date. Return to Wizard refreshes the combined review.
+Retain the legacy route as a link into Company Setup, the existing audit
+record, unchanged fingerprints and service-level write guards.
+
+### P27-C33 Period Close preference — merged in #459
 
 Add a saved desktop preference under Administration → Preferences. Fresh and
 older preference files default to hiding Period Close in navigation and

@@ -4,6 +4,7 @@ import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.stage.Stage;
@@ -18,8 +19,10 @@ import org.nonprofitbookkeeping.service.LoginAccountView;
 import org.nonprofitbookkeeping.service.ReservedSecurityRole;
 
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -55,6 +58,100 @@ class CompanySetupWizardTest
                 assertTrue(signedIn.effectiveRoles().contains(ReservedSecurityRole.MANAGER));
                 return null;
             });
+        }
+    }
+
+    @Test
+    void existingCompanyReviewOpensBankChecksAtCutoverAndReturnsToRefreshedReview() throws Exception
+    {
+        FxTestSupport.initToolkitOrSkip();
+        var session = MainWindow.sharedSessionState();
+        var oldDatabase = session.databaseSelection();
+        var oldCompany = session.multiCompany();
+        var oldUser = session.authenticatedUser();
+        Path database = directory.resolve("opening-setup");
+        UiServiceRegistry.reconnectToDatabase(database);
+        Stage stage = FxTestSupport.onFx(() ->
+        {
+            Platform.setImplicitExit(false);
+            session.setDatabaseSelection(new DatabaseSelectionState(database.toString(), List.of(database.toString())));
+            session.setMultiCompany(new MultiCompanyState("DEFAULT", List.of("DEFAULT")));
+            session.setAuthenticatedUser(UiPermissionTestSessions.manager());
+            var host = new PanelHost();
+            DrillThroughCoordinator.configureOpener(host::show);
+            Stage window = new Stage();
+            window.setScene(new Scene(host, 1000, 740));
+            window.show();
+            host.show(AppPanelId.SETTINGS);
+            return window;
+        });
+        var host = (PanelHost) stage.getScene().getRoot();
+        var date = LocalDate.of(2026, 1, 31);
+        try
+        {
+            FxTestSupport.onFx(() ->
+            {
+                var tabs = (javafx.scene.control.TabPane) host.activeRoot().lookup("#administrationTabs");
+                tabs.getTabs().stream().filter(tab -> tab.getText().equals("Company Setup"))
+                        .findFirst().ifPresent(tabs.getSelectionModel()::select);
+                host.applyCss();
+                host.layout();
+                ((Button) host.activeRoot().lookup("#companySetupReviewExistingOpenings")).fire();
+                ((DatePicker) host.activeRoot().lookup("#openingBalancesCutover")).setValue(date);
+                ((Button) host.activeRoot().lookup("#openingBalancesOpenBANK")).fire();
+                host.applyCss();
+                host.layout();
+                assertEquals(AppPanelId.BANKING, host.activePanelId());
+                assertEquals("workspaceOpeningBalanceChecks", host.activeRoot().getId());
+                assertEquals(date, ((DatePicker) host.activeRoot().lookup("#openingBalancesCutover")).getValue());
+                assertTrue(host.activeCommandCapabilities().isEmpty());
+                return null;
+            });
+            awaitPreviousPreview(host);
+            FxTestSupport.onFx(() ->
+            {
+                var body = host.getSelectionModel().getSelectedItem().getContent();
+                var toggle = (Button) body.lookup("#openingBalanceChecksToggle");
+                assertEquals("Back to Banking", toggle.getText());
+                toggle.fire();
+                assertTrue(host.activeRoot() instanceof javafx.scene.layout.BorderPane);
+                var back = (Button) body.lookup("#returnToWizard");
+                assertTrue(back.isVisible());
+                back.fire();
+                assertEquals(AppPanelId.SETTINGS, host.activePanelId());
+                assertEquals(date, ((DatePicker) host.activeRoot().lookup("#openingBalancesCutover")).getValue());
+                return null;
+            });
+            awaitPreviousPreview(host);
+            FxTestSupport.onFx(() ->
+            {
+                assertTrue(((Label) host.activeRoot().lookup("#openingBalancesStatus")).getText().contains("blocked checks"));
+                assertFalse(host.activeRoot().lookup("#openingBalancesSignOff").isVisible(), "Empty books do not have conversion evidence");
+                return null;
+            });
+        }
+        finally
+        {
+            FxTestSupport.onFx(() ->
+            {
+                stage.close();
+                DrillThroughCoordinator.configureOpener(null);
+                session.setDatabaseSelection(oldDatabase);
+                session.setMultiCompany(oldCompany);
+                oldUser.ifPresentOrElse(session::setAuthenticatedUser, session::clearAuthenticatedUser);
+                return null;
+            });
+            UiServiceRegistry.reconnectToDatabase(Path.of(oldDatabase.activeDatabasePath()));
+        }
+    }
+
+    private static void awaitPreviousPreview(PanelHost host) throws InterruptedException
+    {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (FxTestSupport.onFx(() -> host.activeRoot().lookup("#openingBalancesPreview").isDisabled()))
+        {
+            if (System.nanoTime() > deadline) fail("Opening balance preview did not finish");
+            Thread.sleep(25);
         }
     }
 
@@ -160,11 +257,15 @@ class CompanySetupWizardTest
                         returnButton.fire();
                         assertEquals(AppPanelId.SETTINGS, host.activePanelId());
                         assertTrue(wizard.lookup("#companySetupOpenDestination").isVisible());
-                        if (index < destinations.size() - 1) ((Button) wizard.lookup("#companySetupNext")).fire();
+                        ((Button) wizard.lookup("#companySetupNext")).fire();
                     }
                     assertFalse(wizard.lookup("#companySetupNext").isVisible());
+                    assertNotNull(wizard.lookup("#companyOpeningBalanceReview"));
                     ((Button) wizard.lookup("#companySetupFinish")).fire();
                     assertFalse(wizard.lookup("#companySetupFinish").isVisible());
+                    host.show(AppPanelId.OPENING_CONVERSION);
+                    assertEquals(AppPanelId.SETTINGS, host.activePanelId());
+                    assertTrue(wizard.lookup("#companyOpeningBalanceReview").isVisible());
                     return null;
                 }
                 finally

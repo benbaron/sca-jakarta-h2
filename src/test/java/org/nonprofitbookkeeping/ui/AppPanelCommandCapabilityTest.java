@@ -97,7 +97,18 @@ class AppPanelCommandCapabilityTest
         });
         for (var entry : expected.entrySet())
         {
-            FxTestSupport.onFx(() -> { host.show(entry.getKey()); host.applyCss(); host.layout(); return null; });
+            FxTestSupport.onFx(() ->
+            {
+                host.show(entry.getKey());
+                host.applyCss();
+                host.layout();
+                if (entry.getKey() == AppPanelId.SETTINGS)
+                {
+                    var adminTabs = (javafx.scene.control.TabPane) host.activeRoot().lookup("#administrationTabs");
+                    adminTabs.getSelectionModel().selectFirst();
+                }
+                return null;
+            });
             if (entry.getKey() == AppPanelId.ASSETS_REGISTER)
             {
                 // This editor disables shared commands while its initial asynchronous load is in flight.

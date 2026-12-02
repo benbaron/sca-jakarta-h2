@@ -36,7 +36,7 @@ Use **Checks / exceptions…** within Reconcile for delivery, review, Void and R
 
 - **Recognition Assistant** under **PLANNING**: Preview prepaid/deferred proposals, then **Save Selected Recognition**. Preview does not write.
 - **Merchant Settlement Assistant** under **ACCOUNTING**: enter the bank payout, explicit fee and optional evidenced NMR discharge; Preview, then **Save Settlement**. Chargebacks/refunds use Journal correction.
-- **Opening Conversion** under **IMPORT & OVERSIGHT**: prepare balances and supporting records, set the cutover date, then **Preview Conversion**. Fix any blocked checks at their source and preview again. Choose **Continue to acceptance** and **Save Conversion Acceptance** to record the review without posting an entry.
+- **Review Opening Balances** is the final step in **Administration → Company Setup**. For a company already in use, choose **Review Opening Balances for the Selected Company** on the first page. Set the cutover date and preview balances. Use **Opening Balance Checks** in Chart of Accounts, Banking, Journal, Asset Register and Inventory to find and repair differences. Return to the wizard and save the sign-off after reviewing the refreshed results. For empty books, choose **Finish** to skip the review.
 - **Inventory** under **ASSETS & INVENTORY**: maintain items and preview quantity/value movements. Moving weighted average is authoritative for capitalized stock; expensed supplies remain zero-value inventory facts.
 - **Asset Register** under **ASSETS & INVENTORY**: save acquisitions and governed depreciation/disposal history. Use **Property Custody** to append assignment, confirmation, loan, return, transfer or removal facts; custody-only events do not post accounting.
 
