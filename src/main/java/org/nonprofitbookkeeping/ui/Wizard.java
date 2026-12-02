@@ -5,7 +5,9 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 /** Shared frame and navigation for an inline workspace wizard. */
@@ -19,13 +21,16 @@ abstract class Wizard implements AppPanel
     protected final Button finish = new Button("Finish");
     protected final Button cancel = new Button("Cancel");
     protected final ScrollPane root;
+    private final FlowPane navigation = new FlowPane(8, 6, back, next, finish, cancel);
     private final VBox content;
+    private Node view;
 
     protected Wizard(String id)
     {
-        content = new VBox(10, stepTitle, page, new FlowPane(8, 6, back, next, finish, cancel), status);
+        content = new VBox(10, stepTitle, page, navigation, status);
         content.setPadding(new Insets(12));
         root = new ScrollPane(content);
+        view = root;
         root.setId(id + "Wizard");
         root.setFitToWidth(true);
         root.setMinSize(0, 0);
@@ -60,6 +65,18 @@ abstract class Wizard implements AppPanel
         DrillThroughCoordinator.openFromWizard(destination, context, available, returnToPage);
     }
 
+    protected final void keepNavigationVisible()
+    {
+        root.setFitToHeight(true);
+        VBox.setVgrow(page, Priority.ALWAYS);
+        content.getChildren().removeAll(navigation, status);
+        VBox footer = new VBox(6, navigation, status);
+        footer.setPadding(new Insets(8, 12, 12, 12));
+        BorderPane layout = new BorderPane(root, null, null, footer, null);
+        layout.setMinSize(0, 0);
+        view = layout;
+    }
+
     protected final void addFooter(Node node)
     {
         content.getChildren().add(node);
@@ -78,5 +95,5 @@ abstract class Wizard implements AppPanel
         node.setManaged(visible);
     }
 
-    @Override public final Node root() { return root; }
+    @Override public final Node root() { return view; }
 }

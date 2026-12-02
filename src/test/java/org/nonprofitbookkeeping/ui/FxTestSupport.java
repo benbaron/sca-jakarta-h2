@@ -2,6 +2,7 @@ package org.nonprofitbookkeeping.ui;
 
 import javafx.application.Platform;
 import org.junit.jupiter.api.Assumptions;
+import org.nonprofitbookkeeping.model.AppPreferencesState;
 
 import java.util.Locale;
 import java.util.concurrent.Callable;
@@ -19,6 +20,15 @@ final class FxTestSupport
 
     private FxTestSupport()
     {
+    }
+
+    static void setPeriodCloseEnabled(UiSessionState session, boolean enabled)
+    {
+        AppPreferencesState p = session.preferences();
+        session.setPreferences(new AppPreferencesState(p.themePreference(), p.useNativeWindowDecorations(),
+                p.rememberWindowState(), p.defaultPrivilege(), p.correctionMethod(), p.closedPeriodPolicy(),
+                p.requireReopenReason(), p.defaultReopenScope(), p.confirmEnteredTransactionDeletion(),
+                p.periodStartDayOfMonth(), enabled));
     }
 
     static void initToolkitOrSkip()

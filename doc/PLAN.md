@@ -1,32 +1,54 @@
 ---
-plan_version: 571
+plan_version: 573
 active_phase: P27
-active_slice: P27-C31
+active_slice: P27-C33
 active_status: VERIFYING
-active_branch: codex/P27-C31-actionable-errors
-active_pull_request: 457
-active_head: 2ad28f081b820dd793d117293f7a4a1bb1aab185
-next_action: "Finish verification of the Manager switch, native icon and remedy routes on PR #457."
+active_branch: codex/P27-C33-period-close-preference
+active_pull_request: 459
+active_head: b6993e14
+next_action: "Inspect the final clean Maven and GitHub checks for PR #459, then await owner review."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C31 Actionable errors, layout authorization and application icon
+### P27-C33 Period Close preference
 
-Install the original navy, teal and amber ledger at the JavaFX icon sizes.
-When selecting a company, publish the new company and authenticated role scope
-together before notifying panel listeners. Delayed Funds layout writes apply
-only while the original company/database remains active and authorized.
+Add a saved desktop preference under Administration → Preferences. Fresh and
+older preference files default to hiding Period Close in navigation and
+drill-through links. Applying the preference hides an open tab and retains its
+draft for the current workspace. Dashboard still shows date coverage. Period
+defaults are selectable in Preferences while Period Close is hidden. Existing
+close ranges and accounting write protections remain authoritative.
 
-Add review links to the surveyed workflows. Preserve accounting guards and
-drafts. Use stable IDs for directly identified records, typed blocker or
-confirmation state for other actions, and retain the explanatory details for
-ambiguous references. See [implemented error remedies](actionable-error-survey.md).
-Owner check: switch companies as MANAGER, adjust the Funds layout, and verify
-it saves for the current company. Verify the application icon on the desktop
-and follow the supplied links from a validation error to its source.
+Across the focused JavaFX and H2 run and the Journal layout rerun, all 31
+selected tests passed. The rerun waits for the newly visible Journal link to
+lay out before checking its scroll position. The Word manual was rendered and
+the updated instructions were confirmed. Local clean verification and GitHub
+checks remain in progress. Owner check in a test database: enable and disable
+Period Close in Preferences, restart to confirm the setting, and check that a
+previously closed date still rejects posting with the preference off.
 
-### P27-C30 Guided Company Setup and workspace JSON — merged in #456
+### P27-C32 Chart JSON import wizard — merged in #458
+
+Chart of Accounts → Import Chart JSON opens the shared four-step wizard.
+The file page leads to Import Mode and Next previews Proposed Accounts.
+Proposal changes, removals and copies are transient. Copy requires a new
+account code and starts with zero opening balance. Back retains applied
+changes and target changes are revalidated. The final Done action commits
+the reviewed batch atomically and returns to the chart list. Cancel explicitly
+discards a review. Return to Accounts pauses it. A reviewed merge can update
+the import receipt for the same saved record when the proposed content changes.
+The Word manual describes the four pages. [Draft PR #458](https://github.com/benbaron/sca-jakarta-h2/pull/458)
+contains the implementation. The chart JSON, chart editor and interchange
+gate passed 54 tests at `b30d06bc`, with no failures, errors or skips.
+A narrow display preview led to keeping navigation visible below the
+scrollable page. The rendered 550 × 590 window with 18 px text shows Back,
+Next and Cancel while the account editor scrolls. GitHub clean headless
+verification passed on the pre-footer head. Owner check: select a file,
+change mode, copy and edit a proposal, confirm no writes before Done, and
+verify the original file and existing chart selection afterward.
+
+### P27-C30 Guided Company Setup and workspace JSON
 
 Company Setup subclasses a common Wizard frame. After creation and selection,
 each master-data area has a page with instructions and an editor link. The

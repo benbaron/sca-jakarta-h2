@@ -77,6 +77,7 @@ class ProductionPanelRouteComplianceTest
                 window.layout();
                 assertEquals(1280.0, scene.getWidth(),
                         "Production smoke must exercise the canonical laptop-width contract.");
+                verifyPeriodClosePreference(window, (NavigationPane) workspace.getItems().get(0), session, stateStore);
                 PanelFactory routeInventory = new PanelFactory();
                 Set<AppPanelId> canonicalRoutes = new LinkedHashSet<>();
                 routeInventory.supportedPanelIds().stream()
@@ -204,6 +205,60 @@ class ProductionPanelRouteComplianceTest
                 session.setMultiCompany(originalCompany);
                 UiServiceRegistry.reconnectToDatabase(Path.of(originalDatabase.activeDatabasePath()));
             }
+        }
+    }
+
+    private static void verifyPeriodClosePreference(ProductionWorkspaceWindow window, NavigationPane navigation,
+                                                     UiSessionState session, AppStateStore stateStore)
+    {
+        var priorUser = session.authenticatedUser();
+        var priorPeriod = ActivePeriodContext.get();
+        try
+        {
+            session.setAuthenticatedUser(UiPermissionTestSessions.manager());
+            AppPanelId close = AppPanelId.PERIOD_CLOSE_RUNS;
+            assertFalse(navigation.visiblePanels().contains(close));
+            window.openPanel(close);
+            assertFalse(window.panelHost().isOpen(close));
+            window.openPanel(AppPanelId.SETTINGS);
+            window.applyCss();
+            window.layout();
+            var settings = window.panelHost().activeRoot();
+            var enabled = (javafx.scene.control.CheckBox) settings.lookup("#settingsPeriodCloseEnabled");
+            var setPeriod = (javafx.scene.control.Button) settings.lookup("#settingsSetActivePeriod");
+            assertFalse(enabled.isSelected());
+            assertTrue(setPeriod.getParent().isVisible());
+            @SuppressWarnings("unchecked")
+            var period = (javafx.scene.control.ComboBox<java.time.YearMonth>) settings.lookup("#settingsActivePeriod");
+            var nextMonth = java.time.YearMonth.from(priorPeriod).plusMonths(1);
+            period.setValue(nextMonth);
+            setPeriod.fire();
+            assertEquals(nextMonth, java.time.YearMonth.from(ActivePeriodContext.get()));
+
+            enabled.setSelected(true);
+            assertTrue(window.saveActivePanel().handled());
+            assertTrue(stateStore.loadPreferences().orElseThrow().periodCloseEnabled());
+            assertTrue(navigation.visiblePanels().contains(close));
+            assertFalse(setPeriod.getParent().isVisible());
+            window.openPanel(close);
+            assertTrue(window.panelHost().isOpen(close));
+            var originalRoot = window.panelHost().activeRoot();
+
+            window.openPanel(AppPanelId.SETTINGS);
+            enabled.setSelected(false);
+            assertTrue(window.saveActivePanel().handled());
+            assertFalse(stateStore.loadPreferences().orElseThrow().periodCloseEnabled());
+            assertFalse(navigation.visiblePanels().contains(close));
+            assertFalse(window.panelHost().isOpen(close));
+            enabled.setSelected(true);
+            assertTrue(window.saveActivePanel().handled());
+            window.openPanel(close);
+            assertSame(originalRoot, window.panelHost().activeRoot());
+        }
+        finally
+        {
+            ActivePeriodContext.set(priorPeriod);
+            priorUser.ifPresentOrElse(session::setAuthenticatedUser, session::clearAuthenticatedUser);
         }
     }
 

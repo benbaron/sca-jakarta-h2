@@ -11,6 +11,8 @@ import java.util.Set;
 public final class CoaImportReviewDraft
 {
     private final CoaImportPreview original;
+    private final Map<Integer, CoaAccountData> copies = new java.util.TreeMap<>();
+    private int nextRow;
     private final Map<Integer, CoaAccountData> replacements = new HashMap<>();
     private final Set<Integer> excluded = new HashSet<>();
     private final Set<Integer> updated = new HashSet<>();
@@ -19,12 +21,15 @@ public final class CoaImportReviewDraft
     public CoaImportReviewDraft(CoaImportPreview original)
     {
         this.original = original;
+        nextRow = original.originalChart().accounts().size();
         mappings.putAll(original.request().codeMappings());
     }
 
     public CoaImportReviewDraft copy()
     {
         var copy = new CoaImportReviewDraft(original);
+        copy.copies.putAll(copies);
+        copy.nextRow = nextRow;
         copy.replacements.putAll(replacements);
         copy.excluded.addAll(excluded);
         copy.updated.addAll(updated);
@@ -42,6 +47,21 @@ public final class CoaImportReviewDraft
             throw new IllegalStateException("The source file or company changed. Restore the original source or start a new review.");
         }
         var result = new CoaImportReviewDraft(target);
+        result.copies.putAll(copies);
+        result.nextRow = nextRow;
+        if (target.request().mode() == CoaImportMode.MAP_CODES)
+        {
+            copies.values().forEach(account -> result.mappings.put(account.sourceCode(), account.code()));
+            replacements.values().forEach(account ->
+            {
+                String source = account.sourceCode();
+                if (java.util.Objects.equals(target.request().codeMappings().get(source),
+                        original.request().codeMappings().get(source)))
+                {
+                    result.mappings.put(source, account.code());
+                }
+            });
+        }
         result.replacements.putAll(replacements);
         result.excluded.addAll(excluded);
         result.updated.addAll(updated);
@@ -55,11 +75,13 @@ public final class CoaImportReviewDraft
         {
             if (!excluded.contains(i)) rows.add(i);
         }
+        rows.addAll(copies.keySet());
         return List.copyOf(rows);
     }
 
     public CoaAccountData account(int row)
     {
+        if (isCopy(row)) return copies.get(row);
         CoaAccountData account = replacements.getOrDefault(row, original.originalChart().accounts().get(row));
         if (original.request().mode() == CoaImportMode.MAP_CODES)
         {
@@ -74,7 +96,8 @@ public final class CoaImportReviewDraft
     public void apply(int row, CoaAccountData account)
     {
         if (!rows().contains(row)) throw new IllegalArgumentException("Account proposal is no longer present");
-        replacements.put(row, account);
+        if (isCopy(row)) copies.put(row, account);
+        else replacements.put(row, account);
         updated.add(row);
         if (original.request().mode() == CoaImportMode.MAP_CODES)
         {
@@ -88,9 +111,37 @@ public final class CoaImportReviewDraft
         if (!present.containsAll(rows)) throw new IllegalArgumentException("Unknown proposed account");
         for (int row : rows)
         {
-            excluded.add(row);
+            if (isCopy(row))
+            {
+                mappings.remove(copies.remove(row).sourceCode());
+            }
+            else excluded.add(row);
             replacements.remove(row);
             updated.remove(row);
+        }
+    }
+
+    public boolean isCopy(int row)
+    {
+        return copies.containsKey(row);
+    }
+
+    public static CoaAccountData copyDefinition(CoaAccountData source)
+    {
+        return new CoaAccountData(java.util.UUID.randomUUID().toString(), "", source.name(), source.type(),
+                source.function(), source.subtype(), source.normalBalance(), source.parentCode(), source.posting(),
+                source.active(), source.effectiveFrom(), source.effectiveTo(), java.math.BigDecimal.ZERO,
+                source.description(), source.currency(), List.of(), List.of(), Map.of());
+    }
+
+    public void addCopy(CoaAccountData account)
+    {
+        int row = nextRow++;
+        copies.put(row, account);
+        updated.add(row);
+        if (original.request().mode() == CoaImportMode.MAP_CODES)
+        {
+            mappings.put(account.sourceCode(), account.code());
         }
     }
 
@@ -114,7 +165,7 @@ public final class CoaImportReviewDraft
         var initial = original.request();
         return new CoaImportRequest(initial.sourceFile(), initial.mode(), initial.targetChartName(),
             initial.targetChartVersion(), mappings, openingConfirmed,
-            new CoaReviewEdits(original.sourceSha256(), original.scope(), replacements, excluded), initial.targetChartId());
+            new CoaReviewEdits(original.sourceSha256(), original.scope(), replacements, excluded, List.copyOf(copies.values())), initial.targetChartId());
     }
 
     public static CoaAccountData definition(CoaAccountData source, String code, String name,

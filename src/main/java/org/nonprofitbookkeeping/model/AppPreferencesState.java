@@ -12,7 +12,8 @@ public record AppPreferencesState(UiThemePreference themePreference,
                                   boolean requireReopenReason,
                                   ReopenScope defaultReopenScope,
                                   boolean confirmEnteredTransactionDeletion,
-                                  int periodStartDayOfMonth)
+                                  int periodStartDayOfMonth,
+                                  boolean periodCloseEnabled)
 {
     public AppPreferencesState
     {
@@ -20,6 +21,22 @@ public record AppPreferencesState(UiThemePreference themePreference,
         {
             throw new IllegalArgumentException("periodStartDayOfMonth must be between 1 and 28");
         }
+    }
+
+    public AppPreferencesState(UiThemePreference themePreference,
+                               boolean useNativeWindowDecorations,
+                               boolean rememberWindowState,
+                               UserPrivilegeLevel defaultPrivilege,
+                               CorrectionMethod correctionMethod,
+                               ClosedPeriodPolicy closedPeriodPolicy,
+                               boolean requireReopenReason,
+                               ReopenScope defaultReopenScope,
+                               boolean confirmEnteredTransactionDeletion,
+                               int periodStartDayOfMonth)
+    {
+        this(themePreference, useNativeWindowDecorations, rememberWindowState, defaultPrivilege, correctionMethod,
+                closedPeriodPolicy, requireReopenReason, defaultReopenScope, confirmEnteredTransactionDeletion,
+                periodStartDayOfMonth, false);
     }
 
     public AppPreferencesState(UiThemePreference themePreference,

@@ -178,28 +178,30 @@ public final class ChartOfAccountsJsonImportService
 
                 em.flush();
                 String sourceSystem = sourceSystem(current);
+                boolean reviewedMerge = current.request().reviewEdits() != null
+                        && current.request().mode() != CoaImportMode.CREATE_NEW_CHART;
                 for (Map.Entry<CoaPreviewItem, Account> entry : writtenAccounts.entrySet())
                 {
                     CoaPreviewItem item = entry.getKey();
                     Account account = entry.getValue();
                     // Codes are chart-local. Scope new receipts without rewriting legacy aliases.
-                    identityService.record(
+                    recordIdentity(
                             em,
                             company,
-                            InterchangeFormat.COA_JSON,
+                            reviewedMerge,
                             sourceSystem + "/chart/" + targetChart.getPortableId(),
                             "ACCOUNT",
                             item.account().sourceCode(),
                             normalizedAccountHash(item, sourceToTarget),
                             String.valueOf(account.getId()));
                 }
-                identityService.record(
+                recordIdentity(
                         em,
                         company,
-                        InterchangeFormat.COA_JSON,
+                        reviewedMerge,
                         sourceSystem,
                         "CHART",
-                        chartExternalId(current,targetChart),
+                        chartExternalId(current, targetChart),
                         normalizedChartHash(current),
                         String.valueOf(targetChart.getId()));
 
@@ -243,6 +245,23 @@ public final class ChartOfAccountsJsonImportService
                         messages,
                         counts);
             }
+        }
+    }
+
+    private void recordIdentity(
+            EntityManager em, Company company, boolean reviewedMerge, String sourceSystem,
+            String entityType, String externalId, String hash, String localId)
+    {
+        if (reviewedMerge)
+        {
+            // A reviewed merge accepts revised content for the same local record.
+            identityService.acceptSourceConflict(
+                    em, company, InterchangeFormat.COA_JSON, sourceSystem, entityType, externalId, hash, localId);
+        }
+        else
+        {
+            identityService.record(
+                    em, company, InterchangeFormat.COA_JSON, sourceSystem, entityType, externalId, hash, localId);
         }
     }
 

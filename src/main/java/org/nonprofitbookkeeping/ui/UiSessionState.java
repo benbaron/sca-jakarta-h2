@@ -1,5 +1,7 @@
 package org.nonprofitbookkeeping.ui;
 
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import org.nonprofitbookkeeping.model.AppPreferencesState;
 import org.nonprofitbookkeeping.model.DatabaseSelectionState;
 import org.nonprofitbookkeeping.model.MultiCompanyState;
@@ -22,8 +24,10 @@ public class UiSessionState
             false,
             true,
             UserPrivilegeLevel.ACCOUNTANT);
-    private volatile MultiCompanyState multiCompany = new MultiCompanyState("DEFAULT", List.of("DEFAULT"));
-    private volatile DatabaseSelectionState databaseSelection = defaultDatabaseSelection();
+    private final ReadOnlyBooleanWrapper periodCloseEnabled =
+            new ReadOnlyBooleanWrapper(preferences.periodCloseEnabled());
+    private MultiCompanyState multiCompany = new MultiCompanyState("DEFAULT", List.of("DEFAULT"));
+    private DatabaseSelectionState databaseSelection = defaultDatabaseSelection();
     private volatile AuthenticatedUserSession authenticatedUser;
 
     private final List<Consumer<AppPreferencesState>> preferenceListeners = new CopyOnWriteArrayList<>();
@@ -66,7 +70,13 @@ public class UiSessionState
     public void setPreferences(AppPreferencesState next)
     {
         this.preferences = next;
+        periodCloseEnabled.set(next.periodCloseEnabled());
         preferenceListeners.forEach(listener -> listener.accept(next));
+    }
+
+    ReadOnlyBooleanProperty periodCloseEnabledProperty()
+    {
+        return periodCloseEnabled.getReadOnlyProperty();
     }
 
     public void setMultiCompany(MultiCompanyState next)

@@ -166,7 +166,7 @@ dates. Bank export dates follow until explicitly edited, including raw text or
 clearing a field; normal DatePicker skin/format updates are not manual edits.
 See the [workflow defaults matrix](accounting/period-and-correction-policy.md#workflow-date-defaults-p10-c2).
 
-Period selection, Set Active Period and the active-range label belong to Period Close, not the main toolbar. Keep the close-date draft independent: applying a default period must not replace its dates or an unsaved review.
+Period selection, Set Active Period and the active-range label belong to the Period Close workspace when enabled. Administration → Preferences provides period selection while Period Close is hidden. Applying a default period preserves the close-date draft and any unsaved review.
 
 Period Close and Depreciation use the same `FiscalPeriodRange` end as reports
 and Dashboard, including the fiscal-year cap. Their calculated ranges use the

@@ -1,7 +1,6 @@
 package org.nonprofitbookkeeping.ui;
 
 import javafx.beans.property.SimpleStringProperty;
-import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.*;
@@ -21,7 +20,7 @@ import java.util.*;
 import java.util.function.*;
 
 /** Inline, transient Chart JSON review over the existing parser and atomic commit service. */
-final class CoaJsonReviewPane extends VBox implements AppPanel
+final class CoaJsonReviewPane extends Wizard
 {
     record Scope(String database, String company)
     {
@@ -52,9 +51,8 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
     private final TableView<Row> accounts = new TableView<>();
     private final TableView<InterchangeValidationMessage> diagnostics = new TableView<>();
     private final TextArea originalText = new TextArea();
-    private final Label sourceLabel = new Label("Choose a Chart of Accounts JSON file.");
+    private final Label sourceLabel = new Label("No file selected.");
     private final Label summary = new Label();
-    private final Label status = new Label();
     private final Label selectedMessage = new Label();
     private final ComboBox<CoaImportMode> mode = combo(CoaImportMode.values(), false);
     private boolean configuringTargets;
@@ -63,13 +61,19 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
     private final TextField chartName = text("coaJsonTargetChartName");
     private final TextField chartVersion = text("coaJsonTargetChartVersion");
     private final TextArea mappings = new TextArea();
-    private final Button previewButton = new Button("Start New Review");
-    private final Button commit = new Button("Import Reviewed Accounts…");
+    private enum Step { FILE, MODE, PROPOSALS, CONFIRM }
+    private Step step = Step.FILE;
+    private final Runnable returnToAccounts;
+    private final Button choose = new Button("Choose JSON…");
+    private final Button copy = new Button("Copy Selected");
+    private final Node modePage;
+    private final SplitPane proposalPage;
+    private CoaAccountData pendingCopy;
     private final Button refresh = new Button("Refresh Review");
     private final Button edit = new Button("Edit Selected");
     private final Button delete = new Button("Delete Selected Proposals");
     private final Button apply = new Button("Apply Account Changes");
-    private final Button cancel = new Button("Cancel Account Changes");
+    private final Button cancelEdit = new Button("Cancel Account Changes");
     private final CheckBox reviewed = new CheckBox("I reviewed the proposed accounts and warnings");
     private final CheckBox opening = new CheckBox("Import opening-balance fields without creating accounting transactions");
     private final TextField code = text("coaReviewCode");
@@ -90,7 +94,6 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
     private final Label blockingMessage = new Label();
     private final FlowPane remedies = new FlowPane(8, 6);
     private final VBox blocker = new VBox(6, blockingMessage, remedies);
-    private boolean repairTarget;
 
     private record ReviewResult(CoaImportReviewDraft draft, CoaImportPreview preview, String sourceText)
     {
@@ -119,28 +122,23 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
     private final javafx.beans.value.ChangeListener<Boolean> permissionChanged = (o, a, b) -> availability();
     CoaJsonReviewPane(Operations operations, Supplier<Optional<Path>> chooseFile, Runnable back, CompanyUiFormat format)
     {
+        super("coaReview");
         this.operations = operations;
         this.chooseFile = chooseFile;
+        this.returnToAccounts = back;
         this.format = format;
-        setId("coaJsonReviewPane");
-        setSpacing(6);
-        setPadding(new Insets(8));
-        setMinSize(0, 0);
-        Button backButton = new Button("Back to Accounts");
-        backButton.setId("coaReviewBack");
-        backButton.setOnAction(e ->
-        {
-            if (!busy) back.run();
-        });
-        Button choose = new Button("Choose JSON…");
+        keepNavigationVisible();
+        root().setId("coaJsonReviewPane");
+        this.back.setId("coaReviewPrevious");
+        finish.setId("coaReviewCommit");
+        finish.setText("Done");
+        Button pause = new Button("Return to Accounts");
+        pause.setId("coaReviewBack");
+        pause.setOnAction(event -> { if (!busy) returnToAccounts.run(); });
         choose.setId("coaReviewChooseFile");
-        choose.setOnAction(e -> chooseSource());
-        previewButton.setId("coaReviewPreview");
-        previewButton.setOnAction(e -> startReview());
-        commit.setId("coaReviewCommit");
-        commit.setOnAction(e -> commitReviewed());
+        choose.setOnAction(event -> chooseSource());
         refresh.setId("coaReviewRefresh");
-        refresh.setOnAction(e -> revalidate());
+        refresh.setOnAction(event -> revalidate());
         reviewed.setId("coaReviewAcknowledged");
         reviewed.setWrapText(true);
         opening.setId("coaJsonConfirmation");
@@ -149,32 +147,30 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
         opening.selectedProperty().addListener((o,a,b) -> availability());
         sourceLabel.setWrapText(true);
         summary.setWrapText(true);
-        status.setWrapText(true);
-        status.setId("coaReviewStatus");
         blockingMessage.setId("coaReviewBlockingMessage");
         blockingMessage.setWrapText(true);
         blocker.setVisible(false);
         blocker.managedProperty().bind(blocker.visibleProperty());
-        VBox header = new VBox(6, blocker, new FlowPane(8, 6, backButton, choose, previewButton, refresh, commit),
-                sourceLabel, summary, reviewed, opening, status);
+        VBox header = new VBox(6, blocker, new FlowPane(8, 6, refresh, pause), sourceLabel, summary, reviewed, opening);
         ScrollPane headerScroll = scroll(header);
         headerScroll.setPrefHeight(165);
+        modePage = setup();
         pages.setId("coaReviewPages");
         pages.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        pages.getTabs().setAll(new Tab("Import Setup", setup()), new Tab("Proposed Accounts", proposals()),
-            new Tab("Edit Account", editPage()), new Tab("Original Source and Diagnostics", evidence()));
+        pages.getTabs().setAll(new Tab("Proposed Accounts", proposals()), new Tab("Edit Account", editPage()),
+                new Tab("Original Source and Diagnostics", evidence()));
         pages.getSelectionModel().selectedIndexProperty().addListener((o,a,b) ->
         {
-            if (b.intValue() == 2) editSelected();
+            if (b.intValue() == 1 && pendingCopy == null) editSelected();
             availability();
         });
-        VBox.setVgrow(pages, Priority.ALWAYS);
-        SplitPane layout = new SplitPane(headerScroll, pages);
-        layout.setOrientation(Orientation.VERTICAL);
-        layout.setId("coaReviewSplit");
-        CompanySplitPaneStateBinder.bind(layout,"coa-json-review",.28);
-        VBox.setVgrow(layout, Priority.ALWAYS);
-        getChildren().setAll(layout);
+        proposalPage = new SplitPane(headerScroll, pages);
+        proposalPage.setOrientation(Orientation.VERTICAL);
+        proposalPage.setId("coaReviewSplit");
+        proposalPage.setMinHeight(390);
+        CompanySplitPaneStateBinder.bind(proposalPage,"coa-json-review",.28);
+        VBox.setVgrow(proposalPage, Priority.ALWAYS);
+        PanelViewport.prepare(proposalPage, "coa-json-review");
         UiPermissionGate.deniedProperty(ApplicationPermission.BOOKKEEPING_WRITE).addListener(new javafx.beans.value.WeakChangeListener<>(permissionChanged));
         var weakPanel = new java.lang.ref.WeakReference<>(this);
         Runnable scopeChanged = () ->
@@ -185,9 +181,9 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
         var session = MainWindow.sharedSessionState();
         session.onMultiCompanyChanged(ignored -> onFx(scopeChanged));
         session.onDatabaseSelectionChanged(ignored -> onFx(scopeChanged));
-        CompanyTableStateBinder.applyProductionPanel(this, AppPanelId.CHART_OF_ACCOUNTS);
-        FullTextTooltipInstaller.install(this);
-        availability();
+        CompanyTableStateBinder.applyProductionPanel(proposalPage, AppPanelId.CHART_OF_ACCOUNTS);
+        FullTextTooltipInstaller.install(root());
+        showStep(Step.FILE);
     }
 
     private Node setup()
@@ -229,7 +225,7 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
         grid.addRow(2,new Label("New chart name"),chartName);
         grid.addRow(3,new Label("New chart version"),chartVersion);
         grid.addRow(4,new Label("Code mappings"),mappings);
-        Label help = new Label("Start New Review replaces the current proposed batch. Source files and saved accounts are unchanged until Import Reviewed Accounts.");
+        Label help = new Label("Choose Next to preview the selected mode. Review the proposed changes before importing.");
         help.setWrapText(true);
         grid.add(help,0,5,2,1);
         mode.valueProperty().addListener((o,a,b) ->
@@ -241,7 +237,7 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
         chartVersion.textProperty().addListener((o,a,b) -> setupChanged());
         mappings.textProperty().addListener((o,a,b) -> setupChanged());
         setupVisibility();
-        return scroll(grid);
+        return grid;
     }
 
     private void setupVisibility()
@@ -287,8 +283,7 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
         {
             setupDirty = true;
             reviewed.setSelected(false);
-            status.setText(repairTarget ? "Review Target Changes to recheck your proposals against this destination."
-                    : "Import setup changed. Start New Review to use the new options.");
+            status.setText("Import mode or target changed. Choose Next to recheck your proposals.");
             availability();
         }
     }
@@ -317,8 +312,8 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
         accounts.setId("coaJsonPreviewTable");
         accounts.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
         accounts.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-        accounts.setPlaceholder(new Label("Start a review to see proposed accounts."));
-        column(accounts,"Source code",r -> r.item().account().sourceCode(),110);
+        accounts.setPlaceholder(new Label("No proposed accounts."));
+        column(accounts,"Source code",r -> draft.isCopy(r.sourceRow()) ? "Copy" : r.item().account().sourceCode(),110);
         column(accounts,"Target code",r -> r.item().targetCode(),110);
         column(accounts,"Name",r -> r.item().account().name(),230);
         column(accounts,"Status",r -> rowStatus(r),130);
@@ -349,9 +344,11 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
         });
         edit.setId("coaReviewEdit");
         edit.setOnAction(e -> editSelected());
+        copy.setId("coaReviewCopy");
+        copy.setOnAction(e -> copySelected());
         delete.setId("coaReviewDelete");
         delete.setOnAction(e -> deleteSelected());
-        VBox body = new VBox(6,new FlowPane(8,6,edit,delete),accounts);
+        VBox body = new VBox(6,new FlowPane(8,6,copy,edit,delete),accounts);
         VBox.setVgrow(accounts,Priority.ALWAYS);
         body.setMinSize(0,0);
         return body;
@@ -399,9 +396,9 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
         active.selectedProperty().addListener((o,a,b) -> editorChanged());
         apply.setId("coaReviewApply");
         apply.setOnAction(e -> applyEditor());
-        cancel.setId("coaReviewCancel");
-        cancel.setOnAction(e -> cancelEditor());
-        return scroll(new VBox(8,new FlowPane(8,6,apply,cancel),editor));
+        cancelEdit.setId("coaReviewCancelEdit");
+        cancelEdit.setOnAction(e -> cancelEditor());
+        return scroll(new VBox(8,new FlowPane(8,6,apply,cancelEdit),editor));
     }
 
     private Node evidence()
@@ -443,19 +440,121 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
         }
     }
 
+    private void showStep(Step destination)
+    {
+        step = destination;
+        page.getChildren().clear();
+        switch (step)
+        {
+            case FILE -> {
+                stepTitle.setText("1. Import Chart JSON");
+                page.getChildren().addAll(label("Choose the Chart of Accounts JSON file to review."), sourceLabel, choose);
+            }
+            case MODE -> {
+                stepTitle.setText("2. Import Mode");
+                page.getChildren().add(modePage);
+            }
+            case PROPOSALS -> {
+                stepTitle.setText("3. Proposed Accounts");
+                page.getChildren().add(proposalPage);
+            }
+            case CONFIRM -> {
+                stepTitle.setText("4. Done");
+                Label finalSummary = label("");
+                finalSummary.textProperty().bind(summary.textProperty());
+                page.getChildren().addAll(finalSummary,
+                        label("Choose Done to import the reviewed accounts into this chart."));
+            }
+        }
+        navigation(step == Step.FILE, step == Step.CONFIRM);
+        availability();
+    }
+
+    @Override protected void nextPage()
+    {
+        if (busy) return;
+        switch (step)
+        {
+            case FILE -> { if (source != null) showStep(Step.MODE); }
+            case MODE -> {
+                if (draft != null && !setupDirty)
+                {
+                    showStep(Step.PROPOSALS);
+                    status.setText("Review the proposed accounts. Refresh Review if the source or scope changed.");
+                }
+                else startReview();
+            }
+            case PROPOSALS -> { if (ready()) showStep(Step.CONFIRM); }
+            case CONFIRM -> { }
+        }
+    }
+
+    @Override protected void previousPage()
+    {
+        if (busy || editorDirty) return;
+        switch (step)
+        {
+            case MODE -> showStep(Step.FILE);
+            case PROPOSALS -> showStep(Step.MODE);
+            case CONFIRM -> showStep(Step.PROPOSALS);
+            case FILE -> { }
+        }
+    }
+
+    @Override protected void finishWizard()
+    {
+        if (step == Step.CONFIRM) commitReviewed();
+    }
+
+    @Override protected void cancelWizard()
+    {
+        if (busy || hasUnsavedChanges() && !confirmDiscardReview()) return;
+        clearReview();
+        returnToAccounts.run();
+    }
+
+    private boolean confirmDiscardReview()
+    {
+        var confirmation = new Alert(Alert.AlertType.CONFIRMATION, "Discard this chart import review?");
+        if (root.getScene() != null) confirmation.initOwner(root.getScene().getWindow());
+        return confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
+    }
+
+    private void clearReview()
+    {
+        source = null;
+        scope = null;
+        draft = null;
+        preview = null;
+        editingRow = null;
+        pendingCopy = null;
+        editorDirty = false;
+        setupDirty = false;
+        validationUnavailable = false;
+        committed = false;
+        reviewed.setSelected(false);
+        opening.setSelected(false);
+        sourceLabel.setText("No file selected.");
+        accounts.getItems().clear();
+        diagnostics.getItems().clear();
+        originalText.clear();
+        summary.setText("");
+        status.setText("");
+        showBlocker(null);
+        showStep(Step.FILE);
+    }
+
     void chooseSource()
     {
         if (busy) return;
         chooseFile.get().ifPresent(path ->
         {
-            repairTarget = false;
-            previewButton.setText("Start New Review");
+            if (draft == null && Objects.equals(source, path)) return;
+            if (draft != null && !confirmDiscardReview()) return;
+            clearReview();
             source = path;
             sourceLabel.setText("Source: " + source);
-            setupDirty = draft != null;
-            reviewed.setSelected(false);
-            pages.getSelectionModel().select(0);
-            status.setText("Choose import options, then Start New Review.");
+            status.setText("Choose Next to set the import mode.");
             availability();
         });
     }
@@ -473,7 +572,7 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
             CoaImportRequest request = new CoaImportRequest(source,mode.getValue(),chartName.getText(),chartVersion.getText(),
                 ChartOfAccountsInterchangePanel.parseMappings(mappings.getText()),false,null,target);
             Scope requestedScope = Scope.current();
-            CoaImportReviewDraft previous = repairTarget ? draft : null;
+            CoaImportReviewDraft previous = draft;
             if (previous != null && (editorDirty || !scope.currentScope()))
             {
                 throw new IllegalStateException("Apply or cancel the open account edit in the original company before reviewing a new target.");
@@ -490,8 +589,6 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
                 draft = result.draft();
                 preview = result.preview();
                 originalText.setText(result.sourceText());
-                repairTarget = false;
-                previewButton.setText("Start New Review");
                 committed = false;
                 editingRow = null;
                 editorDirty = false;
@@ -500,8 +597,9 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
                 reviewed.setSelected(false);
                 opening.setSelected(false);
                 render();
-                pages.getSelectionModel().select(1);
-                status.setText("Review the proposed accounts. Correct or remove proposals before importing.");
+                pages.getSelectionModel().select(0);
+                showStep(Step.PROPOSALS);
+                status.setText("Review the proposed accounts. Copy, edit or remove proposals, then confirm the review.");
             });
         }
         catch (RuntimeException ex)
@@ -558,16 +656,30 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
         }
         editingRow = selected.sourceRow();
         loadEditor();
-        pages.getSelectionModel().select(2);
+        pages.getSelectionModel().select(1);
+    }
+
+    private void copySelected()
+    {
+        Row selected = accounts.getSelectionModel().getSelectedItem();
+        if (!canEdit() || editorDirty || selected == null) return;
+        pendingCopy = CoaImportReviewDraft.copyDefinition(draft.account(selected.sourceRow()));
+        editingRow = null;
+        loadEditor();
+        editorDirty = true;
+        reviewed.setSelected(false);
+        pages.getSelectionModel().select(1);
+        focus(code);
+        availability();
     }
 
     private void loadEditor()
     {
-        CoaAccountData value = draft.account(editingRow);
+        CoaAccountData value = pendingCopy != null ? pendingCopy : draft.account(editingRow);
         populating = true;
         try
         {
-            sourceCode.setText(value.sourceCode());
+            sourceCode.setText(pendingCopy != null || draft.isCopy(editingRow) ? "Copied proposal" : value.sourceCode());
             code.setText(value.code());
             name.setText(value.name());
             type.setValue(value.type());
@@ -583,9 +695,9 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
             currency.setText(Objects.toString(value.currency(),""));
             description.setText(Objects.toString(value.description(),""));
             compatibility.setText("Fund IDs: " + value.associatedFundIds() + "\nSupplemental kinds: " + value.supplementalLineKinds() + "\nUnsupported fields: " + value.unsupportedFields());
-            editorValidation.setText(accounts.getItems().stream().filter(row -> row.sourceRow() == editingRow)
+            editorValidation.setText(accounts.getItems().stream().filter(row -> Objects.equals(row.sourceRow(), editingRow))
                 .map(Row::validation).findFirst().orElse(""));
-            int ordinal = draft.rows().indexOf(editingRow);
+            int ordinal = editingRow == null ? -1 : draft.rows().indexOf(editingRow);
             Map<String,ComboBox<?>> lookupFields = Map.of("type",type,"function",function,"subtype",subtype,"normalBalance",balance);
             lookupFields.forEach((field,combo) ->
             {
@@ -607,21 +719,25 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
 
     private void applyEditor()
     {
-        if (editingRow == null || !canEdit()) return;
+        if (!hasEditor() || !canEdit()) return;
         try
         {
             BigDecimal openingValue = format.parseMoney(amount.getText());
             if (openingValue == null) throw new IllegalArgumentException("Opening balance must be a valid amount.");
             openingValue = openingValue.setScale(2,RoundingMode.UNNECESSARY);
-            var value = CoaImportReviewDraft.definition(draft.account(editingRow),code.getText(),name.getText(),type.getValue(),function.getValue(),
+            if (pendingCopy != null && code.getText().isBlank())
+                throw new IllegalArgumentException("Enter a new account code for this copy.");
+            var value = CoaImportReviewDraft.definition(pendingCopy != null ? pendingCopy : draft.account(editingRow),code.getText(),name.getText(),type.getValue(),function.getValue(),
                 subtype.getValue(),balance.getValue(),parent.getText(),posting.isSelected(),active.isSelected(),date(from),date(to),openingValue,
                 description.getText(),currency.getText());
             var candidate = draft.copy();
-            candidate.apply(editingRow,value);
+            if (pendingCopy == null) candidate.apply(editingRow,value);
+            else candidate.addCopy(value);
             revalidate(candidate,false,() ->
             {
+                pendingCopy = null;
                 editorDirty = false;
-                pages.getSelectionModel().select(1);
+                pages.getSelectionModel().select(0);
                 status.setText("Account changes applied to the proposal; all blocking errors must be resolved before import.");
             });
         }
@@ -641,10 +757,11 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
 
     private void cancelEditor()
     {
-        if (busy || editingRow == null) return;
-        loadEditor();
+        if (busy || !hasEditor()) return;
+        if (pendingCopy != null) { pendingCopy = null; editorDirty = false; }
+        else loadEditor();
         accounts.refresh();
-        pages.getSelectionModel().select(1);
+        pages.getSelectionModel().select(0);
         status.setText("Unapplied account changes cancelled.");
     }
 
@@ -707,6 +824,9 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
             editorDirty = false;
             status.setText("Imported reviewed accounts: " + result.counts().created() + " created, " + result.counts().updated() + " updated, " + result.counts().identical() + " identical.");
             resultListener.accept(new RunCommandResult(true,status.getText()));
+            availability();
+            returnToAccounts.run();
+            clearReview();
         });
     }
 
@@ -771,7 +891,7 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
         {
             remedy("coaReviewFixSetup", "Open Import Setup", () ->
             {
-                pages.getSelectionModel().select(0);
+                showStep(Step.MODE);
                 focus(message.path().endsWith("chartVersion") ? chartVersion : chartName);
             });
         }
@@ -840,23 +960,20 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
         if (editorDirty)
         {
             status.setText("Apply or cancel the open account edit before changing the target.");
-            pages.getSelectionModel().select(2);
+            pages.getSelectionModel().select(1);
             return;
         }
-        repairTarget = true;
-        previewButton.setText("Review Target Changes");
         if (merge == null)
         {
             mode.setValue(CoaImportMode.CREATE_NEW_CHART);
-            pages.getSelectionModel().select(0);
+            showStep(Step.MODE);
             focus(chartName);
         }
         else
         {
             mode.setValue(CoaImportMode.MERGE_BY_CODE);
             targetChart.setValue(merge);
-            pages.getSelectionModel().select(0);
-            startReview();
+            showStep(Step.MODE);
         }
     }
 
@@ -886,7 +1003,7 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
             accounts.getSelectionModel().select(row);
             editSelected();
             if (!Objects.equals(editingRow, sourceRow)) return;
-            pages.getSelectionModel().select(2);
+            pages.getSelectionModel().select(1);
             focus(switch (field)
             {
                 case ".code" -> code;
@@ -911,6 +1028,16 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
         javafx.application.Platform.runLater(field::requestFocus);
     }
 
+    private boolean hasEditor()
+    {
+        return editingRow != null || pendingCopy != null;
+    }
+
+    private boolean onEditorPage()
+    {
+        return step == Step.PROPOSALS && pages.getSelectionModel().getSelectedIndex() == 1;
+    }
+
     private boolean canEdit()
     {
         return draft != null && !busy && !committed && scope.currentScope() && UiPermissionGate.allows(ApplicationPermission.BOOKKEEPING_WRITE);
@@ -918,8 +1045,7 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
 
     private boolean ready()
     {
-        int page = pages.getSelectionModel().getSelectedIndex();
-        return canEdit() && (page == 1 || page == 3) && !setupDirty && !validationUnavailable
+        return canEdit() && !setupDirty && !validationUnavailable
         && !editorDirty && !preview.hasBlockingErrors() && !draft.rows().isEmpty()
         && reviewed.isSelected() && (!opening.isVisible() || opening.isSelected());
     }
@@ -927,16 +1053,26 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
     private void availability()
     {
         boolean writable = canEdit();
-        commit.setDisable(!ready());
+        finish.setDisable(!ready());
+        choose.setDisable(busy);
+        back.setDisable(busy || editorDirty);
+        cancel.setDisable(busy);
+        next.setDisable(busy || switch (step)
+        {
+            case FILE -> source == null;
+            case MODE -> source == null || !UiPermissionGate.allows(ApplicationPermission.BOOKKEEPING_WRITE);
+            case PROPOSALS -> !ready();
+            case CONFIRM -> true;
+        });
         remedies.setDisable(!writable);
         refresh.setDisable(draft == null || busy || committed || scope != null && !scope.currentScope());
         edit.setDisable(!writable || accounts.getSelectionModel().getSelectedItem() == null);
         delete.setDisable(!writable || editorDirty || accounts.getSelectionModel().getSelectedItems().isEmpty());
-        apply.setDisable(!writable || editingRow == null);
-        cancel.setDisable(busy || editingRow == null || committed);
-        editor.setDisable(!writable || editingRow == null);
+        copy.setDisable(!writable || editorDirty || accounts.getSelectionModel().getSelectedItems().size() != 1);
+        apply.setDisable(!writable || !hasEditor());
+        cancelEdit.setDisable(busy || !hasEditor() || committed);
+        editor.setDisable(!writable || !hasEditor());
         setupForm.setDisable(busy);
-        previewButton.setDisable(source == null || busy || !UiPermissionGate.allows(ApplicationPermission.BOOKKEEPING_WRITE));
         reviewed.setDisable(!writable || editorDirty);
         opening.setDisable(!writable || editorDirty);
         capabilitiesChanged.run();
@@ -971,12 +1107,6 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
     }
 
     @Override
-    public Node root()
-    {
-        return this;
-    }
-
-    @Override
     public boolean hasUnsavedChanges()
     {
         return !committed && (source != null || draft != null || editorDirty);
@@ -985,14 +1115,14 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
     @Override
     public Set<AppCommand> commandCapabilities()
     {
-        return (pages.getSelectionModel().getSelectedIndex() == 2 ? canEdit() && editingRow != null : ready())
+        return (onEditorPage() ? canEdit() && hasEditor() : step == Step.CONFIRM && ready())
         ? AppPanel.capabilities(AppCommand.SAVE_ACTIVE) : Set.of();
     }
 
     @Override
     public String commandLabel(AppCommand command)
     {
-        return pages.getSelectionModel().getSelectedIndex() == 2 ? "Apply Account Changes" : "Import Reviewed Accounts…";
+        return onEditorPage() ? "Apply Account Changes" : "Done";
     }
 
     @Override
@@ -1004,8 +1134,8 @@ final class CoaJsonReviewPane extends VBox implements AppPanel
     @Override
     public void onSave()
     {
-        if (pages.getSelectionModel().getSelectedIndex() == 2) applyEditor();
-        else commitReviewed();
+        if (onEditorPage()) applyEditor();
+        else finishWizard();
     }
 
     @Override
