@@ -1,17 +1,34 @@
 ---
-plan_version: 572
+plan_version: 573
 active_phase: P27
-active_slice: P27-C32
+active_slice: P27-C33
 active_status: VERIFYING
-active_branch: codex/P27-C32-chart-json-wizard
-active_pull_request: 458
-active_head: 57e68951
-next_action: "Finish the pinned-navigation JavaFX regression and inspect the final checks on PR #458."
+active_branch: codex/P27-C33-period-close-preference
+active_pull_request: 459
+active_head: b6993e14
+next_action: "Inspect the final clean Maven and GitHub checks for PR #459, then await owner review."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C32 Chart JSON import wizard
+### P27-C33 Period Close preference
+
+Add a saved desktop preference under Administration → Preferences. Fresh and
+older preference files default to hiding Period Close in navigation and
+drill-through links. Applying the preference hides an open tab and retains its
+draft for the current workspace. Dashboard still shows date coverage. Period
+defaults are selectable in Preferences while Period Close is hidden. Existing
+close ranges and accounting write protections remain authoritative.
+
+Across the focused JavaFX and H2 run and the Journal layout rerun, all 31
+selected tests passed. The rerun waits for the newly visible Journal link to
+lay out before checking its scroll position. The Word manual was rendered and
+the updated instructions were confirmed. Local clean verification and GitHub
+checks remain in progress. Owner check in a test database: enable and disable
+Period Close in Preferences, restart to confirm the setting, and check that a
+previously closed date still rejects posting with the preference off.
+
+### P27-C32 Chart JSON import wizard — merged in #458
 
 Chart of Accounts → Import Chart JSON opens the shared four-step wizard.
 The file page leads to Import Mode and Next previews Proposed Accounts.

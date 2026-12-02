@@ -2,7 +2,7 @@
 
 ## Active period
 
-The Period Close workspace owns the shared active accounting period used for transaction-entry and reporting defaults. Its selector chooses a calculated month, not an authoritative `accounting_period` row and not an individual day. The active period start date is calculated from the selected year/month and the period start day configured in Settings. Browsing reports or historical activity does not change it. After startup initialization, the active period changes only through an explicit Set Active Period action.
+The shared active accounting period is set in the Period Close workspace when enabled and in Administration → Preferences while it is hidden. The selector chooses a calculated month. The active period start date is calculated from the selected year/month and the period start day configured in Settings. After startup initialization, the active period changes only through an explicit Set Active Period action.
 
 ## Workflow date defaults (P10-C2)
 
@@ -139,7 +139,9 @@ does not count as closed coverage. Dashboard and Period Close share this rule.
 Viewing an affected range is explicit navigation: retain the active period and
 entry/close/review drafts, select its exact row and show factual history. It never
 reopens a range or retries a financial write. Journal Save/Delete/Reversal errors
-provide this route. Reopening remains a separate guarded command with captured
+provide this route when the desktop preference **Enable Period Close** is on.
+The preference is off by default. Existing closed dates remain protected while
+the workspace is hidden. Reopening remains a separate guarded command with captured
 inputs and a busy guard; refresh close state and invalidate readiness only after
 success. Late responses from a previous company/database must not replace current
 state or clear another scope's draft reason. Dashboard refreshes on return.

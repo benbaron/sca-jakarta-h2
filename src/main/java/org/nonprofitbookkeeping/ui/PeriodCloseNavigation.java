@@ -50,14 +50,15 @@ final class PeriodCloseNavigation
         Hyperlink link = new Hyperlink("View Closed Range");
         link.setId(id);
         link.setTooltip(new javafx.scene.control.Tooltip("View the blocking close range. Reopening is a separate action."));
-        link.setVisible(false);
+        link.visibleProperty().bind(link.onActionProperty().isNotNull()
+                .and(MainWindow.sharedSessionState().periodCloseEnabledProperty()));
         link.managedProperty().bind(link.visibleProperty());
         return link;
     }
 
     static void showFailure(Hyperlink link, Throwable error, String operationDatabase)
     {
-        link.setVisible(false);
+        clearFailure(link);
         if (!database().equals(operationDatabase)) return;
         for (Throwable cause = error; cause != null; cause = cause.getCause())
         {
@@ -66,11 +67,15 @@ final class PeriodCloseNavigation
                 String captured = context(closed.getCompanyCode(), closed.getCloseRangeId(),
                         closed.getTransactionDate(), closed.getTransactionDate());
                 link.setOnAction(event -> DrillThroughCoordinator.openPanelWithContext(AppPanelId.PERIOD_CLOSE_RUNS, captured));
-                link.setVisible(true);
                 return;
             }
             if (cause == cause.getCause()) break;
         }
+    }
+
+    static void clearFailure(Hyperlink link)
+    {
+        link.setOnAction(null);
     }
 
     private static String encode(String value)

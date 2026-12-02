@@ -29,6 +29,7 @@ class JournalPaymentReferencesTest
     private DatabaseSelectionState previousDatabase;
     private MultiCompanyState previousCompany;
     private Optional<AuthenticatedUserSession> previousUser;
+    private org.nonprofitbookkeeping.model.AppPreferencesState previousPreferences;
     private Stage stage;
     private JournalWorkspaceCompliancePanel panel;
     private org.nonprofitbookkeeping.service.FundTransferTestFixture fixture;
@@ -41,6 +42,7 @@ class JournalPaymentReferencesTest
         previousDatabase = session.databaseSelection();
         previousCompany = session.multiCompany();
         previousUser = session.authenticatedUser();
+        previousPreferences = session.preferences();
         Path database = directory.resolve("journal-tags");
         session.setDatabaseSelection(new DatabaseSelectionState(database.toString(), List.of(database.toString())));
         session.setMultiCompany(new MultiCompanyState("DEFAULT", List.of("DEFAULT")));
@@ -80,6 +82,7 @@ class JournalPaymentReferencesTest
             UiSessionState session = MainWindow.sharedSessionState();
             session.setDatabaseSelection(previousDatabase);
             session.setMultiCompany(previousCompany);
+            session.setPreferences(previousPreferences);
             if (previousUser.isPresent())
             {
                 session.setAuthenticatedUser(previousUser.get());
@@ -176,6 +179,7 @@ class JournalPaymentReferencesTest
         }
         FxTestSupport.onFx(() ->
         {
+            FxTestSupport.setPeriodCloseEnabled(MainWindow.sharedSessionState(), false);
             panel = new JournalWorkspaceCompliancePanel();
             stage = new Stage(); stage.setScene(new Scene(new VBox(panel.root()), 950, 700)); stage.show();
             return null;
@@ -199,12 +203,25 @@ class JournalPaymentReferencesTest
             button("journalWorkspaceSaveButton").fire();
             return null;
         });
-        await(() -> panel.root().lookup("#journalClosedRangeLink").isVisible());
+        await(() -> ((Label) panel.root().lookup("#journalWorkspaceStatusLabel")).getText().contains("closed"));
         FxTestSupport.onFx(() ->
         {
-            var link = (javafx.scene.control.Hyperlink) panel.root().lookup("#journalClosedRangeLink");
+            assertFalse(panel.root().lookup("#journalClosedRangeLink").isVisible());
+            FxTestSupport.setPeriodCloseEnabled(MainWindow.sharedSessionState(), true);
+            return null;
+        });
+        await(() -> {
+            var link = (Hyperlink) panel.root().lookup("#journalClosedRangeLink");
+            return link.isVisible() && link.getHeight() > 0;
+        });
+        FxTestSupport.onFx(() ->
+        {
+            var link = (Hyperlink) panel.root().lookup("#journalClosedRangeLink");
             var header = (javafx.scene.control.ScrollPane) panel.root().lookup("#journalWorkspaceFiltersScroll");
-            header.setVvalue(header.getVmax()); panel.root().applyCss(); ((javafx.scene.Parent) panel.root()).layout();
+            panel.root().applyCss();
+            ((javafx.scene.Parent) panel.root()).layout();
+            header.setVvalue(header.getVmax());
+            header.layout();
             var viewport = header.lookup(".viewport");
             var clip = viewport.localToScene(viewport.getLayoutBounds());
             var bounds = link.localToScene(link.getBoundsInLocal());

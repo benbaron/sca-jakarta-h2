@@ -21,6 +21,7 @@ class PreferenceConsumerMatrixTest
                         "defaultPrivilege",
                         "correctionMethod",
                         "closedPeriodPolicy",
+                        "periodCloseEnabled",
                         "requireReopenReason",
                         "defaultReopenScope",
                         "confirmEnteredTransactionDeletion",
