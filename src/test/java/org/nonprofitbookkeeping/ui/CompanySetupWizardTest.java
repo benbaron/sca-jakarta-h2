@@ -11,6 +11,9 @@ import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
+import org.nonprofitbookkeeping.model.ChartOfAccounts;
+import org.nonprofitbookkeeping.model.ChartStatus;
+import org.nonprofitbookkeeping.model.Company;
 import org.nonprofitbookkeeping.model.DatabaseSelectionState;
 import org.nonprofitbookkeeping.model.MultiCompanyState;
 import org.nonprofitbookkeeping.persistence.Jpa;
@@ -70,6 +73,19 @@ class CompanySetupWizardTest
         var oldCompany = session.multiCompany();
         var oldUser = session.authenticatedUser();
         Path database = directory.resolve("opening-setup");
+        try (Jpa jpa = new Jpa(database); var em = jpa.em())
+        {
+            em.getTransaction().begin();
+            var company = em.createQuery("from Company where code = 'DEFAULT'", Company.class).getSingleResult();
+            var chart = new ChartOfAccounts();
+            chart.setCompany(company);
+            chart.setName("Opening balances");
+            chart.setVersion("1");
+            chart.setStatus(ChartStatus.ACTIVE);
+            em.persist(chart);
+            company.setActiveChartOfAccounts(chart);
+            em.getTransaction().commit();
+        }
         UiServiceRegistry.reconnectToDatabase(database);
         Stage stage = FxTestSupport.onFx(() ->
         {
@@ -125,8 +141,13 @@ class CompanySetupWizardTest
             awaitPreviousPreview(host);
             FxTestSupport.onFx(() ->
             {
-                assertTrue(((Label) host.activeRoot().lookup("#openingBalancesStatus")).getText().contains("blocked checks"));
-                assertFalse(host.activeRoot().lookup("#openingBalancesSignOff").isVisible(), "Empty books do not have conversion evidence");
+                var root = host.activeRoot();
+                var status = (Label) root.lookup("#openingBalancesStatus");
+                var checks = (javafx.scene.control.TableView<?>) root.lookup("#openingBalancesChecks");
+                assertFalse(checks.getItems().isEmpty(), status::getText);
+                assertTrue(checks.getItems().stream()
+                        .map(org.nonprofitbookkeeping.service.OpeningConversionService.Check.class::cast)
+                        .anyMatch(check -> check.area().equals("Opening trial balance")));
                 return null;
             });
         }

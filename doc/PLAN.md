@@ -2,11 +2,11 @@
 plan_version: 574
 active_phase: P27
 active_slice: P27-C34
-active_status: IN_PROGRESS
+active_status: VERIFYING
 active_branch: codex/P27-C34-opening-balances-review
-active_pull_request: null
-active_head: null
-next_action: "Verify Company Setup, the five owning workspaces, and the existing opening balance sign-off authority."
+active_pull_request: 460
+active_head: 242e6335
+next_action: "Inspect the clean Maven and exact-head GitHub checks for PR #460, then await owner review."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -20,6 +20,16 @@ and detail rows from the current conversion service. Navigation from the wizard
 carries its cutover date. Return to Wizard refreshes the combined review.
 Retain the legacy route as a link into Company Setup, the existing audit
 record, unchanged fingerprints and service-level write guards.
+
+All 32 focused service, JavaFX, routing and documentation cases passed across
+the final runs. The Banking round trip verifies the cutover and a refreshed
+check table on return. The Word manual rendered with the new instructions.
+The final full build and CI checks are pending.
+
+Owner check in a test company with carried-forward records: select a cutoff in
+Company Setup, open a source check, correct its data in that workspace and
+choose Return to Wizard. Confirm the refreshed check uses the same date before
+saving one sign-off. In a company with empty books, finish setup directly.
 
 ### P27-C33 Period Close preference — merged in #459
 
