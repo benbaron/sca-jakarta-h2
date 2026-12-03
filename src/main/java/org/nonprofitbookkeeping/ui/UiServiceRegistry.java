@@ -138,8 +138,9 @@ public final class UiServiceRegistry
     public static OpeningConversionService openingConversion()
     {
         ServiceBundle current = services();
+        String company = activeCompanyCode();
         return new OpeningConversionService(
-                current.jpa(), UiServiceRegistry::activeCompanyCode, current.authorizationGuard());
+                current.jpa(), () -> company, current.authorizationGuard());
     }
     public static BudgetCategoryAdminService budgetCategoryAdmin() { return services().budgetCategoryAdmin(); }
     public static BudgetPlanService budgetPlan() { return services().budgetPlan(); }

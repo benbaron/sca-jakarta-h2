@@ -169,6 +169,15 @@ public final class AdministrationPanel implements AppPanel
     }
 
     @Override
+    public void setCommandResultListener(java.util.function.Consumer<RunCommandResult> listener)
+    {
+        companySetup.setCommandResultListener(result ->
+        {
+            if (selectedPanel() == companySetup) listener.accept(result);
+        });
+    }
+
+    @Override
     public void onNew()
     {
         AppPanel selected = selectedPanel();
@@ -224,6 +233,12 @@ public final class AdministrationPanel implements AppPanel
     {
         Tab selected = tabs.getSelectionModel().getSelectedItem();
         return selected != null && selected.getUserData() instanceof AppPanel panel ? panel : null;
+    }
+
+    void openOpeningBalances()
+    {
+        tabs.getSelectionModel().select(companySetupTab);
+        companySetup.openOpeningBalances();
     }
 
     private void notifyCommandCapabilitiesChanged()

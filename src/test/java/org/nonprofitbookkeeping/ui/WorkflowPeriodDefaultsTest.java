@@ -241,9 +241,10 @@ class WorkflowPeriodDefaultsTest
             assertEquals(LocalDate.now(), date(inventory, "inventoryAcquisitionDate").getValue());
             PropertyCustodyPanel custody = new PropertyCustodyPanel(); show(custody); custody.onNew();
             assertEquals(LocalDate.now(), date(custody, "propertyCustodyEventDate").getValue());
-            OpeningConversionPanel conversion = new OpeningConversionPanel(); show(conversion);
-            ((javafx.scene.control.Button) conversion.root().lookup("#openingConversionNext")).fire();
-            assertEquals(LocalDate.now(), date(conversion, "openingConversionAsOf").getValue());
+            var opening = new OpeningBalancesReview(
+                    OpeningBalancesReview.Area.SETUP, (destination, context) -> {});
+            opening.enter(null);
+            assertEquals(LocalDate.now(), opening.date());
             ActivePeriodContext.select(YearMonth.of(2028, 2), 1);
             assertEquals(AssetAcquisitionTestFixture.DATE, date(assets, "assetAcquisitionDate").getValue());
             assertEquals(LocalDate.now(), date(custody, "propertyCustodyEventDate").getValue());

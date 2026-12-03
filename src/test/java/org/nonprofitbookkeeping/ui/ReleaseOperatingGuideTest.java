@@ -33,7 +33,7 @@ class ReleaseOperatingGuideTest
         for (String label : Set.of("Journal", "Merchant Settlement Assistant",
                 "Banking", "Budget Editor", "Budget vs Actual", "Recognition Assistant",
                 "Asset Register", "Inventory", "Property Custody", "Import",
-                "Opening Conversion", "Period Close", "Report Library", "Fund Transfers",
+                "Period Close", "Report Library", "Fund Transfers",
                 "Events / Activities", "Administration"))
         {
             assertTrue(navigation.contains("\"" + label + "\""), label);
@@ -45,6 +45,7 @@ class ReleaseOperatingGuideTest
             assertTrue(guide.contains("**" + tab + "**"), tab);
         }
         assertTrue(administration.contains("tab(\"Company Admin\""));
+        assertTrue(guide.contains("**Review Opening Balances**"));
         assertTrue(administration.contains("tab(\"Database Transfer\""));
         assertTrue(guide.contains("**Company Admin**"));
         assertTrue(guide.contains("**Database Transfer**"));

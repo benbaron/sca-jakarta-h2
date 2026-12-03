@@ -4,7 +4,12 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.VBox;
+import org.nonprofitbookkeeping.ui.OpeningBalancesReview.Area;
 
+import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
@@ -19,6 +24,7 @@ public class PanelHost extends TabPane
     private record WizardVisit(Tab origin, DrillThroughCoordinator.WizardReturn action) {}
 
     private final Map<AppPanelId, Button> wizardReturns = new EnumMap<>(AppPanelId.class);
+    private final Map<AppPanelId, OpeningChecks> openingChecks = new EnumMap<>(AppPanelId.class);
     private final Map<AppPanelId, AppPanel> panels = new EnumMap<>(AppPanelId.class);
     private final Map<AppPanelId, Tab> tabs = new EnumMap<>(AppPanelId.class);
     private AppPanelId activeId;
@@ -86,6 +92,17 @@ public class PanelHost extends TabPane
         }
         if (panel instanceof EventsWorkspacePanel events) events.showDestination(requestedId);
         if (panel instanceof BankingWorkspacePanel banking) banking.showLegacyDestination(requestedId);
+        if (requestedId == AppPanelId.OPENING_CONVERSION && panel instanceof AdministrationPanel administration)
+        {
+            administration.openOpeningBalances();
+        }
+        OpeningChecks checks = openingChecks.get(id);
+        if (checks != null)
+        {
+            LocalDate cutover = request == null ? null : request.cutover();
+            if (cutover == null) checks.edit();
+            else checks.review(cutover);
+        }
         if (panel != null && previouslySelected == tab)
         {
             panel.onPanelShown();
@@ -107,6 +124,8 @@ public class PanelHost extends TabPane
         {
             getTabs().remove(previous);
         }
+        wizardReturns.remove(id);
+        openingChecks.remove(id);
         panels.remove(id);
         panels.put(id, replacement);
         Tab tab = createTab(id, replacement);
@@ -123,6 +142,7 @@ public class PanelHost extends TabPane
         tabs.clear();
         panels.clear();
         wizardReturns.clear();
+        openingChecks.clear();
         activeId = null;
         commandCapabilitiesChangedListener.run();
     }
@@ -147,6 +167,7 @@ public class PanelHost extends TabPane
         tabs.clear();
         panels.clear();
         wizardReturns.clear();
+        openingChecks.clear();
         activeId = null;
 
         for (AppPanelId id : openIds)
@@ -197,6 +218,8 @@ public class PanelHost extends TabPane
         {
             Tab tab = tabs.remove(id);
             panels.remove(id);
+            wizardReturns.remove(id);
+            openingChecks.remove(id);
             if (tab != null)
             {
                 getTabs().remove(tab);
@@ -230,6 +253,8 @@ public class PanelHost extends TabPane
     public Node activeRoot()
     {
         AppPanel panel = getActive();
+        OpeningChecks checks = currentOpeningChecks();
+        if (checks != null) return checks.review.root();
         return panel == null ? null : panel.root();
     }
 
@@ -258,7 +283,7 @@ public class PanelHost extends TabPane
     public Set<AppCommand> activeCommandCapabilities()
     {
         AppPanel panel = getActive();
-        return panel == null ? Set.of() : Set.copyOf(panel.commandCapabilities());
+        return panel == null || currentOpeningChecks() != null ? Set.of() : Set.copyOf(panel.commandCapabilities());
     }
 
     public void setCommandCapabilitiesChangedListener(Runnable listener)
@@ -274,6 +299,10 @@ public class PanelHost extends TabPane
 
     public AppPanel.RunCommandResult executeActive(AppCommand command)
     {
+        if (currentOpeningChecks() != null)
+        {
+            return new AppPanel.RunCommandResult(false, "Return to the editor to make changes.");
+        }
         AppPanel panel = getActive();
         return panel == null
                 ? new AppPanel.RunCommandResult(false, "No active panel selected.")
@@ -299,6 +328,7 @@ public class PanelHost extends TabPane
 
     public String activeSaveUnavailableReason()
     {
+        if (currentOpeningChecks() != null) return "Return to the editor to save changes.";
         AppPanel panel = getActive();
         return panel == null ? "No active pane is selected." : panel.saveUnavailableReason();
     }
@@ -328,7 +358,8 @@ public class PanelHost extends TabPane
     private Tab createTab(AppPanelId id, AppPanel panel)
     {
         var section = SetupDataActions.section(id);
-        boolean setupDestination = section != null || id == AppPanelId.CHART_OF_ACCOUNTS;
+        var area = OpeningBalancesReview.areaFor(id);
+        boolean setupDestination = section != null || area != null;
         javafx.scene.Node body = panel.root();
         if (setupDestination)
         {
@@ -345,13 +376,28 @@ public class PanelHost extends TabPane
                 else back.setVisible(false);
             });
             wizardReturns.put(id, back);
-            var actions = new javafx.scene.layout.FlowPane(8, 6, back);
+            var actions = new FlowPane(8, 6, back);
             actions.setPadding(new javafx.geometry.Insets(5, 8, 5, 8));
-            javafx.scene.Node header = section == null ? actions : SetupDataActions.install(actions, section, panel);
-            actions.managedProperty().bind(actions.visibleProperty());
-            if (section == null) actions.visibleProperty().bind(back.visibleProperty());
-            var frame = new javafx.scene.layout.BorderPane(body);
-            frame.setTop(header);
+            var frame = new BorderPane(body);
+            if (area != null)
+            {
+                OpeningChecks checks = new OpeningChecks(frame, panel, area);
+                openingChecks.put(id, checks);
+                actions.getChildren().add(checks.toggle);
+                VBox header = new VBox(actions);
+                if (section != null)
+                {
+                    var imports = SetupDataActions.install(new FlowPane(8, 6), section, panel);
+                    imports.visibleProperty().bind(frame.centerProperty().isEqualTo(panel.root()));
+                    imports.managedProperty().bind(imports.visibleProperty());
+                    header.getChildren().add(imports);
+                }
+                frame.setTop(header);
+            }
+            else
+            {
+                frame.setTop(SetupDataActions.install(actions, section, panel));
+            }
             body = frame;
         }
         Tab tab = new Tab(panel.title(), PanelViewport.wrap(body));
@@ -370,9 +416,62 @@ public class PanelHost extends TabPane
             tabs.remove(id);
             panels.remove(id);
             wizardReturns.remove(id);
+            openingChecks.remove(id);
             commandCapabilitiesChangedListener.run();
         });
         return tab;
+    }
+
+    private OpeningChecks currentOpeningChecks()
+    {
+        OpeningChecks checks = activeId == null ? null : openingChecks.get(activeId);
+        return checks != null && checks.isShowing() ? checks : null;
+    }
+
+    private final class OpeningChecks
+    {
+        private final BorderPane frame;
+        private final AppPanel panel;
+        private final Area area;
+        private final Button toggle = new Button("Opening Balance Checks");
+        private OpeningBalancesReview review;
+
+        private OpeningChecks(BorderPane frame, AppPanel panel, Area area)
+        {
+            this.frame = frame;
+            this.panel = panel;
+            this.area = area;
+            toggle.setId("openingBalanceChecksToggle");
+            toggle.setOnAction(event ->
+            {
+                if (isShowing()) edit();
+                else review(null);
+            });
+        }
+
+        private boolean isShowing() { return review != null && frame.getCenter() == review.root(); }
+
+        private void review(LocalDate cutover)
+        {
+            if (review == null)
+            {
+                review = new OpeningBalancesReview(area, (destination, context) -> {});
+                PanelViewport.prepare(review.root(), "opening-balances-" + area.name());
+            }
+            frame.setCenter(review.root());
+            toggle.setText("Back to " + panel.title());
+            review.enter(cutover);
+            review.preview();
+            commandCapabilitiesChangedListener.run();
+        }
+
+        private void edit()
+        {
+            if (!isShowing()) return;
+            frame.setCenter(panel.root());
+            toggle.setText("Opening Balance Checks");
+            commandCapabilitiesChangedListener.run();
+        }
     }
 
     private void updateWizardReturn(Button button)

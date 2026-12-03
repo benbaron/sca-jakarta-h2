@@ -60,6 +60,10 @@ public enum AppPanelId
         {
             return BANKING;
         }
+        if (id == OPENING_CONVERSION)
+        {
+            return SETTINGS;
+        }
         return id == EVENT_ACCOUNTING ? ACTIVITIES : id;
     }
 }

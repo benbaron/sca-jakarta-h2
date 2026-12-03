@@ -226,17 +226,18 @@ Chart of Accounts JSON is separate from SCLX and whole-database backup. For
 MAP_CODES, supply one explicit `sourceCode=targetCode` line for every source code.
 Review the target chart and accepted/rejected rows before saving the import.
 
-## Opening Conversion
+## Review Opening Balances
 
-Use this during initial setup or migration after loading the opening/carryover
-records for your cutover date. Keep the function available for later reference;
-you can close its workspace tab when you are not using it. It is not a recurring
-period-close step or an import command.
+Open the last page of Company Setup after carrying forward balances and
+outstanding items. For an existing company, use **Review Opening Balances for
+the Selected Company** on the first Company Setup page. Choose the cutover
+date and preview the combined checks.
 
-Review account openings, configured bank baselines, outstanding bank items,
-assets, inventory and supplemental schedules. Acceptance records an immutable
-review/audit fact. It does not create or balance accounting entries. Preview again
-when the scope or underlying records change.
+Each **Check** button opens **Opening Balance Checks** in the owning workspace
+at the same date. Use that workspace's editor to address a discrepancy, then
+choose **Return to Wizard** to refresh the combined review. Review the refreshed
+checks and choose **Save Opening Balance Sign-off** to record the one-time
+audit fact. Choose **Finish** to skip sign-off for a company with empty books.
 
 ## Period Close: readiness and review evidence
 
