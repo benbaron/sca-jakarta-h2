@@ -40,6 +40,7 @@ public final class OpeningConversionPanel implements AppPanel
     private final ScrollPane header = new ScrollPane();
     private SplitPane workspace;
     private final DatePicker asOf = new DatePicker(LocalDate.now());
+    private final Button resolveOpening = new Button("Review selected check");
     private final Button previewButton = new Button("Preview Conversion");
     private final Button saveButton = new Button("Save Conversion Acceptance");
     private final TextArea note = new TextArea();
@@ -110,6 +111,11 @@ public final class OpeningConversionPanel implements AppPanel
         UiPermissionGate.gate(saveButton, ApplicationPermission.BOOKKEEPING_WRITE,
                 "Saving conversion acceptance");
 
+        resolveOpening.setId("openingConversionResolveCheck");
+        resolveOpening.setDisable(true);
+        resolveOpening.setOnAction(event -> resolveOpeningCheck());
+        checks.getSelectionModel().selectedItemProperty().addListener((o, a, b) ->
+                resolveOpening.setDisable(b == null || !b.blocking()));
         configureChecks();
         configureAccounts();
         configureBanks();
@@ -171,6 +177,7 @@ public final class OpeningConversionPanel implements AppPanel
             }
             case DATE ->
             {
+                previewButton.setText("Preview Conversion");
                 status.setText("");
                 page.getChildren().addAll(
                         instructions("Choose the date through which you are carrying over balances and outstanding items. Use the date on your old closing records."),
@@ -179,13 +186,14 @@ public final class OpeningConversionPanel implements AppPanel
             }
             case REVIEW ->
             {
+                previewButton.setText("Preview again");
                 Button next = navigation("Continue to acceptance", "openingConversionContinue", Step.ACCEPT);
                 next.setDisable(!preview.saveAvailable());
                 page.getChildren().addAll(
                         instructions("Review through " + preview.asOfDate()
                                 + ". Use Detail / repair to correct blocked rows at their source, then preview again."),
                         new FlowPane(8, 6, navigation("Back", "openingConversionBack", Step.DATE),
-                                previewButton, next));
+                                previewButton, resolveOpening, next));
             }
             case ACCEPT ->
             {
@@ -229,6 +237,31 @@ public final class OpeningConversionPanel implements AppPanel
         return label;
     }
 
+    private void resolveOpeningCheck()
+    {
+        var check = checks.getSelectionModel().getSelectedItem();
+        if (preview == null || check == null || !check.blocking()) return;
+        switch (check.remedy())
+        {
+            case ACCOUNTS -> DrillThroughCoordinator.openPanelWithContext(AppPanelId.CHART_OF_ACCOUNTS, "");
+            case ORPHAN -> DrillThroughCoordinator.openPanelWithContext(AppPanelId.CHART_OF_ACCOUNTS,
+                    preview.orphanControls().size() == 1 ? "chart:account=" + preview.orphanControls().get(0).accountId() : "");
+            case BANKS -> {
+                var blocked = preview.bankOpenings().stream().filter(OpeningConversionService.BankOpening::blocking).toList();
+                DrillThroughCoordinator.openPanelWithContext(AppPanelId.BANKING,
+                        blocked.size() == 1 ? "banking:review-account=" + blocked.get(0).bankAccountId() : "banking:accounts");
+            }
+            case ASSETS -> DrillThroughCoordinator.openPanelWithContext(AppPanelId.ASSETS_REGISTER, "");
+            case INVENTORY -> DrillThroughCoordinator.openPanelWithContext(AppPanelId.INVENTORY, "");
+            case JOURNAL -> {
+                var selected = gaps.getSelectionModel().getSelectedItem();
+                if (selected != null) DrillThroughCoordinator.openTransactionEditorWithContext(
+                        "Edit transaction Txn #" + selected.transactionId());
+                else DrillThroughCoordinator.openPanelWithContext(AppPanelId.JOURNAL_PANE, "");
+            }
+        }
+    }
+
     private void configureChecks()
     {
         checks.setId("openingConversionChecks");
@@ -241,6 +274,8 @@ public final class OpeningConversionPanel implements AppPanel
     private void configureAccounts()
     {
         accounts.setId("openingConversionAccountOpenings");
+        accounts.setRowFactory(table -> remedyRow("Open account", row ->
+                DrillThroughCoordinator.openPanelWithContext(AppPanelId.CHART_OF_ACCOUNTS, "chart:account=" + row.accountId())));
         add(accounts, "Code", OpeningConversionService.AccountOpening::accountCode, 100);
         add(accounts, "Account", OpeningConversionService.AccountOpening::accountName, 220);
         add(accounts, "Debit", row -> row.debit().toPlainString(), 120);
@@ -250,6 +285,8 @@ public final class OpeningConversionPanel implements AppPanel
     private void configureBanks()
     {
         banks.setId("openingConversionBankOpenings");
+        banks.setRowFactory(table -> remedyRow("Review bank account", row ->
+                DrillThroughCoordinator.openPanelWithContext(AppPanelId.BANKING, "banking:review-account=" + row.bankAccountId())));
         add(banks, "Bank", OpeningConversionService.BankOpening::bankAccountName, 180);
         add(banks, "Ledger account", OpeningConversionService.BankOpening::accountCode, 120);
         add(banks, "Opening date", row -> String.valueOf(row.openingDate()), 110);
@@ -282,11 +319,24 @@ public final class OpeningConversionPanel implements AppPanel
     private void configureGaps()
     {
         gaps.setId("openingConversionOpenItemGaps");
+        gaps.setRowFactory(table -> remedyRow("Open journal entry", row ->
+                DrillThroughCoordinator.openTransactionEditorWithContext("Edit transaction Txn #" + row.transactionId())));
         add(gaps, "Schedule", row -> row.kind().displayName(), 180);
         add(gaps, "Date", row -> row.date().toString(), 110);
         add(gaps, "Account", OpeningConversionService.OpenItemGap::accountCode, 110);
         add(gaps, "Unmatched", row -> row.unmatched().toPlainString(), 120);
         add(gaps, "Repair", OpeningConversionService.OpenItemGap::repair, 360);
+    }
+
+    private static <T> javafx.scene.control.TableRow<T> remedyRow(String title, java.util.function.Consumer<T> open)
+    {
+        var row = new javafx.scene.control.TableRow<T>();
+        var item = new javafx.scene.control.MenuItem(title);
+        item.setOnAction(event -> { if (!row.isEmpty()) open.accept(row.getItem()); });
+        var menu = new javafx.scene.control.ContextMenu(item);
+        row.contextMenuProperty().bind(javafx.beans.binding.Bindings.when(row.emptyProperty()).then(
+                (javafx.scene.control.ContextMenu) null).otherwise(menu));
+        return row;
     }
 
     private static <T> void add(TableView<T> table, String title,

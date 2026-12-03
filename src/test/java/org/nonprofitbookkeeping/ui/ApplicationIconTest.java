@@ -19,7 +19,7 @@ class ApplicationIconTest
                 assertEquals(size, image.getWidth());
                 assertEquals(size, image.getHeight());
                 assertEquals(0, image.getRGB(0, 0) >>> 24);
-                int blue = 0, white = 0, gold = 0;
+                int blue = 0, ivory = 0, gold = 0;
                 for (int y = 0; y < size; y++)
                 {
                     for (int x = 0; x < size; x++)
@@ -28,11 +28,14 @@ class ApplicationIconTest
                         if ((pixel >>> 24) < 220) continue;
                         int r = (pixel >> 16) & 255, g = (pixel >> 8) & 255, b = pixel & 255;
                         if (b > r * 1.5 && b > g) blue++;
-                        if (r > 230 && g > 230 && b > 230) white++;
+                        int darkest = Math.min(r, Math.min(g, b));
+                        int brightest = Math.max(r, Math.max(g, b));
+                        if (darkest > 185 && brightest - darkest < 45) ivory++;
                         if (r > 150 && g > 80 && r > b * 2 && g > b * 2) gold++;
                     }
                 }
-                assertTrue(blue > size && white > size && gold > 0,
+                int area = size * size;
+                assertTrue(blue >= area / 4 && ivory >= area / 10 && gold >= area / 50,
                         "Ledger artwork must remain visible at " + size + "px");
             }
         }

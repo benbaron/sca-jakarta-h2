@@ -61,7 +61,7 @@ final class CompanySessionController
         stateStore.loadMultiCompany().ifPresent(sessionState::setMultiCompany);
         CompanyView resolved = service().resolveActiveCompany(
                 sessionState.multiCompany().activeCompanyCode());
-        applySelectionState(resolved.code());
+        applySelectionState(resolved.code(), null);
         return resolved;
     }
 
@@ -74,16 +74,14 @@ final class CompanySessionController
             String current = sessionState.multiCompany().activeCompanyCode();
             if (requested.code().equalsIgnoreCase(current))
             {
-                applySelectionState(requested.code());
-                applyReboundSession(rebound);
+                applySelectionState(requested.code(), rebound);
                 return new SelectionResult(true, "Company " + requested.code() + " is already active.", requested);
             }
             if (!changeGuard.allow(current, requested.code()))
             {
                 return new SelectionResult(false, "Company change cancelled; unsaved edits remain open.", requested);
             }
-            applySelectionState(requested.code());
-            applyReboundSession(rebound);
+            applySelectionState(requested.code(), rebound);
             return new SelectionResult(true, "Selected active company " + requested.code() + ".", requested);
         }
         catch (RuntimeException ex)
@@ -101,8 +99,7 @@ final class CompanySessionController
         if (editingCurrent)
         {
             AuthenticatedUserSession rebound = rebindIfAuthenticated(saved.code());
-            applySelectionState(saved.code());
-            applyReboundSession(rebound);
+            applySelectionState(saved.code(), rebound);
         }
         return saved;
     }
@@ -128,8 +125,7 @@ final class CompanySessionController
                         saved);
             }
             AuthenticatedUserSession rebound = rebindIfAuthenticated(saved.code());
-            applySelectionState(saved.code());
-            applyReboundSession(rebound);
+            applySelectionState(saved.code(), rebound);
             return new SelectionResult(true, "Created and selected company " + saved.code() + ".", saved);
         }
         catch (RuntimeException ex)
@@ -160,15 +156,7 @@ final class CompanySessionController
                 .orElse(null);
     }
 
-    private void applyReboundSession(AuthenticatedUserSession rebound)
-    {
-        if (rebound != null)
-        {
-            sessionState.setAuthenticatedUser(rebound);
-        }
-    }
-
-    private void applySelectionState(String selectedCode)
+    private void applySelectionState(String selectedCode, AuthenticatedUserSession rebound)
     {
         List<String> activeCodes = service().listActiveCompanyViews().stream()
                 .map(CompanyView::code)
@@ -195,7 +183,7 @@ final class CompanySessionController
             }
         }
         MultiCompanyState next = new MultiCompanyState(selectedCode, List.copyOf(recents));
-        sessionState.setMultiCompany(next);
+        sessionState.selectAuthenticatedCompany(next, rebound);
         stateStore.saveMultiCompany(next);
     }
 }

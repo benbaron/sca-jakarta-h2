@@ -294,6 +294,12 @@ public class BankTransactionsPanel implements AppPanel
     }
 
     private Long pinnedAccount;
+    private Long requestedStatementLine;
+
+    void selectStatementLine(long id)
+    {
+        requestedStatementLine = id;
+    }
 
     void pinConfiguredAccount(long id)
     {
@@ -401,6 +407,16 @@ public class BankTransactionsPanel implements AppPanel
         try
         {
             reviewTable.getItems().setAll(reviewQuery.listRows(activeCompany, pinnedAccount));
+            if (requestedStatementLine != null)
+            {
+                reviewTable.getItems().stream().filter(row -> Objects.equals(row.statementLineId(), requestedStatementLine))
+                        .findFirst().ifPresent(row ->
+                        {
+                            reviewTable.getSelectionModel().clearSelection();
+                            reviewTable.getSelectionModel().select(row);
+                            reviewTable.scrollTo(row);
+                        });
+            }
             reviewStatus.setText("Loaded " + reviewTable.getItems().size()
                     + " imported statement review row(s) for " + activeCompany + ".");
         }

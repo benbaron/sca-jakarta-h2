@@ -85,10 +85,18 @@ final class DatabaseRecoveryPanel implements AppPanel
         error.setWrapText(true);
         error.getStyleClass().add("database-error-message");
 
-        Button repair = new Button("Retry / Repair Current Database");
+        boolean migrationValidation = migrationValidationFailure(failure);
+        Button repair = new Button(migrationValidation ? "Retry / Repair Current Database" : "Retry Current Database");
+        repair.setId("databaseRecoveryRetry");
+        repair.setDefaultButton(!migrationValidation);
+        if (migrationValidation)
+        {
+            explanation.setText("Database migration validation failed. Retry the supported recovery path or select a verified backup.");
+        }
         repair.setOnAction(event -> commandHandler.execute(DatabaseRecoveryCommand.RETRY_CURRENT));
         Button select = new Button("Select Existing Database…");
         select.setOnAction(event -> commandHandler.execute(DatabaseRecoveryCommand.SELECT_EXISTING));
+        select.setDefaultButton(migrationValidation);
         Button create = new Button("Create New Database…");
         create.setOnAction(event -> commandHandler.execute(DatabaseRecoveryCommand.CREATE_NEW));
 
@@ -115,6 +123,15 @@ final class DatabaseRecoveryPanel implements AppPanel
         centered.setPadding(new Insets(24));
         centered.setAlignment(Pos.TOP_CENTER);
         return centered;
+    }
+
+    private static boolean migrationValidationFailure(Throwable failure)
+    {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause())
+        {
+            if (cause instanceof org.flywaydb.core.api.exception.FlywayValidateException) return true;
+        }
+        return false;
     }
 
     static String safeMessage(Throwable failure)

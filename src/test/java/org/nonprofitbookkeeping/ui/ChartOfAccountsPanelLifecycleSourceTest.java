@@ -20,7 +20,7 @@ class ChartOfAccountsPanelLifecycleSourceTest
         assertTrue(source.contains("new AccountCommand("));
         assertTrue(source.contains("accountAdmin().save(command)"));
         assertTrue(source.contains("editingAccountId = null"));
-        assertTrue(source.contains("Objects.equals(row.getId(), reselectId)"));
+        assertTrue(source.contains("Objects.equals(row.getId(), requestedAccount)"));
         assertTrue(source.contains("Only unused accounts in a non-current DRAFT chart can be deleted."));
         assertTrue(source.contains("service.deleteAccount(chart,account,preview.revision())"));
         assertFalse(source.contains("accountAdmin().upsert("));

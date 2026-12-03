@@ -51,6 +51,11 @@ final class ExchequerImportReviewPane extends BorderPane
     private final Button applyEntry = new Button("Apply Entry Changes");
     private final Button cancelEntry = new Button("Cancel Entry Changes");
     private final Button deleteEntries = new Button("Delete Selected Entries");
+    private final Button fixAccount = button("Fix account", "fixExchequerAccount", () -> fixLookup(true));
+    private final Button fixFund = button("Fix fund", "fixExchequerFund", () -> fixLookup(false));
+    private final Button reviewDuplicates = button("Review duplicates", "reviewExchequerDuplicates",
+            () -> reviewDuplicate());
+    private org.nonprofitbookkeeping.service.ExchequerImportService.SimilarEntryException duplicate;
     private final Button refresh = new Button("Refresh Review");
     private final WorkPaneTabs pages = new WorkPaneTabs("exchequerReviewPages");
     private ExchequerImportService.Preview preview;
@@ -98,7 +103,7 @@ final class ExchequerImportReviewPane extends BorderPane
         refresh.setId("refreshExchequerChoices");
         refresh.setOnAction(event -> refreshChoices());
         refresh.setTooltip(new Tooltip("Reload available choices and revalidate. Applied edits stay accepted; valid updated rows return to normal text."));
-        VBox header = new VBox(6, new FlowPane(8, 6, commit, refresh), reviewed, similar, status);
+        VBox header = new VBox(6, new FlowPane(8, 6, commit, refresh, fixAccount, fixFund, reviewDuplicates), reviewed, similar, status);
         ScrollPane headerScroll = scroll(header);
         buildEntryTable();
         buildLineTable();
@@ -575,6 +580,7 @@ final class ExchequerImportReviewPane extends BorderPane
 
     private void changed()
     {
+        duplicate = null;
         reviewed.setSelected(false);
         similar.setSelected(false);
         entries.refresh();
@@ -656,6 +662,10 @@ final class ExchequerImportReviewPane extends BorderPane
         commit.setDisable(preview == null || accepted || tasks.busyProperty().get() || invalid
                 || entries.getItems().isEmpty() || !reviewed.isSelected() || !scopeMatches.getAsBoolean());
         boolean busy = tasks.busyProperty().get() || accepted;
+        boolean available = !busy && scopeMatches.getAsBoolean();
+        Wizard.show(fixAccount, available && hasMissingLookup(true));
+        Wizard.show(fixFund, available && hasMissingLookup(false));
+        Wizard.show(reviewDuplicates, available && duplicate != null);
         applyEntry.setDisable(busy || selected == null || !selected.unapplied || !scopeMatches.getAsBoolean());
         cancelEntry.setDisable(busy || selected == null || !selected.unapplied);
         refresh.setDisable(busy || !scopeMatches.getAsBoolean());
@@ -669,6 +679,50 @@ final class ExchequerImportReviewPane extends BorderPane
         deleteEntries.setDisable(busy || count == 0);
         deleteEntries.setText("Delete Selected Entries (" + count + ")");
         capabilitiesChanged.run();
+    }
+
+    private boolean hasMissingLookup(boolean isAccount)
+    {
+        return entries.getItems().stream().filter(entry -> !entry.imported)
+                .flatMap(entry -> entry.lines.stream())
+                .anyMatch(line -> (isAccount ? line.account : line.fund).value() == null);
+    }
+
+    private void fixLookup(boolean isAccount)
+    {
+        for (var entry : entries.getItems())
+        {
+            if (entry.imported) continue;
+            for (var line : entry.lines)
+            {
+                if ((isAccount ? line.account : line.fund).value() != null) continue;
+                entries.getSelectionModel().clearAndSelect(entries.getItems().indexOf(entry));
+                entries.scrollTo(entry);
+                lines.getSelectionModel().select(line);
+                lines.scrollTo(line);
+                pages.getSelectionModel().select(1);
+                (isAccount ? account : fund).requestFocus();
+                return;
+            }
+        }
+    }
+
+    private void reviewDuplicate()
+    {
+        if (duplicate == null || !scopeMatches.getAsBoolean()) return;
+        pages.getSelectionModel().select(0);
+        entries.getSelectionModel().clearSelection();
+        entries.getItems().stream().filter(entry -> entry.sourceLine == duplicate.sourceLine()
+                        || java.util.Objects.equals(entry.sourceLine, duplicate.otherSourceLine()))
+                .forEach(entry -> {
+                    entries.getSelectionModel().select(entry);
+                    entries.scrollTo(entry);
+                });
+        if (duplicate.transactionId() != null)
+        {
+            DrillThroughCoordinator.openTransactionEditorWithContext("Edit transaction Txn #" + duplicate.transactionId());
+        }
+        else entries.requestFocus();
     }
 
     private void confirmCommit()
@@ -703,6 +757,14 @@ final class ExchequerImportReviewPane extends BorderPane
 
     private void failed(Throwable error)
     {
+        for (Throwable cause = error; cause != null; cause = cause.getCause())
+        {
+            if (cause instanceof org.nonprofitbookkeeping.service.ExchequerImportService.SimilarEntryException match)
+            {
+                duplicate = match;
+                break;
+            }
+        }
         status.setText("Import not committed: " + error.getMessage());
         resultListener.accept(new AppPanel.RunCommandResult(false, status.getText()));
         updateAvailability();

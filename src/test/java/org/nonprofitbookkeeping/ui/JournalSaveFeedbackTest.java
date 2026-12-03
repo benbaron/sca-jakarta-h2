@@ -250,6 +250,10 @@ class JournalSaveFeedbackTest
             line(1).setCredit("90.00");
             saveButton().fire();
             assertTrue(footer().getText().startsWith("Save blocked:"), footer().getText());
+            var goToLine = (Button) window.panelHost().activeRoot().lookup("#journalGoToInvalidLine");
+            assertTrue(goToLine.isVisible());
+            goToLine.fire();
+            assertEquals(0, lines().getSelectionModel().getSelectedIndex());
             assertFalse(saveButton().isDisabled());
             assertTrue(window.panelHost().dirtyPanelTitles().contains("Journal"));
             ((TabPane) window.panelHost().activeRoot().lookup("#journalWorkPanes")).getSelectionModel().select(0);

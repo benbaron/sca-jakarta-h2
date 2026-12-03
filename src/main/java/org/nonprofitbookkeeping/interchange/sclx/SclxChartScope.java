@@ -33,14 +33,20 @@ final class SclxChartScope
 
     static void requireAccount(Account account, ChartOfAccounts selected, String field, String context, String guidance)
     {
+        requireAccount(account, selected, field, context, guidance, SclxOwnershipFailure.Target.OWNERSHIP, null);
+    }
+
+    static void requireAccount(Account account, ChartOfAccounts selected, String field, String context, String guidance,
+            SclxOwnershipFailure.Target target, Long recordId)
+    {
         Objects.requireNonNull(account, field);
         if (account.getChart() != null && selected != null
                 && sameCompany(account.getChart().getCompany(), selected.getCompany()))
         {
             return;
         }
-        throw new IllegalArgumentException(field + " is outside the selected company: " + account.getCode()
+        throw new SclxOwnershipFailure(field + " is outside the selected company: " + account.getCode()
                 + ".\nRecord: " + context + "\n" + guidance
-                + "\nSCLX includes all company-owned charts; foreign-company references cannot be exported.");
+                + "\nSCLX includes all company-owned charts; foreign-company references cannot be exported.", target, recordId);
     }
 }

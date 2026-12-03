@@ -25,3 +25,17 @@ without guessing a correction.
 | [Opening Conversion](../src/main/java/org/nonprofitbookkeeping/ui/OpeningConversionPanel.java) | Preview lists blocking checks before acceptance. | Link each check to its account or conversion input when an ID is available, then provide **Preview again**. |
 | [Chart deletion](../src/main/java/org/nonprofitbookkeeping/ui/ChartOfAccountsPanel.java) | The deletion guard names protected reference categories. | Offer **Show child accounts** or **Open referencing records** when the service can supply precise IDs. Keep protection decisions in the service. |
 | [Database recovery](../src/main/java/org/nonprofitbookkeeping/ui/DatabaseRecoveryPanel.java) | Retry, repair, select and create are already visible remedies. | Keep this pattern. Highlight Retry for a temporary open problem and the available recovery route for a verified migration failure. |
+
+## Implemented remedies
+
+| Workflow | Available action |
+|---|---|
+| SCLX export | Ownership failures expose Company Ownership Diagnostics. A typed configured bank or Journal identity also opens that record. |
+| Exchequer review | Fix account and Fix fund select the proposal and allocation. A possible duplicate reported at commit can open the identified Journal entry. |
+| Journal | Go to line selects the missing lookup or invalid amount. For imbalance it opens the amount columns while the validation shows the difference. Closed-period errors use the existing exact-range link. |
+| Period Close | Open Review Evidence retains the selected dates. Typed blockers can open readiness findings or the warning by ID. Readiness offers its existing source-record action. |
+| Banking and reconciliation | Review a selected unmatched imported statement in statement review or open a selected Journal candidate. A statement target mismatch opens the configured bank account by ID. |
+| SCLX and bank import | Resolve mapping selects the unresolved account/fund row. Review approvals focuses the pending confirmation. Preview again retains the existing SCLX draft choices. Bank re-preview uses the same source and the current configured selection. |
+| Opening Conversion | Review selected check opens the applicable setup area. Account, bank and open-item detail row menus navigate by ID. Preview again reassesses the same cutoff. |
+| Chart deletion | Show child accounts and Open referencing records list concrete child, Journal and configured bank references. Other reference categories remain in the explanation until a safe record route is available. |
+| Database recovery | Retry is the default for an ordinary open problem. A verified migration validation failure identifies the verification problem and emphasizes selecting an existing database. |

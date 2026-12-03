@@ -26,6 +26,28 @@ public final class ExchequerImportService
         this.guard = guard;
     }
 
+    public static final class SimilarEntryException extends IllegalArgumentException
+    {
+        private final int sourceLine;
+        private final Long transactionId;
+        private final Integer otherSourceLine;
+
+        SimilarEntryException(int sourceLine, long matchId, Integer otherSourceLine)
+        {
+            super(otherSourceLine == null
+                    ? "A journal entry with this date and amount already exists. Review Journal and acknowledge similar entries before committing."
+                    : "Proposed source lines " + otherSourceLine + " and " + sourceLine
+                            + " have the same date and amount. Review both before committing.");
+            this.sourceLine = sourceLine;
+            this.transactionId = otherSourceLine == null ? matchId : null;
+            this.otherSourceLine = otherSourceLine;
+        }
+
+        public int sourceLine() { return sourceLine; }
+        public Long transactionId() { return transactionId; }
+        public Integer otherSourceLine() { return otherSourceLine; }
+    }
+
     public record ProposedEntry(int sourceLine, TransactionCommand command)
     {
     }
@@ -136,6 +158,7 @@ public final class ExchequerImportService
                 SupplementalIntegrityService.lock(em, company);
                 em.refresh(company);
                 List<Long> ids = new ArrayList<>();
+                Map<Long, Integer> stagedSourceLines = new HashMap<>();
                 for (var proposal : reviewed)
                 {
                     int sourceLine = proposal.sourceLine();
@@ -152,15 +175,17 @@ public final class ExchequerImportService
                             throw new IllegalArgumentException("This source record was already imported; remove it from the proposals.");
                         }
                         validateCurrentReferences(em, company, proposal.command());
-                        if (!acknowledgeSimilar && hasSimilar(em, company, proposal.command()))
+                        if (!acknowledgeSimilar)
                         {
-                            throw new IllegalArgumentException("A journal entry with this date and amount already exists. Review Journal and acknowledge similar entries before committing.");
+                            var match = findSimilar(em, company, proposal.command());
+                            if (match.isPresent()) throw new SimilarEntryException(sourceLine, match.get(), stagedSourceLines.get(match.get()));
                         }
                         Txn txn = new TransactionEntryService(jpa).enter(em, company, proposal.command(),
                                 UUID.nameUUIDFromBytes((identity + ":txn").getBytes(StandardCharsets.UTF_8)), actor,
                                 "Reviewed Exchequer CSV source " + current.sourceSha256() + ", line " + sourceLine);
                         em.flush();
                         ids.add(txn.getId());
+                        stagedSourceLines.put(txn.getId(), sourceLine);
                         AuditEvent receipt = new AuditEvent();
                         receipt.initializeOperationIdentity(identity);
                         receipt.setCompany(company);
@@ -299,7 +324,7 @@ public final class ExchequerImportService
         }
     }
 
-    private static boolean hasSimilar(EntityManager em, Company company, TransactionCommand command)
+    private static java.util.Optional<Long> findSimilar(EntityManager em, Company company, TransactionCommand command)
     {
         BigDecimal total = command.lines().stream().map(TransactionLineCommand::debit)
                 .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -311,6 +336,7 @@ public final class ExchequerImportService
                     ? split.getAmountSigned() : split.getAmountSigned().negate();
             totals.merge(split.getTxn().getId(), debit.max(BigDecimal.ZERO), BigDecimal::add);
         }
-        return totals.values().stream().anyMatch(value -> value.compareTo(total) == 0);
+        return totals.entrySet().stream().filter(entry -> entry.getValue().compareTo(total) == 0)
+                .map(Map.Entry::getKey).min(Long::compareTo);
     }
 }

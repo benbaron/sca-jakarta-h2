@@ -193,6 +193,23 @@ public class PeriodCloseRangeService
         return closeRange(companyCode, startDate, endDate, rangeKind, actor, reason, null);
     }
 
+    public static final class CloseBlocker extends IllegalStateException
+    {
+        public enum Remedy { READINESS, EVIDENCE, WARNING }
+        private final Remedy remedy;
+        private final String findingId;
+
+        CloseBlocker(String message, Remedy remedy, String findingId)
+        {
+            super(message);
+            this.remedy = remedy;
+            this.findingId = findingId;
+        }
+
+        public Remedy remedy() { return remedy; }
+        public String findingId() { return findingId; }
+    }
+
     /** Revalidates authoritative content and a factual review under the same transaction guard as every source write. */
     public PeriodCloseRangeView closeRange(
             String companyCode, LocalDate startDate, LocalDate endDate, String rangeKind,
@@ -259,18 +276,19 @@ public class PeriodCloseRangeService
                     }
                 }
                 AccountingReadiness assessed = CoreAccountingPacketService.assessLocked(jpa, em, company, start, end);
-                if (assessed.blockers() != 0) throw new IllegalStateException("Readiness has blocking findings; correct them before closing");
-                if (!review.payload().dataRevision().equals(assessed.dataRevision())) throw new IllegalStateException("Recorded review is stale; preview and record a new review");
+                if (assessed.blockers() != 0) throw new CloseBlocker("Readiness has blocking findings; correct them before closing", CloseBlocker.Remedy.READINESS, null);
+                if (!review.payload().dataRevision().equals(assessed.dataRevision())) throw new CloseBlocker("Recorded review is stale; preview and record a new review", CloseBlocker.Remedy.EVIDENCE, null);
                 if (!review.payload().attested() || review.payload().references().isEmpty())
                 {
-                    throw new IllegalStateException("Review lacks factual evidence attestation");
+                    throw new CloseBlocker("Review lacks factual evidence attestation", CloseBlocker.Remedy.EVIDENCE, null);
                 }
                 for (var finding : assessed.findings())
                 {
                     if (finding.severity() == AccountingReadiness.Severity.WARNING
                             && (review.payload().warningReasons().get(finding.id()) == null || review.payload().warningReasons().get(finding.id()).isBlank()))
                     {
-                        throw new IllegalStateException("Record a reason for every warning before closing: " + finding.area());
+                        throw new CloseBlocker("Record a reason for every warning before closing: " + finding.area(),
+                                CloseBlocker.Remedy.WARNING, finding.id());
                     }
                 }
                 beforeClose.accept(assessed);

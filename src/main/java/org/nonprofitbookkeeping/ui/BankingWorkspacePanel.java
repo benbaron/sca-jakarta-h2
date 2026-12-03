@@ -90,6 +90,8 @@ public final class BankingWorkspacePanel implements AppPanel
     private final Button newStatementButton;
     private final Button correctOpeningButton;
     private final Button openJournalButton;
+    private Button reviewUnmatchedStatement;
+    private Button reviewCandidate;
     private AccountView selected;
     private Snapshot snapshot;
     private OpeningView opening;
@@ -357,10 +359,22 @@ public final class BankingWorkspacePanel implements AppPanel
         split.setMinSize(0, 0);
         CompanySplitPaneStateBinder.bind(split, "banking-workspace-match", .5);
         var body = new BorderPane(split);
+        reviewUnmatchedStatement = action("Review unmatched statement entry", "bankingReviewUnmatchedStatement", () ->
+        {
+            var statement = statements.getSelectionModel().getSelectedItem();
+            if (statement == null || statement.manual() || statement.matchedLedgerSplitId() != null) return;
+            AppPanel tools = statementTools.get();
+            if (tools instanceof BankTransactionsPanel transactions) transactions.selectStatementLine(statement.statementLineId());
+            secondary("Reviewed statement acceptance", tools);
+        }, ApplicationPermission.BOOKKEEPING_WRITE);
+        reviewCandidate = action("Open selected journal entry", "bankingReviewCandidate", () ->
+        {
+            var item = candidates.getSelectionModel().getSelectedItem();
+            if (item != null) DrillThroughCoordinator.openTransactionEditorWithContext("Edit transaction Txn #" + item.transactionId());
+        }, null);
         body.setBottom(new VBox(7, pairDifference, flow(match, unmatch, removeManual),
                                 label("Reconciliation history and imported sources cannot be deleted. Remove an unlinked manual entry after unmatching; correct ledger entries in Journal."),
-                                action("Create missing journal entry from reviewed statement…", "bankingWorkspaceCreateMissing",
-                                       ()->secondary("Reviewed statement acceptance", statementTools.get()), ApplicationPermission.BOOKKEEPING_WRITE)));
+                                flow(reviewUnmatchedStatement, reviewCandidate)));
         reconciliationPages.addPane("Statement setup", header).addPane("Match entries", body);
         VBox pane = new VBox(6, result, balanceSummary, flow(saveProgress, complete), reconciliationPages);
         pane.setMinSize(0, 0);
@@ -436,6 +450,13 @@ public final class BankingWorkspacePanel implements AppPanel
         }
         String context = DrillThroughCoordinator.consumeContext(AppPanelId.BANKING);
         showStatementTools = "banking:statements".equals(context);
+        var reviewAccount = BankImportNavigationContext.recordId(context, "banking:review-account=");
+        if (reviewAccount.isPresent())
+        {
+            pages.getSelectionModel().select(0);
+            reload(reviewAccount.getAsLong(), null);
+            return;
+        }
         var request = BankImportNavigationContext.parseReconciliationSession(context);
         if (request.isEmpty())
         {
@@ -1112,6 +1133,12 @@ public final class BankingWorkspacePanel implements AppPanel
         saveProgress.setDisable(busy || selected == null || !selected.active() || snapshot != null && !mutable);
         var selectedItem = journal.getSelectionModel().getSelectedItem();
         openJournalButton.setDisable(busy || selectedItem == null);
+        if (reviewUnmatchedStatement != null)
+        {
+            reviewUnmatchedStatement.setDisable(busy || st == null || st.manual()
+                    || st.statementLineId() == null || st.matchedLedgerSplitId() != null);
+            reviewCandidate.setDisable(busy || candidates.getSelectionModel().getSelectedItem() == null);
+        }
         saveReference.setDisable(busy || selected == null || !selected.active() || selectedItem == null || selectedItem.cleared() || selectedItem.mixedClearing());
         saveAccount.setDisable(busy || selected == null);
         newStatementButton.setDisable(busy || selected == null || !selected.active());
