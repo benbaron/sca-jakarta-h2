@@ -32,7 +32,7 @@ class DatabaseRecoveryPanelTest
 
         FxTestSupport.onFx(() ->
         {
-            button(panel.root(), "Retry / Repair Current Database").fire();
+            button(panel.root(), "Retry Current Database").fire();
             assertEquals(DatabaseRecoveryCommand.RETRY_CURRENT, command.get());
             button(panel.root(), "Select Existing Database…").fire();
             assertEquals(DatabaseRecoveryCommand.SELECT_EXISTING, command.get());

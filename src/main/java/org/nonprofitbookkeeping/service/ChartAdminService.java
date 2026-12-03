@@ -374,8 +374,22 @@ public final class ChartAdminService
         snapshot.aliases().stream().filter(a -> a.getAccount().getId() == accountId).forEach(a -> fields(facts, "ALIAS", a.getId(), a.getAliasText(), a.getSource(), a.isActive()));
         snapshot.reports().stream().filter(a -> a.getAccount().getId() == accountId).forEach(a -> fields(facts, "REPORT", a.getId(), a.getReportSection().getId(), a.getSortOrder(), a.getSignPolicy()));
         snapshot.schedules().stream().filter(a -> a.getAccount().getId() == accountId).forEach(a -> fields(facts, "SCHEDULE", a.getId(), a.getScheduleKind().getId(), a.isRequired(), a.getNotes()));
+        var references = new ArrayList<AccountDeletionPreview.Reference>();
+        snapshot.accounts().stream().filter(row -> row.getParent() != null && Objects.equals(row.getParent().getId(), accountId))
+                .forEach(row -> references.add(new AccountDeletionPreview.Reference(
+                        AccountDeletionPreview.ReferenceKind.CHILD, row.getId(), row.getCode() + " — " + row.getName())));
+        em.createQuery("select t.id from Txn t where t.company = :company "
+                        + "and (t.id in (select s.txn.id from TxnSplit s where s.account.id = :id) or t.bankAccount.id = :id) order by t.id", Long.class)
+                .setParameter("company", chart.getCompany()).setParameter("id", accountId).setMaxResults(20)
+                .getResultList().forEach(id -> references.add(new AccountDeletionPreview.Reference(
+                        AccountDeletionPreview.ReferenceKind.JOURNAL, id, "Journal entry #" + id)));
+        em.createQuery("from CompanyBankAccount a where a.company = :company and a.account.id = :id order by a.id",
+                        org.nonprofitbookkeeping.model.CompanyBankAccount.class)
+                .setParameter("company", chart.getCompany()).setParameter("id", accountId).setMaxResults(20)
+                .getResultList().forEach(row -> references.add(new AccountDeletionPreview.Reference(
+                        AccountDeletionPreview.ReferenceKind.BANK_ACCOUNT, row.getId(), row.getName())));
         return new Deletion(account, identities, new AccountDeletionPreview(chart.getId(), accountId, chart.getName(), account.getCode(), account.getName(),
-            revision, blockers, aliases, reports, schedules, identities.size()), facts.toString());
+            revision, blockers, aliases, reports, schedules, identities.size(), references), facts.toString());
     }
 
     private static void reference(EntityManager em, List<String> blockers, long id, String entity, String condition, String description)

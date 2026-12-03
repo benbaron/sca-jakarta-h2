@@ -242,7 +242,7 @@ class WorkflowPeriodDefaultsTest
             PropertyCustodyPanel custody = new PropertyCustodyPanel(); show(custody); custody.onNew();
             assertEquals(LocalDate.now(), date(custody, "propertyCustodyEventDate").getValue());
             var opening = new OpeningBalancesReview(
-                    org.nonprofitbookkeeping.service.OpeningConversionService.Area.SETUP, ignored -> {});
+                    OpeningBalancesReview.Area.SETUP, (destination, context) -> {});
             opening.enter(null);
             assertEquals(LocalDate.now(), opening.date());
             ActivePeriodContext.select(YearMonth.of(2028, 2), 1);

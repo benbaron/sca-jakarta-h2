@@ -16,6 +16,32 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 class DatabaseCompanyRoundTripIntegrationTest
 {
     @Test
+    void companyObserversCanSavePreferencesAsReboundManager(@TempDir Path tempDir)
+    {
+        try (Jpa jpa = new Jpa(tempDir.resolve("manager-switch")))
+        {
+            var manager = new org.nonprofitbookkeeping.service.AuthenticationService(jpa);
+            manager.initializeSecurityIfUnambiguous();
+            long managerId = manager.loginAccounts("DEFAULT").stream()
+                    .filter(row -> row.username().equals("MANAGER")).findFirst().orElseThrow().userId();
+            var companies = new CompanyAdminService(jpa);
+            companies.createCompany("NEW", "New company");
+            var session = new UiSessionState();
+            session.setAuthenticatedUser(manager.authenticate("DEFAULT", managerId, new char[0]));
+            var controller = new CompanySessionController(session,
+                    new FileAppStateStore(tempDir.resolve("ui.properties")), () -> companies, () -> manager);
+            session.onMultiCompanyChanged(change ->
+            {
+                assertEquals(change.activeCompanyCode(), session.authenticatedUser().orElseThrow().companyCode());
+                var guard = new org.nonprofitbookkeeping.service.AuthorizationGuard(jpa, session::authenticatedUser);
+                guard.require(org.nonprofitbookkeeping.service.ApplicationPermission.UI_PREFERENCE_WRITE,
+                        change.activeCompanyCode(), "save company UI state");
+            });
+            org.junit.jupiter.api.Assertions.assertTrue(controller.select("NEW").selected());
+        }
+    }
+
+    @Test
     void recentCompanyStateNeverCreatesOrSelectsAFictionalCompany(@TempDir Path tempDir)
     {
         Path database = tempDir.resolve("company-round-trip");

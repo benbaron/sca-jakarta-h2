@@ -32,6 +32,7 @@ import org.nonprofitbookkeeping.model.AccountType;
 import org.nonprofitbookkeeping.model.NormalBalance;
 import org.nonprofitbookkeeping.service.AccountCommand;
 import org.nonprofitbookkeeping.service.AccountDefinitionDetails;
+import org.nonprofitbookkeeping.service.AccountDeletionPreview;
 import org.nonprofitbookkeeping.service.CompanyChartView;
 import org.nonprofitbookkeeping.model.ChartStatus;
 import java.util.function.Consumer;
@@ -66,6 +67,8 @@ public class ChartOfAccountsPanel implements AppPanel
     private final TextField openingBalance = new TextField();
     private final TextArea description = new TextArea();
     private final CompanyUiFormat format = CompanyUiFormat.activeCompany();
+    private final javafx.scene.control.MenuButton childRemedies = new javafx.scene.control.MenuButton("Show child accounts");
+    private final javafx.scene.control.MenuButton referenceRemedies = new javafx.scene.control.MenuButton("Open referencing records");
     private final Button delete = new Button("Delete Account");
     private final Label lifecycle = new Label();
     private boolean deletingAccount;
@@ -165,7 +168,17 @@ public class ChartOfAccountsPanel implements AppPanel
         showAll.setTooltip(new javafx.scene.control.Tooltip("Reload active and inactive accounts in the viewed chart without discarding editor changes."));
         showAll.setOnAction(e -> reload(editingAccountId));
 
-        FlowPane actions = new FlowPane(8, 6, add, save, cancel, delete, refresh, showAll, returnAction.button());
+        childRemedies.setId("chartShowChildAccounts");
+        referenceRemedies.setId("chartOpenReferencingRecords");
+        Wizard.show(childRemedies, false);
+        Wizard.show(referenceRemedies, false);
+        status.textProperty().addListener((o, a, b) ->
+        {
+            Wizard.show(childRemedies, false);
+            Wizard.show(referenceRemedies, false);
+        });
+        FlowPane actions = new FlowPane(8, 6, add, save, cancel, delete, refresh, showAll,
+                childRemedies, referenceRemedies, returnAction.button());
         chartSelection.setId("chartOfAccountsSelection");
         chartSelection.setPromptText("Select a Chart of Accounts");
         chartSelection.setMaxWidth(Double.MAX_VALUE);
@@ -633,7 +646,9 @@ public class ChartOfAccountsPanel implements AppPanel
         loadingCharts = true;
         updateChartState();
         String incomingContext = DrillThroughCoordinator.consumeContext(AppPanelId.CHART_OF_ACCOUNTS);
-        if (!incomingContext.isBlank())
+        var focusedAccount = BankImportNavigationContext.recordId(incomingContext, "chart:account=");
+        Long requestedAccount = focusedAccount.isPresent() ? Long.valueOf(focusedAccount.getAsLong()) : reselectId;
+        if (!incomingContext.isBlank() && focusedAccount.isEmpty())
         {
             pendingDrillContext = incomingContext;
         }
@@ -657,7 +672,11 @@ public class ChartOfAccountsPanel implements AppPanel
             companyAccounts = List.copyOf(data.accounts());
             changingCharts = true;
             chartSelection.getItems().setAll(data.charts());
-            CompanyChartView selected = data.charts().stream().filter(chart -> Objects.equals(chart.id(), selectedId))
+            Long requestedChart = !keepDraft && focusedAccount.isPresent()
+                    ? data.accounts().stream().filter(row -> Objects.equals(row.getId(), requestedAccount))
+                        .map(row -> row.getChart().getId()).findFirst().orElse(selectedId)
+                    : selectedId;
+            CompanyChartView selected = data.charts().stream().filter(chart -> Objects.equals(chart.id(), requestedChart))
                     .findFirst().orElseGet(() -> data.charts().stream().filter(CompanyChartView::activeForCompany)
                             .findFirst().orElse(data.charts().isEmpty() ? null : data.charts().get(0)));
             chartSelection.setValue(selected);
@@ -666,14 +685,19 @@ public class ChartOfAccountsPanel implements AppPanel
             loadingCharts = false;
             showChartAccounts();
             if (!keepDraft && accountDraftScope != null && !accountDraftScope.currentScope()) clearFormForNew();
-            if (reselectId != null)
+            if (keepDraft && focusedAccount.isPresent())
+            {
+                status.setText("Save or cancel the current account edits, then open the requested account again.");
+            }
+            else if (requestedAccount != null)
             {
                 suppressSelection = true;
                 try
                 {
-                    table.getItems().stream().filter(row -> Objects.equals(row.getId(), reselectId)).findFirst().ifPresent(row ->
+                    table.getItems().stream().filter(row -> Objects.equals(row.getId(), requestedAccount)).findFirst().ifPresent(row ->
                     {
                         table.getSelectionModel().select(row);
+                        table.scrollTo(row);
                         if (!keepDraft)
                         {
                             loadRowIntoForm(row);
@@ -781,6 +805,32 @@ public class ChartOfAccountsPanel implements AppPanel
 
     boolean deletingAccount() { return deletingAccount; }
 
+    private void showDeletionRemedies(AccountDeletionPreview preview, CoaJsonReviewPane.Scope scope)
+    {
+        childRemedies.getItems().clear();
+        referenceRemedies.getItems().clear();
+        for (var reference : preview.references())
+        {
+            var item = new javafx.scene.control.MenuItem(reference.label());
+            item.setOnAction(event ->
+            {
+                if (!scope.currentScope() || !Objects.equals(editingAccountId, preview.accountId())) return;
+                switch (reference.kind())
+                {
+                    case CHILD -> DrillThroughCoordinator.openPanelWithContext(AppPanelId.CHART_OF_ACCOUNTS,
+                            "chart:account=" + reference.id());
+                    case JOURNAL -> DrillThroughCoordinator.openTransactionEditorWithContext("Edit transaction Txn #" + reference.id());
+                    case BANK_ACCOUNT -> DrillThroughCoordinator.openPanelWithContext(AppPanelId.BANKING,
+                            "banking:review-account=" + reference.id());
+                }
+            });
+            (reference.kind() == AccountDeletionPreview.ReferenceKind.CHILD ? childRemedies : referenceRemedies)
+                    .getItems().add(item);
+        }
+        Wizard.show(childRemedies, !childRemedies.getItems().isEmpty());
+        Wizard.show(referenceRemedies, !referenceRemedies.getItems().isEmpty());
+    }
+
     private void deleteAccount()
     {
         if (!canDeleteAccount()) return;
@@ -801,6 +851,7 @@ public class ChartOfAccountsPanel implements AppPanel
             if (!preview.canDelete())
             {
                 deletionFinished("Cannot delete account " + preview.accountCode() + ": " + String.join("; ",preview.blockers()));
+                showDeletionRemedies(preview, scope);
                 return;
             }
             if (!confirmDeletion.test(preview))

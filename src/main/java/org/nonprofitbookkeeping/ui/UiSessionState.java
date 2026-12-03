@@ -85,6 +85,19 @@ public class UiSessionState
         companyListeners.forEach(listener -> listener.accept(next));
     }
 
+    void selectAuthenticatedCompany(MultiCompanyState next, AuthenticatedUserSession rebound)
+    {
+        if (rebound == null)
+        {
+            setMultiCompany(next);
+            return;
+        }
+        multiCompany = next;
+        authenticatedUser = rebound;
+        notifyAuthenticationChanged();
+        companyListeners.forEach(listener -> listener.accept(next));
+    }
+
     public void setDatabaseSelection(DatabaseSelectionState next)
     {
         this.databaseSelection = next;

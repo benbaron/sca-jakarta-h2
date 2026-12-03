@@ -24,7 +24,12 @@ record, unchanged fingerprints and service-level write guards.
 All 32 focused service, JavaFX, routing and documentation cases passed across
 the final runs. The Banking round trip verifies the cutover and a refreshed
 check table on return. The Word manual rendered with the new instructions.
-The final full build and CI checks are pending.
+After #457 merged, resolve its overlap with the moved conversion review on
+PR #460. Keep the service's typed remedies and the audit fingerprint. The
+combined review can open a selected blocking check and target a single bank or
+ledger account by ID. Account, bank and Journal detail rows provide their
+record actions in the owning workspaces. Return to Wizard refreshes the
+original cutover date.
 
 Owner check in a test company with carried-forward records: select a cutoff in
 Company Setup, open a source check, correct its data in that workspace and

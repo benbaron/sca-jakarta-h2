@@ -196,7 +196,7 @@ public final class OpeningConversionService
     {
         List<Check> checks = new ArrayList<>();
         checks.add(check(
-                Area.ACCOUNTS, "Opening trial balance",
+                "Opening trial balance", Remedy.ACCOUNTS,
                 base.openingDebits().compareTo(base.openingCredits()) == 0,
                 base.accountOpenings().isEmpty(),
                 base.openingDebits().subtract(base.openingCredits()),
@@ -205,7 +205,7 @@ public final class OpeningConversionService
 
         boolean banksReady = base.bankOpenings().stream().allMatch(row -> !row.blocking());
         checks.add(check(
-                Area.BANK, "Configured bank openings",
+                "Configured bank openings", Remedy.BANKS,
                 banksReady,
                 base.bankOpenings().isEmpty(),
                 base.bankOpenings().stream().map(BankOpening::difference)
@@ -218,7 +218,7 @@ public final class OpeningConversionService
         boolean assetsReady = base.assetCount() <= ReportRequest.MAX_ROW_LIMIT
                 && assets.difference().compareTo(ZERO) == 0;
         checks.add(check(
-                Area.FIXED_ASSET, "Fixed assets",
+                "Fixed assets", Remedy.ASSETS,
                 assetsReady,
                 base.assetCount() == 0,
                 assets.difference(),
@@ -228,7 +228,7 @@ public final class OpeningConversionService
         boolean inventoryReady = base.inventoryCount() <= ReportRequest.MAX_ROW_LIMIT
                 && inventory.difference().compareTo(ZERO) == 0;
         checks.add(check(
-                Area.INVENTORY, "Inventory",
+                "Inventory", Remedy.INVENTORY,
                 inventoryReady,
                 base.inventoryCount() == 0,
                 inventory.difference(),
@@ -236,7 +236,7 @@ public final class OpeningConversionService
                         + money(inventory.ledgerValue()) + "; difference " + money(inventory.difference()) + "."));
 
         checks.add(check(
-                Area.SETUP, "Orphan control balances",
+                "Orphan control balances", Remedy.ORPHAN,
                 base.orphanControls().isEmpty(),
                 false,
                 base.orphanControls().stream().map(OrphanControl::balance)
@@ -248,7 +248,7 @@ public final class OpeningConversionService
         for (OpenItemSummary summary : base.openItems())
         {
             checks.add(check(
-                    Area.JOURNAL, summary.kind().displayName(),
+                    summary.kind().displayName(), Remedy.JOURNAL,
                     summary.ready(),
                     summary.rowCount() == 0 && summary.controlCount() == 0,
                     summary.difference(),
@@ -263,12 +263,12 @@ public final class OpeningConversionService
                 || base.openItems().stream().anyMatch(value -> value.rowCount() > 0
                 || value.controlCount() > 0);
         checks.add(new Check(
-                Area.SETUP, "Conversion source facts",
+                "Conversion source facts",
                 hasSources ? CheckStatus.PASS : CheckStatus.BLOCKED,
                 ZERO,
                 hasSources
                         ? "The preview contains opening or carryover facts."
-                        : "Enter or import reviewed opening facts before accepting conversion."));
+                        : "Enter or import reviewed opening facts before accepting conversion.", Remedy.ACCOUNTS));
 
         List<OpenItemGap> gaps = base.openItemGaps();
         String fingerprint = fingerprint(cutoff, base, assets, inventory, checks);
@@ -490,11 +490,11 @@ public final class OpeningConversionService
     }
 
     private static Check check(
-            Area owner, String area, boolean passed, boolean informational, BigDecimal difference, String detail)
+            String area, Remedy remedy, boolean passed, boolean informational, BigDecimal difference, String detail)
     {
         CheckStatus status = passed ? (informational ? CheckStatus.INFO : CheckStatus.PASS)
                 : CheckStatus.BLOCKED;
-        return new Check(owner, area, status, scale(difference), detail);
+        return new Check(area, status, scale(difference), detail, remedy);
     }
 
     private static String fingerprint(
@@ -724,9 +724,9 @@ public final class OpeningConversionService
         BLOCKED
     }
 
-    public enum Area { ACCOUNTS, BANK, FIXED_ASSET, INVENTORY, JOURNAL, SETUP }
+    public enum Remedy { ACCOUNTS, ORPHAN, BANKS, ASSETS, INVENTORY, JOURNAL }
 
-    public record Check(Area owner, String area, CheckStatus status, BigDecimal difference, String detail)
+    public record Check(String area, CheckStatus status, BigDecimal difference, String detail, Remedy remedy)
     {
         public boolean blocking() { return status == CheckStatus.BLOCKED; }
     }

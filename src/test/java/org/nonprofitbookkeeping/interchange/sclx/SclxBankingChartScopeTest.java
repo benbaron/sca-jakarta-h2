@@ -59,6 +59,31 @@ class SclxBankingChartScopeTest
         }
     }
 
+    @Test
+    void foreignBankLedgerFailureRetainsConfiguredBankId()
+    {
+        try (Jpa jpa = new Jpa(directory.resolve("foreign-bank")))
+        {
+            var fixture = FundTransferTestFixture.seed(jpa);
+            long configuredId = configure(jpa, fixture.bank(), true);
+            try (var em = jpa.em())
+            {
+                em.getTransaction().begin();
+                var configured = em.find(CompanyBankAccount.class, configuredId);
+                var foreign = new Company();
+                foreign.setCode("OTHER");
+                foreign.setDisplayName("Other");
+                em.persist(foreign);
+                configured.getAccount().getChart().setCompany(foreign);
+                em.getTransaction().commit();
+            }
+            var failure = assertThrows(SclxOwnershipFailure.class,
+                    () -> new SclxCoreSnapshotQueryService(jpa).query(Instant.now()));
+            assertEquals(SclxOwnershipFailure.Target.BANK_ACCOUNT, failure.target());
+            assertEquals(configuredId, failure.recordId());
+        }
+    }
+
     private static long configure(Jpa jpa, long originalAccountId, boolean otherChart)
     {
         try (var em = jpa.em())

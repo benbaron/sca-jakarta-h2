@@ -27,7 +27,7 @@ import org.nonprofitbookkeeping.model.NormalBalance;
 import org.nonprofitbookkeeping.persistence.Jpa;
 import org.nonprofitbookkeeping.service.AuthorizationGuard;
 import org.nonprofitbookkeeping.service.OpeningConversionService;
-import org.nonprofitbookkeeping.service.OpeningConversionService.Area;
+import org.nonprofitbookkeeping.ui.OpeningBalancesReview.Area;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
@@ -86,7 +86,7 @@ class OpeningConversionPanelTest
     void combinedReviewRequiresAcknowledgementAndWritePermissionAndRecordsOneSignOff() throws Exception
     {
         var opened = new java.util.concurrent.atomic.AtomicReference<AppPanelId>();
-        OpeningBalancesReview review = FxTestSupport.onFx(() -> view(Area.SETUP, opened::set, CUTOFF));
+        OpeningBalancesReview review = FxTestSupport.onFx(() -> view(Area.SETUP, (panel, context) -> opened.set(panel), CUTOFF));
         await(review);
         FxTestSupport.onFx(() ->
         {
@@ -127,7 +127,7 @@ class OpeningConversionPanelTest
     {
         for (Area area : java.util.List.of(Area.ACCOUNTS, Area.BANK, Area.FIXED_ASSET, Area.INVENTORY, Area.JOURNAL))
         {
-            OpeningBalancesReview review = FxTestSupport.onFx(() -> view(area, ignored -> {}, CUTOFF));
+            OpeningBalancesReview review = FxTestSupport.onFx(() -> view(area, (panel, context) -> {}, CUTOFF));
             await(review);
             FxTestSupport.onFx(() ->
             {
@@ -137,7 +137,7 @@ class OpeningConversionPanelTest
                 var checkTable = (TableView<?>) tabs.getTabs().get(0).getContent();
                 assertFalse(checkTable.getItems().isEmpty());
                 assertTrue(checkTable.getItems().stream().map(OpeningConversionService.Check.class::cast)
-                        .allMatch(row -> row.owner() == area));
+                        .allMatch(row -> OpeningBalancesReview.checkArea(row) == area));
                 assertEquals(TableView.UNCONSTRAINED_RESIZE_POLICY, checkTable.getColumnResizePolicy());
                 if (area == Area.BANK)
                 {
@@ -154,11 +154,31 @@ class OpeningConversionPanelTest
     @Test
     void aBlockedReviewMustBePreviewedAgainAfterTheCutoverChanges() throws Exception
     {
-        OpeningBalancesReview review = FxTestSupport.onFx(() -> view(Area.SETUP, ignored -> {}, CUTOFF.minusDays(31)));
+        var destination = new java.util.concurrent.atomic.AtomicReference<AppPanelId>();
+        var recordContext = new java.util.concurrent.atomic.AtomicReference<String>();
+        OpeningBalancesReview review = FxTestSupport.onFx(() -> view(Area.SETUP, (panel, context) ->
+        {
+            destination.set(panel);
+            recordContext.set(context);
+        }, CUTOFF.minusDays(31)));
         await(review);
+        long configuredBankId;
+        try (var em = jpa.em())
+        {
+            configuredBankId = em.createQuery("select b.id from CompanyBankAccount b", Long.class).getSingleResult();
+        }
         FxTestSupport.onFx(() ->
         {
             assertFalse(button(review, "openingBalancesSignOff").isVisible());
+            @SuppressWarnings("unchecked")
+            var checks = (TableView<OpeningConversionService.Check>) review.root().lookup("#openingBalancesChecks");
+            var blocker = checks.getItems().stream()
+                    .filter(check -> check.remedy() == OpeningConversionService.Remedy.BANKS && check.blocking())
+                    .findFirst().orElseThrow();
+            checks.getSelectionModel().select(blocker);
+            button(review, "openingBalancesReviewSelected").fire();
+            assertEquals(AppPanelId.BANKING, destination.get());
+            assertEquals("banking:review-account=" + configuredBankId, recordContext.get());
             ((DatePicker) review.root().lookup("#openingBalancesCutover")).setValue(CUTOFF);
             assertFalse(button(review, "openingBalancesSignOff").isVisible());
             button(review, "openingBalancesPreview").fire();
@@ -169,7 +189,7 @@ class OpeningConversionPanelTest
         assertEquals(0L, auditCount());
     }
 
-    private OpeningBalancesReview view(Area area, java.util.function.Consumer<AppPanelId> owner, LocalDate cutoff)
+    private OpeningBalancesReview view(Area area, java.util.function.BiConsumer<AppPanelId, String> owner, LocalDate cutoff)
     {
         var review = new OpeningBalancesReview(area, owner, () -> service);
         stage.setScene(new Scene((VBox) review.root(), 900, 700));

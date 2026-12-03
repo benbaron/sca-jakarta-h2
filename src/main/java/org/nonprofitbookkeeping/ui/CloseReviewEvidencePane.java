@@ -35,6 +35,7 @@ final class CloseReviewEvidencePane implements AppPanel
     private final TextField reference = new TextField(), description = new TextField();
     private final TextArea note = new TextArea(), reason = new TextArea(), retained = new TextArea();
     private final CheckBox attested = new CheckBox("I reviewed the external materials referenced here for this captured snapshot.");
+    private String requestedWarning;
     private final ComboBox<AccountingReadiness.Finding> warning = new ComboBox<>();
     private final TableView<CloseReviewEvidenceService.Reference> references = new TableView<>();
     private final TableView<CloseReviewEvidenceService.Review> history = new TableView<>();
@@ -165,6 +166,19 @@ final class CloseReviewEvidencePane implements AppPanel
         return root;
     }
 
+    void focusWarning(String findingId)
+    {
+        if (captured == null && !busy.get() && UiPermissionGate.allows(ApplicationPermission.EXPORT))
+        {
+            requestedWarning = findingId;
+            preview();
+            return;
+        }
+        warning.getItems().stream().filter(finding -> finding.id().equals(findingId))
+                .findFirst().ifPresent(warning.getSelectionModel()::select);
+        warning.requestFocus();
+    }
+
     Node draftReferencesRoot()
     {
         return draftReferencesRoot;
@@ -217,7 +231,7 @@ final class CloseReviewEvidencePane implements AppPanel
         {
             javafx.application.Platform.runLater(() -> invalidate(clearDraft)); return;
         }
-        generation++; captured = null; reasons.clear(); warning.getItems().clear(); reason.clear(); attested.setSelected(false);
+        generation++; requestedWarning = null; captured = null; reasons.clear(); warning.getItems().clear(); reason.clear(); attested.setSelected(false);
         history.getItems().clear(); retained.clear();
         if (clearDraft)
         {
@@ -283,10 +297,16 @@ final class CloseReviewEvidencePane implements AppPanel
             }
             captured = result;
             warning.getItems().setAll(result.findings().stream().filter(row -> row.severity() == AccountingReadiness.Severity.WARNING).toList());
+            if (requestedWarning != null)
+            {
+                String findingId = requestedWarning;
+                requestedWarning = null;
+                focusWarning(findingId);
+            }
             status.setText(result.companyCode() + ": " + result.automatedStatus() + "; " + result.blockers() + " blocker(s) retained. Content revision "
                     + result.dataRevision() + ". Saving records review facts only.");
             updateSave(); done.complete(result);
-        }, error -> { busy.set(false); captured = null; status.setText("Could not preview review: " + UiErrors.safeMessage(error)); updateSave(); done.completeExceptionally(error); });
+        }, error -> { busy.set(false); requestedWarning = null; captured = null; status.setText("Could not preview review: " + UiErrors.safeMessage(error)); updateSave(); done.completeExceptionally(error); });
     }
 
     @Override public void onSave()

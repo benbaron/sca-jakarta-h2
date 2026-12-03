@@ -7,7 +7,7 @@ import javafx.scene.control.TabPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
-import org.nonprofitbookkeeping.service.OpeningConversionService.Area;
+import org.nonprofitbookkeeping.ui.OpeningBalancesReview.Area;
 
 import java.time.LocalDate;
 import java.util.EnumMap;
@@ -455,7 +455,7 @@ public class PanelHost extends TabPane
         {
             if (review == null)
             {
-                review = new OpeningBalancesReview(area, ignored -> {});
+                review = new OpeningBalancesReview(area, (destination, context) -> {});
                 PanelViewport.prepare(review.root(), "opening-balances-" + area.name());
             }
             frame.setCenter(review.root());

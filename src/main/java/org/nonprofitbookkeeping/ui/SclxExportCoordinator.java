@@ -191,6 +191,7 @@ final class SclxExportCoordinator implements SclxExportActions
             SclxExportRequest request,
             Function<SclxExportRequest, SclxExportResult> operation)
     {
+        CoaJsonReviewPane.Scope scope = CoaJsonReviewPane.Scope.current();
         busy.set(true);
         status.set("Exporting active company " + companyCode + " to "
                 + request.destination() + "...");
@@ -217,7 +218,12 @@ final class SclxExportCoordinator implements SclxExportActions
             Throwable failure = task.getException();
             String message = UiErrors.safeMessage(failure);
             status.set("Selected-company SCLX export failed: " + message);
-            dialogs.showFailure(owner, message);
+            if (failure instanceof org.nonprofitbookkeeping.interchange.sclx.SclxOwnershipFailure ownership
+                    && scope.currentScope())
+            {
+                dialogs.showOwnershipFailure(owner, message, ownership, scope::currentScope);
+            }
+            else dialogs.showFailure(owner, message);
         });
         executor.execute(task);
     }
@@ -366,6 +372,13 @@ interface SclxExportDialogs
     void showCompleted(Window owner, SclxExportResult result, String details);
 
     void showFailure(Window owner, String message);
+
+    default void showOwnershipFailure(Window owner, String message,
+            org.nonprofitbookkeeping.interchange.sclx.SclxOwnershipFailure failure,
+            java.util.function.BooleanSupplier scopeMatches)
+    {
+        showFailure(owner, message);
+    }
 }
 
 final class JavaFxSclxExportDialogs implements SclxExportDialogs
@@ -417,6 +430,21 @@ final class JavaFxSclxExportDialogs implements SclxExportDialogs
     @Override
     public void showFailure(Window owner, String message)
     {
+        showFailure(owner, message, null, () -> false);
+    }
+
+    @Override
+    public void showOwnershipFailure(Window owner, String message,
+            org.nonprofitbookkeeping.interchange.sclx.SclxOwnershipFailure failure,
+            java.util.function.BooleanSupplier scopeMatches)
+    {
+        showFailure(owner, message, failure, scopeMatches);
+    }
+
+    private void showFailure(Window owner, String message,
+            org.nonprofitbookkeeping.interchange.sclx.SclxOwnershipFailure failure,
+            java.util.function.BooleanSupplier scopeMatches)
+    {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.setTitle("SCLX Export Failed");
         alert.setHeaderText("The active company was not exported.");
@@ -428,8 +456,35 @@ final class JavaFxSclxExportDialogs implements SclxExportDialogs
         details.setPrefRowCount(10);
         alert.getDialogPane().setContent(details);
         alert.setResizable(true);
+        ButtonType diagnostics = new ButtonType("Company Ownership Diagnostics");
+        ButtonType record = null;
+        if (failure != null)
+        {
+            alert.getButtonTypes().setAll(
+                    new ButtonType("Close", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE), diagnostics);
+            if (failure.recordId() != null)
+            {
+                record = new ButtonType(failure.target()
+                        == org.nonprofitbookkeeping.interchange.sclx.SclxOwnershipFailure.Target.BANK_ACCOUNT
+                        ? "Review bank account" : "Open journal entry");
+                alert.getButtonTypes().add(record);
+            }
+        }
         initOwner(alert, owner);
-        alert.showAndWait();
+        ButtonType choice = alert.showAndWait().orElse(ButtonType.CANCEL);
+        if (failure == null || !scopeMatches.getAsBoolean()) return;
+        if (choice == diagnostics)
+        {
+            DrillThroughCoordinator.openPanelWithContext(AppPanelId.SETTINGS, "ownership-diagnostics");
+        }
+        else if (record != null && choice == record)
+        {
+            if (failure.target() == org.nonprofitbookkeeping.interchange.sclx.SclxOwnershipFailure.Target.BANK_ACCOUNT)
+            {
+                DrillThroughCoordinator.openPanelWithContext(AppPanelId.BANKING, "banking:review-account=" + failure.recordId());
+            }
+            else DrillThroughCoordinator.openTransactionEditorWithContext("Edit transaction Txn #" + failure.recordId());
+        }
     }
 
     private static void initOwner(Alert alert, Window owner)

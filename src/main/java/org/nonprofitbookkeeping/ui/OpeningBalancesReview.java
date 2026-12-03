@@ -3,6 +3,7 @@ package org.nonprofitbookkeeping.ui;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.binding.Bindings;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.FlowPane;
@@ -10,13 +11,13 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.nonprofitbookkeeping.service.ApplicationPermission;
 import org.nonprofitbookkeeping.service.OpeningConversionService;
-import org.nonprofitbookkeeping.service.OpeningConversionService.Area;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -24,6 +25,8 @@ import java.util.function.Supplier;
 /** The signed-off summary in Company Setup and the corresponding checks in the source workspaces. */
 final class OpeningBalancesReview
 {
+    enum Area { ACCOUNTS, BANK, FIXED_ASSET, INVENTORY, JOURNAL, SETUP }
+
     private static final Map<Area, AppPanelId> OWNERS = Map.of(
             Area.ACCOUNTS, AppPanelId.CHART_OF_ACCOUNTS, Area.BANK, AppPanelId.BANKING,
             Area.JOURNAL, AppPanelId.JOURNAL_PANE, Area.FIXED_ASSET, AppPanelId.ASSETS_REGISTER,
@@ -56,12 +59,12 @@ final class OpeningBalancesReview
     private CompletableFuture<?> completion = CompletableFuture.completedFuture(null);
     private Consumer<AppPanel.RunCommandResult> saveResult = ignored -> {};
 
-    OpeningBalancesReview(Area area, Consumer<AppPanelId> openOwner)
+    OpeningBalancesReview(Area area, BiConsumer<AppPanelId, String> openOwner)
     {
         this(area, openOwner, UiServiceRegistry::openingConversion);
     }
 
-    OpeningBalancesReview(Area area, Consumer<AppPanelId> openOwner, Supplier<OpeningConversionService> services)
+    OpeningBalancesReview(Area area, BiConsumer<AppPanelId, String> openOwner, Supplier<OpeningConversionService> services)
     {
         this.area = area;
         this.services = services;
@@ -92,9 +95,17 @@ final class OpeningBalancesReview
                 Button button = new Button("Check " + ownerName(owner));
                 button.setId("openingBalancesOpen" + owner.name());
                 button.disableProperty().bind(busy.or(date.valueProperty().isNull()));
-                button.setOnAction(event -> openOwner.accept(OWNERS.get(owner)));
+                button.setOnAction(event -> openOwner.accept(OWNERS.get(owner), ""));
                 destinations.getChildren().add(button);
             }
+            Button resolve = new Button("Review Selected Check");
+            resolve.setId("openingBalancesReviewSelected");
+            resolve.disableProperty().bind(busy.or(Bindings.createBooleanBinding(() ->
+                    checks.getSelectionModel().getSelectedItem() == null
+                            || !checks.getSelectionModel().getSelectedItem().blocking(),
+                    checks.getSelectionModel().selectedItemProperty())));
+            resolve.setOnAction(event -> reviewSelected(openOwner));
+            destinations.getChildren().add(resolve);
             root.getChildren().addAll(destinations, checks);
             checks.setPrefHeight(230);
             VBox.setVgrow(checks, Priority.ALWAYS);
@@ -124,6 +135,40 @@ final class OpeningBalancesReview
     {
         return OWNERS.entrySet().stream().filter(entry -> entry.getValue() == panel)
                 .map(Map.Entry::getKey).findFirst().orElse(null);
+    }
+
+    static Area checkArea(OpeningConversionService.Check check)
+    {
+        return switch (check.remedy())
+        {
+            case ACCOUNTS, ORPHAN -> Area.ACCOUNTS;
+            case BANKS -> Area.BANK;
+            case ASSETS -> Area.FIXED_ASSET;
+            case INVENTORY -> Area.INVENTORY;
+            case JOURNAL -> Area.JOURNAL;
+        };
+    }
+
+    private void reviewSelected(BiConsumer<AppPanelId, String> openOwner)
+    {
+        var check = checks.getSelectionModel().getSelectedItem();
+        if (preview == null || check == null || !check.blocking() || !scope.currentScope()) return;
+        String context = "";
+        switch (check.remedy())
+        {
+            case BANKS -> {
+                var blocked = preview.bankOpenings().stream().filter(OpeningConversionService.BankOpening::blocking).toList();
+                if (blocked.size() == 1) context = "banking:review-account=" + blocked.get(0).bankAccountId();
+            }
+            case ORPHAN -> {
+                if (preview.orphanControls().size() == 1)
+                {
+                    context = "chart:account=" + preview.orphanControls().get(0).accountId();
+                }
+            }
+            default -> { }
+        }
+        openOwner.accept(OWNERS.get(checkArea(check)), context);
     }
 
     private static String ownerName(Area owner)
@@ -191,6 +236,7 @@ final class OpeningBalancesReview
         openItems.getItems().clear();
         gaps.getItems().clear();
         orphans.getItems().clear();
+        previewButton.setText("Preview Opening Balances");
         status.setText("Choose a cutover date and preview the current balances.");
         updateSave();
     }
@@ -221,7 +267,8 @@ final class OpeningBalancesReview
     private void display(OpeningConversionService.Preview result)
     {
         preview = result;
-        checks.getItems().setAll(result.checks().stream().filter(entry -> area == Area.SETUP || entry.owner() == area).toList());
+        previewButton.setText("Preview Again");
+        checks.getItems().setAll(result.checks().stream().filter(entry -> area == Area.SETUP || checkArea(entry) == area).toList());
         switch (area)
         {
             case ACCOUNTS -> accounts.getItems().setAll(result.accountOpenings());
@@ -235,7 +282,8 @@ final class OpeningBalancesReview
             }
             default -> { }
         }
-        orphans.getItems().setAll(result.orphanControls().stream().filter(row -> row.area().equals(area.name())).toList());
+        orphans.getItems().setAll(result.orphanControls().stream()
+                .filter(row -> area == Area.ACCOUNTS || row.area().equals(area.name())).toList());
         if (area == Area.SETUP && result.acceptance() != null)
         {
             showAcceptance(result.acceptance());
@@ -338,7 +386,7 @@ final class OpeningBalancesReview
         column(checks, "Details", 430, OpeningConversionService.Check::detail);
         if (area == Area.SETUP)
         {
-            column(checks, "Workspace", 140, row -> ownerName(row.owner()));
+            column(checks, "Workspace", 140, row -> ownerName(checkArea(row)));
         }
     }
 
@@ -349,6 +397,8 @@ final class OpeningBalancesReview
         {
             case ACCOUNTS -> {
                 accounts.setId("openingBalancesAccountRows");
+                accounts.setRowFactory(table -> repairRow("Open Account", row ->
+                        openRecord(AppPanelId.CHART_OF_ACCOUNTS, "chart:account=" + row.accountId())));
                 column(accounts, "Code", 100, OpeningConversionService.AccountOpening::accountCode);
                 column(accounts, "Account", 220, OpeningConversionService.AccountOpening::accountName);
                 column(accounts, "Debit", 105, row -> money(row.debit()));
@@ -357,6 +407,8 @@ final class OpeningBalancesReview
             }
             case BANK -> {
                 banks.setId("openingBalancesBankRows");
+                banks.setRowFactory(table -> repairRow("Review Bank Account", row ->
+                        openRecord(AppPanelId.BANKING, "banking:review-account=" + row.bankAccountId())));
                 column(banks, "Bank account", 175, OpeningConversionService.BankOpening::bankAccountName);
                 column(banks, "Ledger code", 110, OpeningConversionService.BankOpening::accountCode);
                 column(banks, "Opening date", 110, row -> format.formatDate(row.openingDate()));
@@ -376,6 +428,8 @@ final class OpeningBalancesReview
                 column(openItems, "Open items", 100, row -> Long.toString(row.openCount()));
                 column(openItems, "Open amount", 120, row -> money(row.openAmount()));
                 column(openItems, "Difference", 110, row -> money(row.difference()));
+                gaps.setRowFactory(table -> repairRow("Open Journal Entry", row ->
+                        openRecord(AppPanelId.JOURNAL_PANE, "Edit transaction Txn #" + row.transactionId())));
                 column(gaps, "Schedule", 175, row -> row.kind().displayName());
                 column(gaps, "Date", 105, row -> format.formatDate(row.date()));
                 column(gaps, "Transaction", 105, row -> Long.toString(row.transactionId()));
@@ -386,15 +440,41 @@ final class OpeningBalancesReview
             }
             default -> { }
         }
-        if (area == Area.BANK || area == Area.FIXED_ASSET || area == Area.INVENTORY)
+        if (area != Area.JOURNAL)
         {
             orphans.setId("openingBalancesUnmatchedControls");
+            if (area == Area.ACCOUNTS)
+            {
+                orphans.setRowFactory(table -> repairRow("Open Account", row ->
+                        openRecord(AppPanelId.CHART_OF_ACCOUNTS, "chart:account=" + row.accountId())));
+            }
             column(orphans, "Code", 100, OpeningConversionService.OrphanControl::accountCode);
             column(orphans, "Control account", 200, OpeningConversionService.OrphanControl::accountName);
             column(orphans, "Balance", 110, row -> money(row.balance()));
             column(orphans, "Repair", 380, OpeningConversionService.OrphanControl::repair);
             tabs.getTabs().add(tab("Unmatched Control Accounts", orphans));
         }
+    }
+
+    private void openRecord(AppPanelId destination, String context)
+    {
+        if (scope != null && scope.currentScope())
+        {
+            DrillThroughCoordinator.openPanelWithContext(destination, context);
+        }
+    }
+
+    private static <T> TableRow<T> repairRow(String label, Consumer<T> action)
+    {
+        var row = new TableRow<T>();
+        var open = new MenuItem(label);
+        open.setOnAction(event ->
+        {
+            if (!row.isEmpty()) action.accept(row.getItem());
+        });
+        row.contextMenuProperty().bind(Bindings.when(row.emptyProperty())
+                .then((ContextMenu) null).otherwise(new ContextMenu(open)));
+        return row;
     }
 
     private String money(BigDecimal amount) { return format.formatMoney(amount); }

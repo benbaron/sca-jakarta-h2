@@ -10,7 +10,6 @@ import org.nonprofitbookkeeping.service.ApplicationPermission;
 import org.nonprofitbookkeeping.service.CompanyAdminService;
 import org.nonprofitbookkeeping.service.CompanyCommand;
 import org.nonprofitbookkeeping.service.CompanyView;
-import org.nonprofitbookkeeping.service.OpeningConversionService;
 
 import java.util.List;
 import java.util.EnumMap;
@@ -38,7 +37,7 @@ final class CompanySetupWizard extends Wizard
     private final TextField currency = new TextField("USD");
     private final EnumMap<Part, CheckBox> choices = new EnumMap<>(Part.class);
     private final OpeningBalancesReview openingReview =
-            new OpeningBalancesReview(OpeningConversionService.Area.SETUP, this::openOpeningOwner);
+            new OpeningBalancesReview(OpeningBalancesReview.Area.SETUP, this::openOpeningOwner);
     private record SetupPage(String name, AppPanelId panel, String instructions) {}
     private static final List<SetupPage> SETUP = List.of(
             new SetupPage("Chart of Accounts", AppPanelId.CHART_OF_ACCOUNTS, "Create or select the chart you will use to post entries."),
@@ -306,18 +305,19 @@ final class CompanySetupWizard extends Wizard
         return review;
     }
 
-    private void openOpeningOwner(AppPanelId destination)
+    private void openOpeningOwner(AppPanelId destination, String recordContext)
     {
         var origin = CoaJsonReviewPane.Scope.current();
         var cutover = openingReview.date();
         if (cutover == null || !openingReviewVisible.get()) return;
-        String context = destination == AppPanelId.BANKING ? "banking:accounts" : "";
+        boolean openChecks = recordContext.isEmpty();
+        String context = openChecks && destination == AppPanelId.BANKING ? "banking:accounts" : recordContext;
         DrillThroughCoordinator.openFromWizard(destination, context,
                 () -> openingReviewVisible.get() && origin.currentScope(), () ->
                 {
                     DrillThroughCoordinator.openPanelWithContext(AppPanelId.SETTINGS, "company-setup:return");
                     openingReview.preview();
-                }, cutover);
+                }, openChecks ? cutover : null);
     }
 
     private void advance()

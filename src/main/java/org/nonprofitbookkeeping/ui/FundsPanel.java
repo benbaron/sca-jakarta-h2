@@ -73,6 +73,7 @@ public class FundsPanel implements AppPanel
 
     private final CompanyUiPreferencesService preferencesService = UiServiceRegistry.companyUiPreferences();
     private final String companyCode = activeCompanyCode();
+    private final CoaJsonReviewPane.Scope layoutScope = CoaJsonReviewPane.Scope.current();
     private final CompanyUiFormat companyFormat;
     private final Map<String, String> savedState = new LinkedHashMap<>();
     private final Map<String, TableColumn<Fund, String>> columnsByKey = new LinkedHashMap<>();
@@ -596,6 +597,7 @@ public class FundsPanel implements AppPanel
 
     private void saveLayoutState()
     {
+        if (!canSaveLayout()) return;
         Map<String, String> state = new LinkedHashMap<>();
         state.put(STATE_PREFIX + "divider", Double.toString(split.getDividers().get(0).getPosition()));
         state.put(STATE_PREFIX + "table.order", table.getColumns().stream()
@@ -613,11 +615,22 @@ public class FundsPanel implements AppPanel
                 .orElse(""));
         UiAsync.run("fund-layout-state-save",
                 () -> {
-                    preferencesService.saveState(companyCode, state);
+                    if (canSaveLayout()) preferencesService.saveState(companyCode, state);
                     return Boolean.TRUE;
                 },
                 ignored -> { },
-                ex -> status.setText("Could not save Fund workspace layout: " + UiErrors.safeMessage(ex)));
+                ex -> {
+                    if (canSaveLayout()) status.setText("Could not save Fund workspace layout: " + UiErrors.safeMessage(ex));
+                });
+    }
+
+    private boolean canSaveLayout()
+    {
+        return layoutScope.currentScope() && MainWindow.sharedSessionState().authenticatedUser()
+                .filter(session -> session.companyCode().equalsIgnoreCase(companyCode))
+                .filter(session -> org.nonprofitbookkeeping.service.AuthorizationPolicy.allows(
+                        session.effectiveRoles(), org.nonprofitbookkeeping.service.ApplicationPermission.UI_PREFERENCE_WRITE))
+                .isPresent();
     }
 
     private String formatStatus(String message)
