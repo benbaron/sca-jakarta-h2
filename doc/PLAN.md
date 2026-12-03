@@ -5,7 +5,7 @@ active_slice: P27-C34
 active_status: VERIFYING
 active_branch: codex/P27-C34-opening-balances-review
 active_pull_request: 460
-active_head: 242e6335
+active_head: 0157bb38
 next_action: "Inspect the clean Maven and exact-head GitHub checks for PR #460, then await owner review."
 ---
 
@@ -24,12 +24,14 @@ record, unchanged fingerprints and service-level write guards.
 All 32 focused service, JavaFX, routing and documentation cases passed across
 the final runs. The Banking round trip verifies the cutover and a refreshed
 check table on return. The Word manual rendered with the new instructions.
-After #457 merged, resolve its overlap with the moved conversion review on
-PR #460. Keep the service's typed remedies and the audit fingerprint. The
+Merge current main at `13243325` into PR #460 at `0157bb38`. The resolution
+retains #457's typed remedies and the audit fingerprint. The
 combined review can open a selected blocking check and target a single bank or
 ledger account by ID. Account, bank and Journal detail rows provide their
 record actions in the owning workspaces. Return to Wizard refreshes the
-original cutover date.
+original cutover date. The merged source passed all 29 focused JavaFX, H2,
+routing and documentation tests, with no failures or skips. Full verification
+is in progress.
 
 Owner check in a test company with carried-forward records: select a cutoff in
 Company Setup, open a source check, correct its data in that workspace and
