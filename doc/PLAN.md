@@ -5,7 +5,7 @@ active_slice: P27-C35
 active_status: VERIFYING
 active_branch: codex/P27-C35-json-format-reference
 active_pull_request: 461
-active_head: 30dd75ddfae95f64905ddefa3fc071dd295e493b
+active_head: 8c8c939b2f6b0e1b9678aa671602a22df56091e3
 next_action: "Check GitHub verification on the final PR #461 head and leave the draft for owner review."
 ---
 
@@ -30,6 +30,8 @@ sample uses the payee format with fictional donor records. The documented
 donor, merchant, payee, inventory, custody and fixed-asset samples were
 previewed and committed to temporary test databases. Sample payloads, relative
 links, the ZIP bundle and the rendered Word manual hyperlink were checked.
+The [sample ZIP](archive/sca-ledger-json-samples.zip) is tracked in the
+documentation archive. All 18 entries match the standalone samples byte for byte.
 Before the convention change, local clean verify passed with 1,442 tests
 reported, 235 skipped and zero failures or errors. The 41 focused exchange
 and manual tests passed after the conversion, with zero skips. They cover

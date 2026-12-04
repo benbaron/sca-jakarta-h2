@@ -2,6 +2,8 @@
 
 Use this reference to identify an exchange file, choose the matching screen and check its fields. The sample files contain fictional test data. Use a test company or database to try an import. Dates use `YYYY-MM-DD` and timestamps use UTC with a `Z` suffix, except for the source CSV dates specified by a bank mapping profile.
 
+[Download all 18 sample files as a ZIP](../archive/sca-ledger-json-samples.zip).
+
 | Sample file | Root identifier | Where to use it |
 |---|---|---|
 | [chart-of-accounts.json](samples/chart-of-accounts.json) | `format: "SCA-COA"`, `version: "1.0"` | **Chart of Accounts → Import Chart JSON / Export Chart JSON** |
