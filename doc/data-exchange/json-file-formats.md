@@ -8,11 +8,15 @@ Use this reference to identify an exchange file, choose the matching screen and 
 | [Legacy Chart of Accounts JSON](samples/chart-of-accounts-legacy.json) | Unversioned `chartOfAccounts` array | **Chart of Accounts → Import Chart JSON** |
 | [Full company SCLX](samples/sample-active-company.sclx) | `format: "SCLX"`, export version `"1.3"` | **File → Export Active Company to SCLX** and **Import → Preview SCLX…**. The Import chooser also accepts `.json` for SCLX content. |
 | [funds.json](samples/funds.json) | SCLX with a `funds` payload | **Funds → Import JSON / Export JSON** |
-| [payees.json](samples/payees.json) | SCLX with a `counterparties.counterparties` payload in the application extensions | **Payees / Counterparties → Import JSON / Export JSON** |
-| [merchants.json](samples/merchants.json) | SCLX with a `counterparties.merchants` payload in the application extensions | **Merchants → Import JSON / Export JSON** |
+| [payees.sclx](samples/payees.sclx) | SCLX with a `counterparties.counterparties` payload in the application extensions | **Payees / Counterparties → Import JSON / Export JSON** |
+| [donors.sclx](samples/donors.sclx) | SCLX with individual and organizational donor contacts in `counterparties.counterparties` | **Payees / Counterparties → Import JSON / Export JSON** |
+| [merchants.sclx](samples/merchants.sclx) | SCLX with a `counterparties.merchants` payload in the application extensions | **Merchants → Import JSON / Export JSON** |
 | [banking.json](samples/banking.json) | SCLX with `bankConfiguration` and chart data | **Banking → Import JSON / Export JSON** |
 | [events.json](samples/events.json) | SCLX with an `activities` payload in the application extensions | **Events / Activities → Import JSON / Export JSON** |
 | [budget-categories.json](samples/budget-categories.json) | SCLX with a `budgetCategories` payload in the application extensions | **Budget Categories → Import JSON / Export JSON** |
+| [inventory.sclx](samples/inventory.sclx) | SCLX with an `inventory` extension | **File → Export Active Company to SCLX** and **Import → Preview SCLX…** |
+| [property-custody.sclx](samples/property-custody.sclx) | SCLX with a `propertyCustody` extension and its inventory subjects | **File → Export Active Company to SCLX** and **Import → Preview SCLX…** |
+| [fixed-assets.sclx](samples/fixed-assets.sclx) | SCLX with `fixedAssets` and `assetAcquisitions` extensions | **File → Export Active Company to SCLX** and **Import → Preview SCLX…** |
 | Bank CSV mapping profiles ([signed amount](samples/bank-csv-profile-signed.json), [debit and credit](samples/bank-csv-profile-debit-credit.json)) | `format: "SCA-BANK-CSV-PROFILE"`, `version: "1.0"` | **Import → Save CSV Profile…** loads the mapping for the selected bank account. |
 | [Accounting Packet manifest](samples/manifest.json) | `packetVersion: "accounting-4"` | **Report Library → Export Accounting Packet (all funds/events)** includes this metadata in the ZIP. |
 
@@ -37,7 +41,7 @@ Legacy input uses `chartOfAccounts` and properties such as `accountNumber`, `nam
 
 ## SCLX active-company exchange
 
-A `.sclx` file is UTF-8 JSON. The reader accepts version strings `"1.0"`, `"1.2"` and `"1.3"`. The writer uses `"1.3"`. The export covers the active company and its owned charts, including inactive accounts and draft or retired charts. Version 1 of the `charts` extension records chart definitions and membership, so accounts with the same code can be distinguished by their portable IDs. [SCLX contract](sclx.md) · [All-charts wire contract](../P27-C8-sclx-all-charts.md)
+A `.sclx` file is UTF-8 JSON. The reader accepts version strings `"1.0"`, `"1.2"` and `"1.3"`. The writer and all SCLX samples use `"1.3"` at the root. Application extensions can have independent integer versions, such as inventory version 2. The export covers the active company and its owned charts, including inactive accounts and draft or retired charts. Version 1 of the `charts` extension records chart definitions and membership, so accounts with the same code can be distinguished by their portable IDs. [SCLX contract](sclx.md) · [All-charts wire contract](../P27-C8-sclx-all-charts.md)
 
 | Root member or record | Fields in the native export |
 |---|---|
@@ -57,19 +61,23 @@ The full company sample has active and retired charts that both contain account 
 
 ## Workspace setup JSON
 
-The six setup files share the SCLX 1.3 envelope shown in the downloadable sample files. Each contains one workspace's master data. The importer checks selected section membership and shape, and **Import reviewed records** commits the checked file to the current company while preserving its company profile. Use the corresponding workspace to import the file. `budgets` and `transactions` are empty for all six, and `funds` contains records only in a Funds export. For the five nonbanking formats, `chartOfAccounts` and both arrays in `extensions.scaJakartaH2.charts` are empty. [Section writer and reader](../../src/main/java/org/nonprofitbookkeeping/interchange/sclx/SetupDataTransfer.java)
+The six setup formats share the SCLX 1.3 envelope shown in the downloadable sample files. The workspace chooser accepts both `.json` and `.sclx` filenames. Each contains one workspace's master data. The importer checks selected section membership and shape, and **Import reviewed records** commits the checked file to the current company while preserving its company profile. Use the corresponding workspace to import the file. `budgets` and `transactions` are empty for all six, and `funds` contains records only in a Funds export. For the five nonbanking formats, `chartOfAccounts` and both arrays in `extensions.scaJakartaH2.charts` are empty. [Section writer and reader](../../src/main/java/org/nonprofitbookkeeping/interchange/sclx/SetupDataTransfer.java)
 
 ### Funds `funds.json`
 
 Data is in the top-level `funds` array. `fundId` is the portable identity and `parentFundId` refers to another included fund. Fund `type` is `UNRESTRICTED`, `TEMP_RESTRICTED`, `PERM_RESTRICTED`, `DESIGNATED`, `EVENT` or `OTHER`. `active` is boolean. `parentFundId`, `effectiveFrom`, `effectiveTo` and `restrictionText` can be `null`. [Fund types](../../src/main/java/org/nonprofitbookkeeping/model/FundType.java)
 
-### Payees and counterparties `payees.json`
+### Payees and counterparties `payees.sclx`
 
-Records are in `extensions.scaJakartaH2.counterparties.counterparties`. Each has a portable `counterpartyId`, `displayName`, boolean `active`, and `kind` of `PERSON`, `ORG` or `OTHER`. `email`, `phone` and `notes` are optional text values. The sibling `merchants` and `transactionLineMerchants` arrays are empty. [Party extension](sclx.md#82-counterparties-and-merchants-extension)
+Records are in `extensions.scaJakartaH2.counterparties.counterparties`. Each has a portable `counterpartyId`, `displayName`, boolean `active`, and `kind` of `PERSON`, `ORG` or `OTHER`. `email`, `phone` and `notes` are optional text values. The sibling `merchants` and `transactionLineMerchants` arrays are empty. The workspace export suggests the name `payees.json` for the same SCLX payload. [Party extension](sclx.md#82-counterparties-and-merchants-extension)
 
-### Merchants `merchants.json`
+### Donors `donors.sclx`
 
-Records are in `extensions.scaJakartaH2.counterparties.merchants`. Each has a `merchantId`, `name`, boolean `active` and nullable `notes`. The sibling `counterparties` and `transactionLineMerchants` arrays are empty. Transaction-to-merchant links travel with full-company SCLX. [Party extension](sclx.md#82-counterparties-and-merchants-extension)
+Store donor contacts in **Payees / Counterparties** using `kind: "PERSON"` for an individual or `kind: "ORG"` for an organization. They use the same SCLX counterparty fields as payees. Contribution dates, amounts and fund allocations travel with Journal transactions in a full-company file. To associate a transaction with the donor, reference the contact's portable `counterpartyId` on its lines. [Donor contacts sample](samples/donors.sclx) · [Party and transaction links](sclx.md#82-counterparties-and-merchants-extension)
+
+### Merchants `merchants.sclx`
+
+Records are in `extensions.scaJakartaH2.counterparties.merchants`. Each has a `merchantId`, `name`, boolean `active` and nullable `notes`. The sibling `counterparties` and `transactionLineMerchants` arrays are empty. The workspace export suggests the name `merchants.json` for the same SCLX payload. Transaction-to-merchant links travel with full-company SCLX. [Party extension](sclx.md#82-counterparties-and-merchants-extension)
 
 ### Banking `banking.json`
 
@@ -89,6 +97,44 @@ Records are in `extensions.scaJakartaH2.activities`. Each has `activityId`, `cod
 ### Budget categories `budget-categories.json`
 
 `extensions.scaJakartaH2.budgetCategories` contains integer `version: 1` and a `categories` array. Every record includes `categoryId`, `code`, `name`, boolean `active`, `effectiveFrom`, `effectiveTo`, `description`, `createdAt` and `updatedAt`. Effective dates and description may be `null`. Codes are unique within a company without regard to case. Plans and budget lines travel through full-company SCLX. [Budget category master contract](sclx.md#p27-s4d2-complete-category-masters)
+
+## Inventory and property in full-company SCLX
+
+Use the full-company SCLX route for Inventory, Property Custody and the Asset Register. The examples are complete SCLX files. They include the linked company accounts, funds, and records needed to resolve portable references. Use a test database to explore the samples because saving the preview can also import accompanying records.
+
+### Inventory `inventory.sclx`
+
+`extensions.scaJakartaH2.inventory` has integer `version: 2`, `items` and `movements`. Import also accepts inventory extension version 1, which carries the older fixed-unit fields. [Inventory sample](samples/inventory.sclx) · [Inventory extension contract](inventory-sclx.md)
+
+| Record | Fields |
+|---|---|
+| `items[]` | `itemId`, `name`, `itemType`, `quantity`, `unit`, `unitValue`, `carryingValue`, `valuationMethod`, `financialTreatment`, `acquisitionDate`, `condition`, `status`, `inventoryAccountId`, `fundId`, `createdAt`, `updatedAt`. Optional `custodian`, `storageLocation`, `notes`. |
+| `movements[]` | `movementId`, `itemId`, `movementDate`, `movementType`, `quantityChange`, `resultingQuantity`, `unitValue`, `valueChange`, `resultingCarryingValue`, `createdAt`. Optional `transactionId` and `notes`. |
+
+Version 2 uses `MOVING_WEIGHTED_AVERAGE`, with `CAPITALIZED_INVENTORY` or `EXPENSED_SUPPLY` treatment. Movement types are `RECEIPT`, `ISSUE` and `ADJUSTMENT`. Quantity and value changes can be signed. An item's `inventoryAccountId` and `fundId` resolve to top-level records. A movement's `itemId` resolves to an included item and any `transactionId` resolves to an included Journal transaction. [Item model](../../src/main/java/org/nonprofitbookkeeping/model/InventoryItem.java) · [Movement model](../../src/main/java/org/nonprofitbookkeeping/model/InventoryMovement.java)
+
+### Property Custody `property-custody.sclx`
+
+`extensions.scaJakartaH2.propertyCustody` has integer `version: 1` and an `events` array. Each event requires exactly one subject, `fixedAssetId` or `inventoryItemId`, resolved to an asset or inventory item in the same file. Include the referenced event for a correction and the referenced movement when a custody event has an inventory movement. [Property custody sample](samples/property-custody.sclx) · [Custody parser](../../src/main/java/org/nonprofitbookkeeping/interchange/sclx/SclxPropertyCustody.java)
+
+| Fields | Contents |
+|---|---|
+| `eventId`, `eventType`, `eventDate`, `quantity`, `createdAt` | Portable identity, event type, effective date, nonnegative decimal quantity and UTC creation time. `eventType` is `ASSIGNMENT`, `CONFIRMATION`, `LOAN`, `RETURN`, `TRANSFER` or `REMOVAL`. |
+| `fixedAssetId`, `inventoryItemId`, `correctionOfEventId`, `inventoryMovementId` | Portable references. Supply exactly one subject and add the correction or movement links when applicable. |
+| `condition`, `confirmationStatus`, `actor`, `accountingTreatment` | Required facts. Confirmation is `NOT_REQUIRED`, `PENDING`, `CONFIRMED` or `EXCEPTION`. Treatment is `CUSTODY_ONLY`, `FIXED_ASSET_LIFECYCLE`, `INVENTORY_MOVEMENT` or `EXPENSED_NO_VALUE`. |
+| `guardianName`, `guardianEmail`, `guardianPhone`, `location`, `confirmationDueDate`, `confirmationDate`, `expectedReturnDate`, `removalReason`, `authorizationReference`, `notes` | Optional custody details. |
+
+### Fixed assets `fixed-assets.sclx`
+
+`extensions.scaJakartaH2.fixedAssets` has integer `version: 1` with `assets` and `depreciationRuns`. Include the linked chart accounts, fund and any completed depreciation transaction. [Fixed assets sample](samples/fixed-assets.sclx) · [Fixed-asset extension contract](sclx.md#87-fixed-assets-and-completed-depreciation-extension)
+
+| Record | Fields |
+|---|---|
+| `assets[]` | `assetId`, `assetAccountId`, `accumulatedDepreciationAccountId`, `depreciationExpenseAccountId`, `fundId`, `name`, `acquisitionDate`, `acquisitionCost`, `salvageValue`, `usefulLifeMonths`, `depreciationMethod`, `openingAccumulatedDepreciation`, `status`, `notes`, `createdAt`, `updatedAt`. The method is `STRAIGHT_LINE`. Status is `ACTIVE`, `DISPOSED` or `INACTIVE`. |
+| `depreciationRuns[]` | `depreciationRunId`, `assetId`, `runDate`, `depreciationAmount`, `transactionId`, `notes`, `createdAt`. `transactionId` identifies the associated Journal transaction. |
+| Optional `assetAcquisitions` extension | Integer `version: 1` and `assets` entries with `assetId` and `source`. Use `REGISTER_ONLY`, `NEW_PURCHASE` or `EXISTING_ENTRY`. The purchase and existing-entry sources also supply the acquisition transaction's `lineId`. |
+
+[Acquisition provenance contract](sclx.md#p26-s1-asset-acquisition-provenance)
 
 ## Bank CSV mapping profile JSON
 

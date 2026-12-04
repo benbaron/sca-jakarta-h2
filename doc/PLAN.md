@@ -4,9 +4,9 @@ active_phase: P27
 active_slice: P27-C35
 active_status: VERIFYING
 active_branch: codex/P27-C35-json-format-reference
-active_pull_request: null
-active_head: null
-next_action: "Publish the verified documentation and samples for review, then record the PR and current CI status."
+active_pull_request: 461
+active_head: 64360dc97db02d2b3956117e3a7ac4428c76b81e
+next_action: "Check GitHub verification on the final PR #461 head and leave the draft for owner review."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -14,15 +14,23 @@ next_action: "Publish the verified documentation and samples for review, then re
 ### P27-C35 JSON file format reference
 
 The [JSON file format reference](data-exchange/json-file-formats.md) documents
-the current parsers and writers. It links 12 standalone samples covering native
+the current parsers and writers. It links 16 standalone samples covering native
 and legacy Chart of Accounts, full-company SCLX, six scoped workspace setup
-files, both bank CSV mapping modes and the Accounting Packet manifest. The
-Word manual and operating guide link to the reference.
+formats, donor contacts, inventory, property custody, fixed assets, both bank
+CSV mapping modes and the Accounting Packet manifest. Donor, merchant, payee,
+inventory and property samples declare SCLX 1.3. The Word manual and operating
+guide link to the reference.
 
-All samples match application exports or accepted test fixtures. The 27
-focused Maven tests passed with zero failures or skips. Sample payloads,
-relative links and the rendered Word manual hyperlink were checked. Full
-local clean verify and GitHub checks are pending at this checkpoint.
+Samples are based on application exports and accepted fixtures. The donor
+sample uses the payee format with fictional donor records. The documented
+donor, merchant, payee, inventory, custody and fixed-asset samples were
+previewed and committed to temporary test databases. Sample payloads, relative
+links, the ZIP bundle and the rendered Word manual hyperlink were checked.
+Local clean verify passed with 1,442 tests reported, 235 skipped and zero
+failures or errors. The 41 manual and exchange-fixture tests also passed on
+repeat with no skips. Draft [PR #461](https://github.com/benbaron/sca-jakarta-h2/pull/461)
+records the review. `active_head` identifies the published source checkpoint
+preceding this successor. GitHub verification for the final PR head is pending.
 
 To try the examples, open the reference and choose the matching import screen
 in a test company or database. Review the proposed records before saving. For

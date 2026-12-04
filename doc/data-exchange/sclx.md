@@ -270,7 +270,7 @@ Negative costs, salvage outside zero through acquisition cost, unsupported usefu
 
 ### 8.8 Inventory extension
 
-`extensions.scaJakartaH2.inventory` version 1 contains the selected company inventory items and factual movement history. Items and movements use intrinsic UUID portable identities, retain their authoritative account, fund, quantity, value, status, condition, transaction-provenance, timestamp, and notes fields, and are ordered by portable identity. Cross-company records and unresolved account, fund, item, or canonical transaction references are blocking export errors.
+`extensions.scaJakartaH2.inventory` contains the selected company's inventory items and movement history. Current exports write extension version 2 with weighted-average valuation fields. Import also accepts version 1. Items and movements use intrinsic UUID portable identities and retain account, fund, quantity, value, status, condition, transaction provenance, timestamps and notes. Cross-company records and unresolved account, fund, item or canonical transaction references block export. [Inventory extension fields](inventory-sclx.md) · [Sample SCLX file](samples/inventory.sclx)
 
 ### 8.9 Period-close extension
 

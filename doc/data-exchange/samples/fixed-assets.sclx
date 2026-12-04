@@ -1,0 +1,573 @@
+{
+  "format": "SCLX",
+  "version": "1.3",
+  "exportedAt": "1970-01-01T00:00:00Z",
+  "organization": {
+    "organizationId": "organization:DEFAULT",
+    "code": "DEFAULT",
+    "name": "Default Company",
+    "baseCurrency": "USD",
+    "fiscalYearStart": "1970-01-01"
+  },
+  "chartOfAccounts": [
+    {
+      "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1000",
+      "code": "1000",
+      "name": "1000",
+      "type": "BANK",
+      "subtype": null,
+      "increaseSide": "DEBIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": true
+    },
+    {
+      "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1500",
+      "code": "1500",
+      "name": "1500",
+      "type": "ASSET",
+      "subtype": null,
+      "increaseSide": "DEBIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": true
+    },
+    {
+      "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1600",
+      "code": "1600",
+      "name": "Equipment",
+      "type": "ASSET",
+      "subtype": "FIXED_ASSET",
+      "increaseSide": "DEBIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": true
+    },
+    {
+      "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1690",
+      "code": "1690",
+      "name": "Accumulated depreciation",
+      "type": "ASSET",
+      "subtype": null,
+      "increaseSide": "CREDIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": true
+    },
+    {
+      "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:3000",
+      "code": "3000",
+      "name": "3000",
+      "type": "EQUITY",
+      "subtype": null,
+      "increaseSide": "CREDIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": true
+    },
+    {
+      "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:4000",
+      "code": "4000",
+      "name": "4000",
+      "type": "INCOME",
+      "subtype": null,
+      "increaseSide": "CREDIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": true
+    },
+    {
+      "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:5000",
+      "code": "5000",
+      "name": "5000",
+      "type": "EXPENSE",
+      "subtype": null,
+      "increaseSide": "DEBIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": true
+    }
+  ],
+  "funds": [
+    {
+      "fundId": "fund:DEFAULT:DESIGNATED",
+      "code": "DESIGNATED",
+      "name": "DESIGNATED",
+      "type": "DESIGNATED",
+      "parentFundId": null,
+      "active": true,
+      "effectiveFrom": null,
+      "effectiveTo": null,
+      "restrictionText": null
+    },
+    {
+      "fundId": "fund:DEFAULT:GENERAL",
+      "code": "GENERAL",
+      "name": "GENERAL",
+      "type": "UNRESTRICTED",
+      "parentFundId": null,
+      "active": true,
+      "effectiveFrom": null,
+      "effectiveTo": null,
+      "restrictionText": null
+    }
+  ],
+  "budgets": [],
+  "transactions": [
+    {
+      "transactionId": "transaction:DEFAULT:0a86b1dc-399a-41e0-adef-7f4be98d0d48",
+      "transactionDate": "2026-01-01",
+      "description": "Opening resources",
+      "reference": null,
+      "status": "ENTERED",
+      "correctionType": null,
+      "correctionOfTransactionId": null,
+      "lines": [
+        {
+          "lineId": "transaction-line:transaction%3ADEFAULT%3A0a86b1dc-399a-41e0-adef-7f4be98d0d48:1",
+          "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1000",
+          "fundId": "fund:DEFAULT:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "200",
+          "credit": "0",
+          "memo": null
+        },
+        {
+          "lineId": "transaction-line:transaction%3ADEFAULT%3A0a86b1dc-399a-41e0-adef-7f4be98d0d48:2",
+          "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:4000",
+          "fundId": "fund:DEFAULT:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "0",
+          "credit": "200",
+          "memo": null
+        }
+      ]
+    },
+    {
+      "transactionId": "transaction:DEFAULT:79ca6ab1-0897-3453-a2cd-5c8184824675",
+      "transactionDate": "2026-04-01",
+      "description": "Asset acquisition: Purchased",
+      "reference": null,
+      "status": "ENTERED",
+      "correctionType": null,
+      "correctionOfTransactionId": null,
+      "lines": [
+        {
+          "lineId": "transaction-line:transaction%3ADEFAULT%3A79ca6ab1-0897-3453-a2cd-5c8184824675:1",
+          "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1000",
+          "fundId": "fund:DEFAULT:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "0",
+          "credit": "1000.12",
+          "memo": "Synthetic acquisition"
+        },
+        {
+          "lineId": "transaction-line:transaction%3ADEFAULT%3A79ca6ab1-0897-3453-a2cd-5c8184824675:2",
+          "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1600",
+          "fundId": "fund:DEFAULT:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "1000.12",
+          "credit": "0",
+          "memo": "Synthetic acquisition"
+        }
+      ]
+    },
+    {
+      "transactionId": "transaction:DEFAULT:a2a6fc9c-47f6-42dc-bc1f-8b3b4968ff5f",
+      "transactionDate": "2026-04-01",
+      "description": "Shared invoice",
+      "reference": null,
+      "status": "ENTERED",
+      "correctionType": null,
+      "correctionOfTransactionId": null,
+      "lines": [
+        {
+          "lineId": "transaction-line:transaction%3ADEFAULT%3Aa2a6fc9c-47f6-42dc-bc1f-8b3b4968ff5f:1",
+          "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1000",
+          "fundId": "fund:DEFAULT:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "0",
+          "credit": "1000",
+          "memo": null
+        },
+        {
+          "lineId": "transaction-line:transaction%3ADEFAULT%3Aa2a6fc9c-47f6-42dc-bc1f-8b3b4968ff5f:2",
+          "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1600",
+          "fundId": "fund:DEFAULT:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "1000",
+          "credit": "0",
+          "memo": null
+        }
+      ]
+    },
+    {
+      "transactionId": "transaction:DEFAULT:85585190-fa9a-4c54-a150-0ead2d7f6e66",
+      "transactionDate": "2026-05-01",
+      "description": "Depreciation: Purchased",
+      "reference": null,
+      "status": "ENTERED",
+      "correctionType": null,
+      "correctionOfTransactionId": null,
+      "lines": [
+        {
+          "lineId": "transaction-line:transaction%3ADEFAULT%3A85585190-fa9a-4c54-a150-0ead2d7f6e66:1",
+          "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1690",
+          "fundId": "fund:DEFAULT:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "0",
+          "credit": "16.67",
+          "memo": "Portable completed depreciation"
+        },
+        {
+          "lineId": "transaction-line:transaction%3ADEFAULT%3A85585190-fa9a-4c54-a150-0ead2d7f6e66:2",
+          "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:5000",
+          "fundId": "fund:DEFAULT:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "16.67",
+          "credit": "0",
+          "memo": "Portable completed depreciation"
+        }
+      ]
+    }
+  ],
+  "extensions": {
+    "version": 1,
+    "scaJakartaH2": {
+      "activeChartName": "Transfer test chart",
+      "activeChartVersion": "1",
+      "activities": [],
+      "assetAcquisitions": {
+        "assets": [
+          {
+            "assetId": "fixed-asset:DEFAULT:0f18ec7c-1eaf-469c-abc5-58719fc0da18",
+            "lineId": "transaction-line:transaction%3ADEFAULT%3Aa2a6fc9c-47f6-42dc-bc1f-8b3b4968ff5f:2",
+            "source": "EXISTING_ENTRY"
+          },
+          {
+            "assetId": "fixed-asset:DEFAULT:686b92c6-608f-4986-9a55-5f401c8658e6",
+            "lineId": "transaction-line:transaction%3ADEFAULT%3Aa2a6fc9c-47f6-42dc-bc1f-8b3b4968ff5f:2",
+            "source": "EXISTING_ENTRY"
+          },
+          {
+            "assetId": "fixed-asset:DEFAULT:7297c54f-0547-4f90-9cfe-359eab652a9c",
+            "source": "REGISTER_ONLY"
+          },
+          {
+            "assetId": "fixed-asset:DEFAULT:fdc85fc4-d252-4a88-9d88-4e24f6cede5c",
+            "lineId": "transaction-line:transaction%3ADEFAULT%3A79ca6ab1-0897-3453-a2cd-5c8184824675:2",
+            "source": "NEW_PURCHASE"
+          }
+        ],
+        "version": 1
+      },
+      "auditHistory": {
+        "events": [
+          {
+            "actionType": "TRANSACTION_ENTERED",
+            "actor": "system",
+            "afterValue": "id=1,date=2026-01-01,status=ENTERED,memo=Opening resources,payments=,merchantReceivables=,expenseFunctions=[],nmrItems=",
+            "auditEventId": "audit-event:DEFAULT:5d87292e-8315-4eca-905e-ca0ece258195",
+            "entityId": "1",
+            "entityType": "Txn",
+            "occurredAt": "2026-12-04T03:51:48.129685Z",
+            "summary": "transaction entered"
+          },
+          {
+            "actionType": "TRANSACTION_ENTERED",
+            "actor": "system",
+            "afterValue": "id=2,date=2026-04-01,status=ENTERED,memo=Asset acquisition: Purchased,payments=,merchantReceivables=,expenseFunctions=[],nmrItems=",
+            "auditEventId": "audit-event:DEFAULT:11b65a0f-2959-472e-b815-44b5bf696edf",
+            "entityId": "2",
+            "entityType": "Txn",
+            "occurredAt": "2026-12-04T03:51:48.140566Z",
+            "reason": "Fixed-asset bank acquisition",
+            "summary": "transaction entered"
+          },
+          {
+            "actionType": "FIXED_ASSET_ACQUISITION_ACCEPTED",
+            "actor": "system",
+            "afterValue": "{\"assetId\":\"fdc85fc4-d252-4a88-9d88-4e24f6cede5c\",\"name\":\"Purchased\",\"source\":\"NEW_PURCHASE\",\"cost\":\"1000.1200\",\"splitId\":3,\"transactionId\":\"79ca6ab1-0897-3453-a2cd-5c8184824675\"}",
+            "auditEventId": "audit-event:DEFAULT:fdc85fc4-d252-4a88-9d88-4e24f6cede5c",
+            "entityId": "1",
+            "entityType": "FixedAsset",
+            "occurredAt": "2026-12-04T03:51:48.141586Z",
+            "reason": "Fixed-asset acquisition v1 SHA-256: 4b9fddbd117f45efbb8bd00ce3cf4eef105c63f04fad7a8ebe7908ccc3de35e8",
+            "summary": "FIXED_ASSET_ACQUISITION_ACCEPTED: Purchased"
+          },
+          {
+            "actionType": "TRANSACTION_ENTERED",
+            "actor": "system",
+            "afterValue": "id=3,date=2026-04-01,status=ENTERED,memo=Shared invoice,payments=,merchantReceivables=,expenseFunctions=[],nmrItems=",
+            "auditEventId": "audit-event:DEFAULT:80fbb6c0-0c71-40bd-9999-6d5ce1d19176",
+            "entityId": "3",
+            "entityType": "Txn",
+            "occurredAt": "2026-12-04T03:51:48.145838Z",
+            "summary": "transaction entered"
+          },
+          {
+            "actionType": "FIXED_ASSET_ACQUISITION_ACCEPTED",
+            "actor": "system",
+            "afterValue": "{\"assetId\":\"686b92c6-608f-4986-9a55-5f401c8658e6\",\"name\":\"Invoice 600\",\"source\":\"EXISTING_ENTRY\",\"cost\":\"600.0000\",\"splitId\":5,\"transactionId\":\"a2a6fc9c-47f6-42dc-bc1f-8b3b4968ff5f\"}",
+            "auditEventId": "audit-event:DEFAULT:686b92c6-608f-4986-9a55-5f401c8658e6",
+            "entityId": "2",
+            "entityType": "FixedAsset",
+            "occurredAt": "2026-12-04T03:51:48.152420Z",
+            "reason": "Fixed-asset acquisition v1 SHA-256: a4cfe0c81bb1788b4a21904ac3fcec128366f87af6e681c4e599643b69c76ec0",
+            "summary": "FIXED_ASSET_ACQUISITION_ACCEPTED: Invoice 600"
+          },
+          {
+            "actionType": "FIXED_ASSET_ACQUISITION_ACCEPTED",
+            "actor": "system",
+            "afterValue": "{\"assetId\":\"0f18ec7c-1eaf-469c-abc5-58719fc0da18\",\"name\":\"Invoice 400\",\"source\":\"EXISTING_ENTRY\",\"cost\":\"400.0000\",\"splitId\":5,\"transactionId\":\"a2a6fc9c-47f6-42dc-bc1f-8b3b4968ff5f\"}",
+            "auditEventId": "audit-event:DEFAULT:0f18ec7c-1eaf-469c-abc5-58719fc0da18",
+            "entityId": "3",
+            "entityType": "FixedAsset",
+            "occurredAt": "2026-12-04T03:51:48.156616Z",
+            "reason": "Fixed-asset acquisition v1 SHA-256: 650cadf12b6e15b17ab9a9e7af7d47138f2b943514b17c51271a19c11ef487a6",
+            "summary": "FIXED_ASSET_ACQUISITION_ACCEPTED: Invoice 400"
+          },
+          {
+            "actionType": "FIXED_ASSET_ACQUISITION_ACCEPTED",
+            "actor": "system",
+            "afterValue": "{\"assetId\":\"7297c54f-0547-4f90-9cfe-359eab652a9c\",\"name\":\"Opening\",\"source\":\"REGISTER_ONLY\",\"cost\":\"800.0000\",\"splitId\":null,\"transactionId\":null}",
+            "auditEventId": "audit-event:DEFAULT:7297c54f-0547-4f90-9cfe-359eab652a9c",
+            "entityId": "4",
+            "entityType": "FixedAsset",
+            "occurredAt": "2026-12-04T03:51:48.159992Z",
+            "reason": "Fixed-asset acquisition v1 SHA-256: 0021976402a2beda557e8e3c36dfed96b190b6602c2414d6160e6478edcd87bf",
+            "summary": "FIXED_ASSET_ACQUISITION_ACCEPTED: Opening"
+          },
+          {
+            "actionType": "TRANSACTION_ENTERED",
+            "actor": "system",
+            "afterValue": "id=4,date=2026-05-01,status=ENTERED,memo=Depreciation: Purchased,payments=,merchantReceivables=,expenseFunctions=[],nmrItems=",
+            "auditEventId": "audit-event:DEFAULT:34d5dc20-1d17-4124-9711-1f42d2452cff",
+            "entityId": "4",
+            "entityType": "Txn",
+            "occurredAt": "2026-12-04T03:51:48.174358Z",
+            "reason": "Monthly fixed-asset depreciation",
+            "summary": "transaction entered"
+          }
+        ],
+        "version": 1
+      },
+      "bankConfiguration": {
+        "accounts": [],
+        "banks": []
+      },
+      "bankStatementFacts": {
+        "importBatches": [],
+        "issues": [],
+        "statementLines": [],
+        "transactionLineClearance": []
+      },
+      "budgetCategories": {
+        "categories": [],
+        "version": 1
+      },
+      "charts": {
+        "accounts": [
+          {
+            "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1000",
+            "chartId": "chart:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51"
+          },
+          {
+            "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1500",
+            "chartId": "chart:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51"
+          },
+          {
+            "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1600",
+            "chartId": "chart:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51"
+          },
+          {
+            "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1690",
+            "chartId": "chart:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51"
+          },
+          {
+            "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:3000",
+            "chartId": "chart:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51"
+          },
+          {
+            "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:4000",
+            "chartId": "chart:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51"
+          },
+          {
+            "accountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:5000",
+            "chartId": "chart:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51"
+          }
+        ],
+        "charts": [
+          {
+            "chartId": "chart:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51",
+            "chartVersion": "1",
+            "name": "Transfer test chart",
+            "selected": true,
+            "status": "ACTIVE"
+          }
+        ],
+        "version": 1
+      },
+      "counterparties": {
+        "counterparties": [],
+        "merchants": [],
+        "transactionLineMerchants": []
+      },
+      "fixedAssets": {
+        "assets": [
+          {
+            "accumulatedDepreciationAccountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1690",
+            "acquisitionCost": "400",
+            "acquisitionDate": "2026-04-01",
+            "assetAccountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1600",
+            "assetId": "fixed-asset:DEFAULT:0f18ec7c-1eaf-469c-abc5-58719fc0da18",
+            "createdAt": "2026-12-04T03:51:48.155986Z",
+            "depreciationExpenseAccountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:5000",
+            "depreciationMethod": "STRAIGHT_LINE",
+            "fundId": "fund:DEFAULT:GENERAL",
+            "name": "Invoice 400",
+            "notes": "Synthetic acquisition",
+            "openingAccumulatedDepreciation": "0",
+            "salvageValue": "0",
+            "status": "ACTIVE",
+            "updatedAt": "2026-12-04T03:51:48.156338Z",
+            "usefulLifeMonths": 60
+          },
+          {
+            "accumulatedDepreciationAccountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1690",
+            "acquisitionCost": "600",
+            "acquisitionDate": "2026-04-01",
+            "assetAccountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1600",
+            "assetId": "fixed-asset:DEFAULT:686b92c6-608f-4986-9a55-5f401c8658e6",
+            "createdAt": "2026-12-04T03:51:48.151711Z",
+            "depreciationExpenseAccountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:5000",
+            "depreciationMethod": "STRAIGHT_LINE",
+            "fundId": "fund:DEFAULT:GENERAL",
+            "name": "Invoice 600",
+            "notes": "Synthetic acquisition",
+            "openingAccumulatedDepreciation": "0",
+            "salvageValue": "0",
+            "status": "ACTIVE",
+            "updatedAt": "2026-12-04T03:51:48.152106Z",
+            "usefulLifeMonths": 60
+          },
+          {
+            "accumulatedDepreciationAccountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1690",
+            "acquisitionCost": "800",
+            "acquisitionDate": "2026-04-01",
+            "assetAccountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1600",
+            "assetId": "fixed-asset:DEFAULT:7297c54f-0547-4f90-9cfe-359eab652a9c",
+            "createdAt": "2026-12-04T03:51:48.158850Z",
+            "depreciationExpenseAccountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:5000",
+            "depreciationMethod": "STRAIGHT_LINE",
+            "fundId": "fund:DEFAULT:GENERAL",
+            "name": "Opening",
+            "notes": "Synthetic acquisition",
+            "openingAccumulatedDepreciation": "0",
+            "salvageValue": "0",
+            "status": "ACTIVE",
+            "updatedAt": "2026-12-04T03:51:48.159679Z",
+            "usefulLifeMonths": 60
+          },
+          {
+            "accumulatedDepreciationAccountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1690",
+            "acquisitionCost": "500",
+            "acquisitionDate": "2026-04-01",
+            "assetAccountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1600",
+            "assetId": "fixed-asset:DEFAULT:d81a4e97-0103-475d-bf61-457ccf519c17",
+            "createdAt": "2026-12-04T03:51:48.160531Z",
+            "depreciationExpenseAccountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:5000",
+            "depreciationMethod": "STRAIGHT_LINE",
+            "fundId": "fund:DEFAULT:GENERAL",
+            "name": "Legacy",
+            "notes": "Synthetic acquisition",
+            "openingAccumulatedDepreciation": "0",
+            "salvageValue": "0",
+            "status": "ACTIVE",
+            "updatedAt": "2026-12-04T03:51:48.160531Z",
+            "usefulLifeMonths": 60
+          },
+          {
+            "accumulatedDepreciationAccountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1690",
+            "acquisitionCost": "1000.12",
+            "acquisitionDate": "2026-04-01",
+            "assetAccountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:1600",
+            "assetId": "fixed-asset:DEFAULT:fdc85fc4-d252-4a88-9d88-4e24f6cede5c",
+            "createdAt": "2026-12-04T03:51:48.138366Z",
+            "depreciationExpenseAccountId": "chart-account:ed9fd810-dfd7-4ccd-a04f-b807fd71ac51:5000",
+            "depreciationMethod": "STRAIGHT_LINE",
+            "fundId": "fund:DEFAULT:GENERAL",
+            "name": "Purchased",
+            "notes": "Synthetic acquisition",
+            "openingAccumulatedDepreciation": "0",
+            "salvageValue": "0",
+            "status": "ACTIVE",
+            "updatedAt": "2026-12-04T03:51:48.141259Z",
+            "usefulLifeMonths": 60
+          }
+        ],
+        "depreciationRuns": [
+          {
+            "assetId": "fixed-asset:DEFAULT:fdc85fc4-d252-4a88-9d88-4e24f6cede5c",
+            "createdAt": "2026-12-04T03:51:48.174698Z",
+            "depreciationAmount": "16.67",
+            "depreciationRunId": "fixed-asset-depreciation-run:DEFAULT:2ec58096-408c-4637-8de9-b0ebc77d8c6f",
+            "notes": "Portable completed depreciation",
+            "runDate": "2026-05-01",
+            "transactionId": "transaction:DEFAULT:85585190-fa9a-4c54-a150-0ead2d7f6e66"
+          }
+        ],
+        "version": 1
+      },
+      "fundTransfers": {
+        "transfers": [],
+        "version": 1
+      },
+      "inventory": {
+        "items": [],
+        "movements": [],
+        "version": 2
+      },
+      "nmrPolicies": {
+        "version": 1,
+        "versions": []
+      },
+      "periodClose": {
+        "events": [],
+        "ranges": [],
+        "version": 1
+      },
+      "propertyCustody": {
+        "events": [],
+        "version": 1
+      },
+      "reconciliation": {
+        "matches": [],
+        "sessions": []
+      },
+      "supplementalDetails": []
+    }
+  }
+}
