@@ -1,0 +1,38 @@
+{
+  "format": "SCLX",
+  "version": "1.3",
+  "exportedAt": "2026-12-04T03:41:15.417463440Z",
+  "organization": {
+    "organizationId": "organization:SOURCE",
+    "code": "SOURCE",
+    "name": "SOURCE Company",
+    "baseCurrency": "USD",
+    "fiscalYearStart": "2026-01-01"
+  },
+  "chartOfAccounts": [],
+  "funds": [
+    {
+      "fundId": "fund:SOURCE:GENERAL",
+      "code": "GENERAL",
+      "name": "SOURCE General Fund",
+      "type": "UNRESTRICTED",
+      "parentFundId": null,
+      "active": true,
+      "effectiveFrom": null,
+      "effectiveTo": null,
+      "restrictionText": null
+    }
+  ],
+  "budgets": [],
+  "transactions": [],
+  "extensions": {
+    "version": 1,
+    "scaJakartaH2": {
+      "charts": {
+        "version": 1,
+        "charts": [],
+        "accounts": []
+      }
+    }
+  }
+}

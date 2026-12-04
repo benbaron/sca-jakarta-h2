@@ -1,17 +1,35 @@
 ---
-plan_version: 574
+plan_version: 575
 active_phase: P27
-active_slice: P27-C34
+active_slice: P27-C35
 active_status: VERIFYING
-active_branch: codex/P27-C34-opening-balances-review
-active_pull_request: 460
-active_head: 0157bb38
-next_action: "Inspect the clean Maven and exact-head GitHub checks for PR #460, then await owner review."
+active_branch: codex/P27-C35-json-format-reference
+active_pull_request: null
+active_head: null
+next_action: "Publish the verified documentation and samples for review, then record the PR and current CI status."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C34 Opening balance reviews in Company Setup and source workspaces
+### P27-C35 JSON file format reference
+
+The [JSON file format reference](data-exchange/json-file-formats.md) documents
+the current parsers and writers. It links 12 standalone samples covering native
+and legacy Chart of Accounts, full-company SCLX, six scoped workspace setup
+files, both bank CSV mapping modes and the Accounting Packet manifest. The
+Word manual and operating guide link to the reference.
+
+All samples match application exports or accepted test fixtures. The 27
+focused Maven tests passed with zero failures or skips. Sample payloads,
+relative links and the rendered Word manual hyperlink were checked. Full
+local clean verify and GitHub checks are pending at this checkpoint.
+
+To try the examples, open the reference and choose the matching import screen
+in a test company or database. Review the proposed records before saving. For
+the Accounting Packet manifest, compare the sample to the file in a newly
+exported report ZIP.
+
+### P27-C34 Opening balance reviews in Company Setup and source workspaces — merged in #460
 
 Place the combined cutoff review and one-time sign-off at the end of Company
 Setup. Existing companies can open it from the wizard's first page. Chart of

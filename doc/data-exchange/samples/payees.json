@@ -1,0 +1,41 @@
+{
+  "format": "SCLX",
+  "version": "1.3",
+  "exportedAt": "2026-12-04T03:41:16.147462614Z",
+  "organization": {
+    "organizationId": "organization:SOURCE",
+    "code": "SOURCE",
+    "name": "SOURCE Company",
+    "baseCurrency": "USD",
+    "fiscalYearStart": "2026-01-01"
+  },
+  "chartOfAccounts": [],
+  "funds": [],
+  "budgets": [],
+  "transactions": [],
+  "extensions": {
+    "version": 1,
+    "scaJakartaH2": {
+      "counterparties": {
+        "counterparties": [
+          {
+            "active": true,
+            "counterpartyId": "counterparty:SOURCE:157305a7-face-492f-887c-99d7ecc98738",
+            "displayName": "Payee",
+            "email": null,
+            "kind": "ORG",
+            "notes": null,
+            "phone": null
+          }
+        ],
+        "merchants": [],
+        "transactionLineMerchants": []
+      },
+      "charts": {
+        "version": 1,
+        "charts": [],
+        "accounts": []
+      }
+    }
+  }
+}

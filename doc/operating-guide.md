@@ -61,6 +61,8 @@ Choose **File -> Export Active Company to SCLX…** to write deterministic SCLX 
 
 Readers accept SCLX 1.0, 1.2 and 1.3; writers emit 1.3. SCLX is selected-company business-data interchange. It excludes credentials, UI preferences, schema internals, raw attachments and other companies. Keep a whole-database backup for complete recovery.
 
+Find the fields, import routes and sample files for SCLX, Chart of Accounts JSON, workspace setup JSON and bank CSV mapping profiles in the [JSON file format reference](data-exchange/json-file-formats.md).
+
 ## Database backup and recovery
 
 Open **Administration**, then its **Database Transfer** tab, or use the File menu.
