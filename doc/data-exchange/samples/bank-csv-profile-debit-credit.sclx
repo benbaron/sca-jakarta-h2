@@ -1,0 +1,45 @@
+{
+  "format": "SCLX",
+  "version": "1.3",
+  "exportedAt": "2026-12-04T00:00:00Z",
+  "organization": {
+    "organizationId": "organization:SAMPLE",
+    "code": "SAMPLE",
+    "name": "Fictional Sample Company",
+    "baseCurrency": "USD",
+    "fiscalYearStart": "2026-01-01"
+  },
+  "chartOfAccounts": [],
+  "funds": [],
+  "budgets": [],
+  "transactions": [],
+  "extensions": {
+    "version": 1,
+    "scaJakartaH2": {
+      "bankCsvMappingProfile": {
+        "version": 1,
+        "profile": {
+          "profileName": "Fictional Debit Credit CSV",
+          "delimiter": ",",
+          "encoding": "UTF-8",
+          "dateFormats": [
+            "MM/dd/yyyy"
+          ],
+          "amountMode": "DEBIT_CREDIT",
+          "debitCreditConvention": "CREDIT_MINUS_DEBIT_ASSET_ACCOUNT",
+          "fixedCurrency": "USD",
+          "fixedAccountId": "FICTIONAL-4321",
+          "columns": {
+            "postedDate": "Date",
+            "debit": "Debit",
+            "credit": "Credit",
+            "sourceTransactionId": "ID",
+            "payeeName": "Description",
+            "memo": "Details",
+            "checkNumber": "Check Number"
+          }
+        }
+      }
+    }
+  }
+}

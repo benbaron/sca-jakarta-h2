@@ -5,32 +5,38 @@ active_slice: P27-C35
 active_status: VERIFYING
 active_branch: codex/P27-C35-json-format-reference
 active_pull_request: 461
-active_head: 64360dc97db02d2b3956117e3a7ac4428c76b81e
+active_head: 30dd75ddfae95f64905ddefa3fc071dd295e493b
 next_action: "Check GitHub verification on the final PR #461 head and leave the draft for owner review."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C35 JSON file format reference
+### P27-C35 JSON file format reference and SCLX exchange defaults
 
 The [JSON file format reference](data-exchange/json-file-formats.md) documents
-the current parsers and writers. It links 16 standalone samples covering native
+the current parsers and writers. It links 18 standalone samples covering native
 and legacy Chart of Accounts, full-company SCLX, six scoped workspace setup
 formats, donor contacts, inventory, property custody, fixed assets, both bank
 CSV mapping modes and the Accounting Packet manifest. Donor, merchant, payee,
 inventory and property samples declare SCLX 1.3. The Word manual and operating
-guide link to the reference.
+guide link to the reference. The six workspace commands now use Import SCLX
+and Export SCLX with `.sclx` as the export suffix. Imports accept existing
+SCLX workspace files with a `.json` suffix. Bank CSV mapping profile imports
+accept the scoped SCLX 1.3 extension and legacy standalone profiles. Chart of
+Accounts retains its separate JSON compatibility commands.
 
 Samples are based on application exports and accepted fixtures. The donor
 sample uses the payee format with fictional donor records. The documented
 donor, merchant, payee, inventory, custody and fixed-asset samples were
 previewed and committed to temporary test databases. Sample payloads, relative
 links, the ZIP bundle and the rendered Word manual hyperlink were checked.
-Local clean verify passed with 1,442 tests reported, 235 skipped and zero
-failures or errors. The 41 manual and exchange-fixture tests also passed on
-repeat with no skips. Draft [PR #461](https://github.com/benbaron/sca-jakarta-h2/pull/461)
-records the review. `active_head` identifies the published source checkpoint
-preceding this successor. GitHub verification for the final PR head is pending.
+Before the convention change, local clean verify passed with 1,442 tests
+reported, 235 skipped and zero failures or errors. The 41 focused exchange
+and manual tests passed after the conversion, with zero skips. They cover
+both bank mapping modes and legacy file compatibility. Final clean verify
+and display test results are tracked in draft
+[PR #461](https://github.com/benbaron/sca-jakarta-h2/pull/461). `active_head`
+identifies the published source checkpoint preceding this successor.
 
 To try the examples, open the reference and choose the matching import screen
 in a test company or database. Review the proposed records before saving. For

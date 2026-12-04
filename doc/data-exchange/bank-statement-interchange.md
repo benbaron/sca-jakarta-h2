@@ -176,6 +176,8 @@ A reusable mapping profile stores only mapping rules and format metadata, not fi
 
 Profiles are company-scoped when they contain account identity. A profile preview MUST show the original row and normalized values before persistence.
 
+**Save CSV Profile…** accepts SCLX 1.3 files with a version-1 `bankCsvMappingProfile` application extension and earlier `SCA-BANK-CSV-PROFILE` 1.0 JSON files. The mapping is saved for the selected configured bank account. Use the separate statement CSV to review transactions with that mapping. [Profile fields and samples](json-file-formats.md#bank-csv-mapping-profile-sclx)
+
 ## 11. Normalized round-trip CSV
 
 Normalized export uses UTF-8 without BOM, comma delimiter, LF endings, RFC 4180 quoting, and this fixed header order:

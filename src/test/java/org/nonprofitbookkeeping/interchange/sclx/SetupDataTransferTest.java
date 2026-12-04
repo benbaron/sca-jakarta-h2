@@ -13,6 +13,8 @@ import org.nonprofitbookkeeping.service.AuthenticatedUserSession;
 import org.nonprofitbookkeeping.service.AuthorizationGuard;
 import org.nonprofitbookkeeping.service.ReservedSecurityRole;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Optional;
@@ -25,7 +27,7 @@ class SetupDataTransferTest
     @TempDir Path directory;
 
     @Test
-    void sixSectionsRoundTripWithoutHistoryOrProfileChanges()
+    void sixSectionsRoundTripWithoutHistoryOrProfileChanges() throws IOException
     {
         Path sourcePath = directory.resolve("source");
         Path targetPath = directory.resolve("target");
@@ -62,7 +64,7 @@ class SetupDataTransferTest
             var importer = transfer(target, "DEFAULT", targetPath);
             for (var section : SetupDataTransfer.Section.values())
             {
-                Path file = exporter.export(section, directory.resolve(section.name() + ".json"));
+                Path file = exporter.export(section, directory.resolve(section.name() + ".sclx"));
                 var review = importer.preview(section, file);
                 assertFalse(review.hasBlockingErrors(), () -> section + " " + review.operation().messages());
                 assertTrue(review.operation().counts().created() > 0, section::name);
@@ -72,7 +74,7 @@ class SetupDataTransferTest
                         section == SetupDataTransfer.Section.FUNDS ? SetupDataTransfer.Section.MERCHANTS
                                 : SetupDataTransfer.Section.FUNDS, file));
             }
-            Path bankFile = directory.resolve("BANKING.json");
+            Path bankFile = Files.copy(directory.resolve("BANKING.sclx"), directory.resolve("BANKING.json"));
             var localImporter = transfer(source, "DEFAULT", sourcePath);
             var localReview = localImporter.preview(SetupDataTransfer.Section.BANKING, bankFile);
             assertFalse(localReview.hasBlockingErrors(), () -> localReview.operation().messages().toString());

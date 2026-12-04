@@ -1635,7 +1635,7 @@ public class ImportPreviewPanel implements AppPanel
 		
 		chooseOpenFile("Save Bank CSV Mapping Profile",
 			new FileChooser.ExtensionFilter("Bank CSV Mapping Profile",
-				"*.json"))
+				"*.sclx", "*.json"))
 			.ifPresent(path -> saveBankCsvProfile(path, account));
 		
 	}

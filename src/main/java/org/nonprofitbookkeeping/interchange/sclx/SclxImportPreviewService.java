@@ -9,6 +9,7 @@ import org.nonprofitbookkeeping.interchange.InterchangeOperationCounts;
 import org.nonprofitbookkeeping.interchange.InterchangeOperationMode;
 import org.nonprofitbookkeeping.interchange.InterchangePreview;
 import org.nonprofitbookkeeping.interchange.InterchangeValidationMessage;
+import org.nonprofitbookkeeping.interchange.bank.BankCsvMappingProfileDefinition;
 import org.nonprofitbookkeeping.persistence.Jpa;
 import org.nonprofitbookkeeping.service.CompanyOwnershipIssueView;
 import org.nonprofitbookkeeping.service.CompanyOwnershipService;
@@ -1503,11 +1504,18 @@ public final class SclxImportPreviewService
                 if (!RECOGNIZED_EXTENSION_KEYS.contains(field) && nonEmpty(app.get(field)))
                 {
                     count++;
-                    messages.add(message(InterchangeMessageSeverity.WARNING,
-                            "SCLX_UNSUPPORTED_APPLICATION_EXTENSION",
-                            "$.extensions.scaJakartaH2." + field,
-                            "Unknown application extension " + field + " is not interpreted as canonical data.",
-                            false));
+                    String path = "$.extensions.scaJakartaH2." + field;
+                    if (BankCsvMappingProfileDefinition.SCLX_EXTENSION.equals(field))
+                    {
+                        messages.add(message(InterchangeMessageSeverity.ERROR, "SCLX_BANK_CSV_PROFILE_FILE", path,
+                                "Select a configured bank account and use Save CSV Profile to load this mapping.", true));
+                    }
+                    else
+                    {
+                        messages.add(message(InterchangeMessageSeverity.WARNING, "SCLX_UNSUPPORTED_APPLICATION_EXTENSION",
+                                path, "Unknown application extension " + field + " is not interpreted as canonical data.",
+                                false));
+                    }
                 }
             }
         }

@@ -27,6 +27,8 @@ Readers MUST accept versions `1.0`, `1.2`, and `1.3`. Unknown, missing, malforme
 
 Writers MUST emit SCLX `1.3`. Writers MUST NOT emit 1.0 or 1.2.
 
+Scoped exchanges also use the SCLX 1.3 envelope. Funds, Payees / Counterparties, Merchants, Banking, Events / Activities and Budget Categories expose their own import and export commands. Bank CSV mapping profiles carry a version-1 `bankCsvMappingProfile` application extension and load through **Save CSV Profile…** for the selected bank account. [Scoped file formats and examples](json-file-formats.md)
+
 ## 3. Active-company scope
 
 SCLX export represents exactly one selected active company. Export MUST fail before writing when any included record has no unambiguous ownership path to that company or references a record owned by another company.

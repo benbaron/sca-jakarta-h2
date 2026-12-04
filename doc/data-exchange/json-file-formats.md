@@ -7,17 +7,18 @@ Use this reference to identify an exchange file, choose the matching screen and 
 | [chart-of-accounts.json](samples/chart-of-accounts.json) | `format: "SCA-COA"`, `version: "1.0"` | **Chart of Accounts → Import Chart JSON / Export Chart JSON** |
 | [Legacy Chart of Accounts JSON](samples/chart-of-accounts-legacy.json) | Unversioned `chartOfAccounts` array | **Chart of Accounts → Import Chart JSON** |
 | [Full company SCLX](samples/sample-active-company.sclx) | `format: "SCLX"`, export version `"1.3"` | **File → Export Active Company to SCLX** and **Import → Preview SCLX…**. The Import chooser also accepts `.json` for SCLX content. |
-| [funds.json](samples/funds.json) | SCLX with a `funds` payload | **Funds → Import JSON / Export JSON** |
-| [payees.sclx](samples/payees.sclx) | SCLX with a `counterparties.counterparties` payload in the application extensions | **Payees / Counterparties → Import JSON / Export JSON** |
-| [donors.sclx](samples/donors.sclx) | SCLX with individual and organizational donor contacts in `counterparties.counterparties` | **Payees / Counterparties → Import JSON / Export JSON** |
-| [merchants.sclx](samples/merchants.sclx) | SCLX with a `counterparties.merchants` payload in the application extensions | **Merchants → Import JSON / Export JSON** |
-| [banking.json](samples/banking.json) | SCLX with `bankConfiguration` and chart data | **Banking → Import JSON / Export JSON** |
-| [events.json](samples/events.json) | SCLX with an `activities` payload in the application extensions | **Events / Activities → Import JSON / Export JSON** |
-| [budget-categories.json](samples/budget-categories.json) | SCLX with a `budgetCategories` payload in the application extensions | **Budget Categories → Import JSON / Export JSON** |
+| [funds.sclx](samples/funds.sclx) | SCLX with a `funds` payload | **Funds → Import SCLX / Export SCLX** |
+| [payees.sclx](samples/payees.sclx) | SCLX with a `counterparties.counterparties` payload in the application extensions | **Payees / Counterparties → Import SCLX / Export SCLX** |
+| [donors.sclx](samples/donors.sclx) | SCLX with individual and organizational donor contacts in `counterparties.counterparties` | **Payees / Counterparties → Import SCLX / Export SCLX** |
+| [merchants.sclx](samples/merchants.sclx) | SCLX with a `counterparties.merchants` payload in the application extensions | **Merchants → Import SCLX / Export SCLX** |
+| [banking.sclx](samples/banking.sclx) | SCLX with `bankConfiguration` and chart data | **Banking → Import SCLX / Export SCLX** |
+| [events.sclx](samples/events.sclx) | SCLX with an `activities` payload in the application extensions | **Events / Activities → Import SCLX / Export SCLX** |
+| [budget-categories.sclx](samples/budget-categories.sclx) | SCLX with a `budgetCategories` payload in the application extensions | **Budget Categories → Import SCLX / Export SCLX** |
 | [inventory.sclx](samples/inventory.sclx) | SCLX with an `inventory` extension | **File → Export Active Company to SCLX** and **Import → Preview SCLX…** |
 | [property-custody.sclx](samples/property-custody.sclx) | SCLX with a `propertyCustody` extension and its inventory subjects | **File → Export Active Company to SCLX** and **Import → Preview SCLX…** |
 | [fixed-assets.sclx](samples/fixed-assets.sclx) | SCLX with `fixedAssets` and `assetAcquisitions` extensions | **File → Export Active Company to SCLX** and **Import → Preview SCLX…** |
-| Bank CSV mapping profiles ([signed amount](samples/bank-csv-profile-signed.json), [debit and credit](samples/bank-csv-profile-debit-credit.json)) | `format: "SCA-BANK-CSV-PROFILE"`, `version: "1.0"` | **Import → Save CSV Profile…** loads the mapping for the selected bank account. |
+| Bank CSV mapping profiles ([signed amount](samples/bank-csv-profile-signed.sclx), [debit and credit](samples/bank-csv-profile-debit-credit.sclx)) | SCLX with a `bankCsvMappingProfile` extension | **Import → Save CSV Profile…** loads the mapping for the selected bank account. |
+| Legacy bank CSV mapping profiles ([signed amount](samples/bank-csv-profile-signed.json), [debit and credit](samples/bank-csv-profile-debit-credit.json)) | `format: "SCA-BANK-CSV-PROFILE"`, `version: "1.0"` | **Import → Save CSV Profile…** also accepts the earlier format. |
 | [Accounting Packet manifest](samples/manifest.json) | `packetVersion: "accounting-4"` | **Report Library → Export Accounting Packet (all funds/events)** includes this metadata in the ZIP. |
 
 The guided Company Setup pages link to the same workspace import and export actions. Preview a file in its owning workspace, review the destination company and then confirm the import. Editing or renaming a file does not change its format identifier. Whole-database backups and bank statement files use their own formats. [Database transfer](database-transfer.md) · [Bank statement formats](bank-statement-interchange.md)
@@ -59,17 +60,17 @@ Application extensions describe activities, parties, supplemental items, bank co
 
 The full company sample has active and retired charts that both contain account `1000`. Each has its own `accountId`, which matches its chart membership and the corresponding transaction or bank links.
 
-## Workspace setup JSON
+## Workspace setup SCLX
 
-The six setup formats share the SCLX 1.3 envelope shown in the downloadable sample files. The workspace chooser accepts both `.json` and `.sclx` filenames. Each contains one workspace's master data. The importer checks selected section membership and shape, and **Import reviewed records** commits the checked file to the current company while preserving its company profile. Use the corresponding workspace to import the file. `budgets` and `transactions` are empty for all six, and `funds` contains records only in a Funds export. For the five nonbanking formats, `chartOfAccounts` and both arrays in `extensions.scaJakartaH2.charts` are empty. [Section writer and reader](../../src/main/java/org/nonprofitbookkeeping/interchange/sclx/SetupDataTransfer.java)
+The six setup formats share the SCLX 1.3 envelope shown in the downloadable sample files. Workspace exports use `.sclx`. The import chooser also accepts earlier workspace files with a `.json` suffix when they contain the same SCLX payload. Each contains one workspace's master data. The importer checks selected section membership and shape, and **Import reviewed records** commits the checked file to the current company while preserving its company profile. Use the corresponding workspace to import the file. `budgets` and `transactions` are empty for all six, and `funds` contains records only in a Funds export. For the five nonbanking formats, `chartOfAccounts` and both arrays in `extensions.scaJakartaH2.charts` are empty. [Section writer and reader](../../src/main/java/org/nonprofitbookkeeping/interchange/sclx/SetupDataTransfer.java)
 
-### Funds `funds.json`
+### Funds `funds.sclx`
 
 Data is in the top-level `funds` array. `fundId` is the portable identity and `parentFundId` refers to another included fund. Fund `type` is `UNRESTRICTED`, `TEMP_RESTRICTED`, `PERM_RESTRICTED`, `DESIGNATED`, `EVENT` or `OTHER`. `active` is boolean. `parentFundId`, `effectiveFrom`, `effectiveTo` and `restrictionText` can be `null`. [Fund types](../../src/main/java/org/nonprofitbookkeeping/model/FundType.java)
 
 ### Payees and counterparties `payees.sclx`
 
-Records are in `extensions.scaJakartaH2.counterparties.counterparties`. Each has a portable `counterpartyId`, `displayName`, boolean `active`, and `kind` of `PERSON`, `ORG` or `OTHER`. `email`, `phone` and `notes` are optional text values. The sibling `merchants` and `transactionLineMerchants` arrays are empty. The workspace export suggests the name `payees.json` for the same SCLX payload. [Party extension](sclx.md#82-counterparties-and-merchants-extension)
+Records are in `extensions.scaJakartaH2.counterparties.counterparties`. Each has a portable `counterpartyId`, `displayName`, boolean `active`, and `kind` of `PERSON`, `ORG` or `OTHER`. `email`, `phone` and `notes` are optional text values. The sibling `merchants` and `transactionLineMerchants` arrays are empty. [Party extension](sclx.md#82-counterparties-and-merchants-extension)
 
 ### Donors `donors.sclx`
 
@@ -77,9 +78,9 @@ Store donor contacts in **Payees / Counterparties** using `kind: "PERSON"` for a
 
 ### Merchants `merchants.sclx`
 
-Records are in `extensions.scaJakartaH2.counterparties.merchants`. Each has a `merchantId`, `name`, boolean `active` and nullable `notes`. The sibling `counterparties` and `transactionLineMerchants` arrays are empty. The workspace export suggests the name `merchants.json` for the same SCLX payload. Transaction-to-merchant links travel with full-company SCLX. [Party extension](sclx.md#82-counterparties-and-merchants-extension)
+Records are in `extensions.scaJakartaH2.counterparties.merchants`. Each has a `merchantId`, `name`, boolean `active` and nullable `notes`. The sibling `counterparties` and `transactionLineMerchants` arrays are empty. Transaction-to-merchant links travel with full-company SCLX. [Party extension](sclx.md#82-counterparties-and-merchants-extension)
 
-### Banking `banking.json`
+### Banking `banking.sclx`
 
 `extensions.scaJakartaH2.bankConfiguration` contains `banks` and `accounts` arrays. For each configured account, `bankId` refers to an included bank when populated. `ledgerAccountId` refers to `chartOfAccounts[].accountId`. Chart membership and any necessary parent ledger accounts travel with those links. The configured account's `openingBalance` is a separate value from the linked ledger account's `openingBalance`. Statements, their imports, and reconciliations use separate banking workflows or the full SCLX file. [Bank configuration contract](sclx.md#84-bank-configuration-extension) · [Chart membership rules](../P27-C8-sclx-all-charts.md)
 
@@ -90,11 +91,11 @@ Records are in `extensions.scaJakartaH2.counterparties.merchants`. Each has a `m
 | Bank's linked ledger account | SCLX chart account fields | For a bank ledger account, `type` is `BANK`. `parentAccountId` is the portable identity of the parent when one is present. |
 | `extensions.scaJakartaH2.charts` | `version: 1`, `charts`, `accounts` | Chart row fields are `chartId`, `name`, `chartVersion`, `status`, `selected`. Membership rows have `accountId` and `chartId`. `activeChartName` and `activeChartVersion` accompany the selected chart when retained. |
 
-### Events and activities `events.json`
+### Events and activities `events.sclx`
 
 Records are in `extensions.scaJakartaH2.activities`. Each has `activityId`, `code`, `name` and boolean `active`. Journal assignments and event accounting history belong to the full company exchange. [Activities extension](sclx.md#81-activities-extension)
 
-### Budget categories `budget-categories.json`
+### Budget categories `budget-categories.sclx`
 
 `extensions.scaJakartaH2.budgetCategories` contains integer `version: 1` and a `categories` array. Every record includes `categoryId`, `code`, `name`, boolean `active`, `effectiveFrom`, `effectiveTo`, `description`, `createdAt` and `updatedAt`. Effective dates and description may be `null`. Codes are unique within a company without regard to case. Plans and budget lines travel through full-company SCLX. [Budget category master contract](sclx.md#p27-s4d2-complete-category-masters)
 
@@ -136,13 +137,12 @@ Version 2 uses `MOVING_WEIGHTED_AVERAGE`, with `CAPITALIZED_INVENTORY` or `EXPEN
 
 [Acquisition provenance contract](sclx.md#p26-s1-asset-acquisition-provenance)
 
-## Bank CSV mapping profile JSON
+## Bank CSV mapping profile SCLX
 
-The profile is a UTF-8 JSON document describing another file's CSV headers and parsing rules. **Save CSV Profile** reads it into the database for the selected company and configured bank account. Use the saved profile when choosing **Preview Mapped Bank CSV**. Create and keep the profile JSON separately if you want to reuse it. The profile action loads the mapping, and the mapped bank preview reads the statement rows from the separately selected CSV. [Mapped bank statement workflow](bank-statement-interchange.md#10-mapped-source-csv)
+The profile describes a separate bank CSV file’s headers and parsing rules. Choose the target configured bank account in Import, load the profile with **Save CSV Profile…**, then use it with **Preview Mapped Bank CSV…**. The populated extension is `extensions.scaJakartaH2.bankCsvMappingProfile`. Both `extensions.version` and `bankCsvMappingProfile.version` are the integer `1`. Put the mapping fields in the `profile` object. Leave any `chartOfAccounts`, `funds`, `budgets` and `transactions` arrays empty. The selected bank account determines where the app saves the mapping. [Mapped bank statement workflow](bank-statement-interchange.md#10-mapped-source-csv)
 
 | Field | Type and rule |
 |---|---|
-| `format`, `version` | Required strings `SCA-BANK-CSV-PROFILE` and `1.0`. |
 | `profileName` | Required nonblank string up to 160 characters. A name and version identify a saved profile for that bank account. |
 | `delimiter` | Required string. Use comma (`,`), semicolon (`;`), vertical bar (`\|`) or `TAB`. The spelling `"\\t"` is also accepted for tab. |
 | `encoding` | Required `UTF-8`, `US-ASCII` or `WINDOWS-1252`. This field describes the CSV encoding. |
@@ -155,7 +155,7 @@ The profile is a UTF-8 JSON document describing another file's CSV headers and p
 
 Supply `postedDate` or `transactionDate`. For `SIGNED_AMOUNT`, supply `amount` with deposits positive and withdrawals negative. For `DEBIT_CREDIT`, supply both `debit` and `credit` column names. Available optional mappings are `sourceTransactionId`, `transactionType`, `payeeName`, `memo`, `checkNumber` and `reference`. Map `currency` and `accountId` if their constants are absent. The profile rejects unknown keys and multiple mappings to the same normalized header. A statement import uses one account and one currency. [Profile parser](../../src/main/java/org/nonprofitbookkeeping/interchange/bank/BankCsvMappingProfileDefinition.java) · [CSV parser](../../src/main/java/org/nonprofitbookkeeping/interchange/bank/BankCsvParser.java)
 
-The signed amount sample gets the account and currency from CSV columns. The debit and credit sample supplies fixed values for both.
+The signed amount sample gets the account and currency from CSV columns. The debit and credit sample supplies fixed values for both. Earlier standalone files put the same mapping fields at the top level alongside `"format": "SCA-BANK-CSV-PROFILE"` and `"version": "1.0"`. **Save CSV Profile…** reads both forms.
 
 ## Accounting Packet `manifest.json`
 
