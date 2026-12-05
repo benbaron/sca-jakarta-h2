@@ -1,0 +1,156 @@
+{
+  "packetVersion": "accounting-4",
+  "applicationVersion": "development (version metadata unavailable)",
+  "companyCode": "DEFAULT",
+  "companyName": "Default Company",
+  "periodStart": "2026-01-01",
+  "periodEndInclusive": "2026-11-01",
+  "balanceCutoff": "2026-11-01",
+  "scope": "All funds and all events; selected Report Library filters do not apply",
+  "createdAt": "2026-12-04T03:52:36.821849816Z",
+  "snapshotSha256": "7b3dffb365a8176bc171b2b1a27b2f067eb6b5f9d70b1213a347fe808431bfb3",
+  "dataRevision": "1f83742d1f82fcef505f8695fae4579ba7161251e5227470cc549d598fb2d233",
+  "automatedReadiness": "Blocked",
+  "readinessBlockers": 7,
+  "readinessWarnings": 5,
+  "readinessBasis": "Automated snapshot observations only; external evidence not independently verified; recorded self-attestations remain separate facts; no close authorization",
+  "recordedReviewBasis": "Exact-period factual self-attestations recorded by captured snapshot; historical content revision, external documents not independently verified; no close authorization",
+  "status": "INCOMPLETE — accounting packet has exceptions; no close-readiness certification",
+  "omittedSections": [],
+  "exceptions": [
+    {
+      "severity": "WARNING",
+      "area": "Ledger",
+      "reference": "1",
+      "detail": "No Event recorded; no tag inferred."
+    },
+    {
+      "severity": "WARNING",
+      "area": "Ledger",
+      "reference": "2",
+      "detail": "No Event recorded; no tag inferred."
+    },
+    {
+      "severity": "WARNING",
+      "area": "Ledger",
+      "reference": "3",
+      "detail": "No Event recorded; no tag inferred."
+    },
+    {
+      "severity": "WARNING",
+      "area": "Ledger",
+      "reference": "4",
+      "detail": "No Event recorded; no tag inferred."
+    },
+    {
+      "severity": "WARNING",
+      "area": "Reconciliation",
+      "reference": "",
+      "detail": "2 bank line(s) remain outstanding through cutoff; inspect instruments and statement timing."
+    },
+    {
+      "severity": "BLOCKER",
+      "area": "Bank",
+      "reference": "1",
+      "detail": "BANK ledger account lacks a configured bank baseline."
+    },
+    {
+      "severity": "BLOCKER",
+      "area": "Reconciliation",
+      "reference": "",
+      "detail": "No recorded reconciliation session through cutoff."
+    },
+    {
+      "severity": "BLOCKER",
+      "area": "Configured bank openings",
+      "reference": "",
+      "detail": "Ledger/configured baselines are compared once; 1 uncleared canonical item(s) remain individually listed."
+    },
+    {
+      "severity": "BLOCKER",
+      "area": "Orphan control balances",
+      "reference": "",
+      "detail": "1 nonzero control balance(s) lack an owning record."
+    },
+    {
+      "severity": "BLOCKER",
+      "area": "Budget",
+      "reference": "2026",
+      "detail": "No active plan at snapshot; comparison unavailable rather than zero budget."
+    },
+    {
+      "severity": "BLOCKER",
+      "area": "Trial Balance",
+      "reference": "",
+      "detail": "Debits minus credits: -10.0000"
+    },
+    {
+      "severity": "BLOCKER",
+      "area": "Balance Sheet",
+      "reference": "",
+      "detail": "Assets minus liabilities and net assets: -10.0000"
+    }
+  ],
+  "ledgerCapacity": 1000000,
+  "assetInventoryCustodyCapacity": 4999,
+  "budgetBasis": "Active version at captured snapshot, explicitly identified; canonical fiscal YTD through cutoff, not prorated; all retained versions and lines included",
+  "bankMetadataBasis": "Recorded reconciliation/check metadata at snapshot; cleared-through-cutoff uses recorded clearing dates, not age or cancellation",
+  "precision": "Exact decimal strings; no additional presentation rounding; XLSX amounts are text",
+  "csvSafety": "Text beginning with =, +, -, @, tab or carriage return is prefixed with an apostrophe; numeric amounts remain exact",
+  "sections": [
+    "Trial Balance",
+    "Balance Sheet",
+    "Income Statement",
+    "Functional Expenses",
+    "General Ledger",
+    "Bank Activity",
+    "Outstanding Bank Items",
+    "Bank Configuration",
+    "Reconciliation Sessions",
+    "Reconciliation Differences",
+    "Reconciled Statement Lines",
+    "Reconciled Ledger Lines",
+    "Check Exceptions",
+    "Schedule RECEIVABLE",
+    "Schedule PAYABLE",
+    "Schedule PREPAID_EXPENSE",
+    "Schedule DEFERRED_REVENUE",
+    "Schedule OTHER_ASSET",
+    "Schedule OTHER_LIABILITY",
+    "Schedule Openings",
+    "Schedule Controls",
+    "Schedule Gaps",
+    "Schedule Movements",
+    "Schedule Period Balances",
+    "NMR Summaries",
+    "NMR Movements",
+    "NMR Controls",
+    "NMR Opening Controls",
+    "NMR Legacy Flags",
+    "NMR Opening Legacy Flags",
+    "Merchant Summaries",
+    "Merchant Movements",
+    "Fixed Assets",
+    "Depreciation",
+    "Inventory and Supplies",
+    "Inventory Movements",
+    "Property Custody",
+    "Asset Acquisition Links",
+    "Asset Controls",
+    "Depreciation Controls",
+    "Inventory Controls",
+    "Inventory Movement Controls",
+    "Opening Controls",
+    "Orphan Controls",
+    "Budget Versions",
+    "Budget Lines",
+    "Budget vs Actual",
+    "Fund Transfers",
+    "Exceptions and Notes",
+    "Readiness Findings",
+    "Review Attestations",
+    "Review References",
+    "Recorded Review Findings",
+    "Review Exception Reasons"
+  ]
+}

@@ -1,0 +1,336 @@
+{
+  "format": "SCLX",
+  "version": "1.3",
+  "exportedAt": "2026-11-01T00:00:00Z",
+  "organization": {
+    "organizationId": "organization:DEFAULT",
+    "code": "DEFAULT",
+    "name": "Default Company",
+    "baseCurrency": "USD",
+    "fiscalYearStart": "2026-01-01"
+  },
+  "chartOfAccounts": [
+    {
+      "accountId": "chart-account:39953899-71fc-488e-9048-65461224e9e7:1000",
+      "code": "1000",
+      "name": "1000",
+      "type": "BANK",
+      "subtype": null,
+      "increaseSide": "DEBIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": true
+    },
+    {
+      "accountId": "chart-account:39953899-71fc-488e-9048-65461224e9e7:1500",
+      "code": "1500",
+      "name": "1500",
+      "type": "ASSET",
+      "subtype": null,
+      "increaseSide": "DEBIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": true
+    },
+    {
+      "accountId": "chart-account:39953899-71fc-488e-9048-65461224e9e7:3000",
+      "code": "3000",
+      "name": "3000",
+      "type": "EQUITY",
+      "subtype": null,
+      "increaseSide": "CREDIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": true
+    },
+    {
+      "accountId": "chart-account:39953899-71fc-488e-9048-65461224e9e7:4000",
+      "code": "4000",
+      "name": "4000",
+      "type": "INCOME",
+      "subtype": null,
+      "increaseSide": "CREDIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": true
+    },
+    {
+      "accountId": "chart-account:39953899-71fc-488e-9048-65461224e9e7:5000",
+      "code": "5000",
+      "name": "5000",
+      "type": "EXPENSE",
+      "subtype": null,
+      "increaseSide": "DEBIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": true
+    },
+    {
+      "accountId": "chart-account:98523311-3246-4915-8b4c-d000ceaaff15:1000",
+      "code": "1000",
+      "name": "Historical checking",
+      "type": "BANK",
+      "subtype": null,
+      "increaseSide": "DEBIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": false
+    }
+  ],
+  "funds": [
+    {
+      "fundId": "fund:DEFAULT:DESIGNATED",
+      "code": "DESIGNATED",
+      "name": "DESIGNATED",
+      "type": "DESIGNATED",
+      "parentFundId": null,
+      "active": true,
+      "effectiveFrom": null,
+      "effectiveTo": null,
+      "restrictionText": null
+    },
+    {
+      "fundId": "fund:DEFAULT:GENERAL",
+      "code": "GENERAL",
+      "name": "GENERAL",
+      "type": "UNRESTRICTED",
+      "parentFundId": null,
+      "active": true,
+      "effectiveFrom": null,
+      "effectiveTo": null,
+      "restrictionText": null
+    }
+  ],
+  "budgets": [],
+  "transactions": [
+    {
+      "transactionId": "transaction:DEFAULT:9d48abcf-5244-4746-8993-7fa82d231541",
+      "transactionDate": "2026-01-01",
+      "description": "History on retired chart",
+      "reference": null,
+      "status": "ENTERED",
+      "correctionType": null,
+      "correctionOfTransactionId": null,
+      "lines": [
+        {
+          "lineId": "transaction-line:transaction%3ADEFAULT%3A9d48abcf-5244-4746-8993-7fa82d231541:1",
+          "accountId": "chart-account:98523311-3246-4915-8b4c-d000ceaaff15:1000",
+          "fundId": "fund:DEFAULT:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "10",
+          "credit": "0",
+          "memo": null
+        },
+        {
+          "lineId": "transaction-line:transaction%3ADEFAULT%3A9d48abcf-5244-4746-8993-7fa82d231541:2",
+          "accountId": "chart-account:39953899-71fc-488e-9048-65461224e9e7:4000",
+          "fundId": "fund:DEFAULT:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "0",
+          "credit": "10",
+          "memo": null
+        }
+      ]
+    },
+    {
+      "transactionId": "transaction:DEFAULT:f87bd013-1364-4c97-bcb9-9f01852f6d5f",
+      "transactionDate": "2026-01-01",
+      "description": "Opening resources",
+      "reference": null,
+      "status": "ENTERED",
+      "correctionType": null,
+      "correctionOfTransactionId": null,
+      "lines": [
+        {
+          "lineId": "transaction-line:transaction%3ADEFAULT%3Af87bd013-1364-4c97-bcb9-9f01852f6d5f:1",
+          "accountId": "chart-account:39953899-71fc-488e-9048-65461224e9e7:1000",
+          "fundId": "fund:DEFAULT:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "200",
+          "credit": "0",
+          "memo": null
+        },
+        {
+          "lineId": "transaction-line:transaction%3ADEFAULT%3Af87bd013-1364-4c97-bcb9-9f01852f6d5f:2",
+          "accountId": "chart-account:39953899-71fc-488e-9048-65461224e9e7:4000",
+          "fundId": "fund:DEFAULT:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "0",
+          "credit": "200",
+          "memo": null
+        }
+      ]
+    }
+  ],
+  "extensions": {
+    "version": 1,
+    "scaJakartaH2": {
+      "activeChartName": "Transfer test chart",
+      "activeChartVersion": "1",
+      "activities": [],
+      "auditHistory": {
+        "events": [
+          {
+            "actionType": "TRANSACTION_ENTERED",
+            "actor": "system",
+            "afterValue": "id=1,date=2026-01-01,status=ENTERED,memo=Opening resources,payments=,merchantReceivables=,expenseFunctions=[],nmrItems=",
+            "auditEventId": "audit-event:DEFAULT:de4f1074-f0fe-45b6-b6f1-b02389b2a5aa",
+            "entityId": "1",
+            "entityType": "Txn",
+            "occurredAt": "2026-12-04T03:42:37.550581Z",
+            "summary": "transaction entered"
+          },
+          {
+            "actionType": "TRANSACTION_ENTERED",
+            "actor": "system",
+            "afterValue": "id=2,date=2026-01-01,status=ENTERED,memo=History on retired chart,payments=,merchantReceivables=,expenseFunctions=[],nmrItems=",
+            "auditEventId": "audit-event:DEFAULT:0fbb83e1-ee03-4c87-a801-ecc1c93215d7",
+            "entityId": "2",
+            "entityType": "Txn",
+            "occurredAt": "2026-12-04T03:42:37.631790Z",
+            "summary": "transaction entered"
+          }
+        ],
+        "version": 1
+      },
+      "bankConfiguration": {
+        "accounts": [
+          {
+            "accountType": null,
+            "active": true,
+            "bankAccountId": "bank-account:DEFAULT:cc4d13e5-8f74-4f83-9b60-a0a930f256da",
+            "bankId": null,
+            "institutionName": null,
+            "lastFour": null,
+            "ledgerAccountId": "chart-account:98523311-3246-4915-8b4c-d000ceaaff15:1000",
+            "maskedAccountNumber": null,
+            "name": "Historical checking",
+            "nickname": null,
+            "notes": null,
+            "ofxAccountId": null,
+            "ofxBankId": null,
+            "openingBalance": "0",
+            "openingDate": null,
+            "statementImportFormat": null
+          }
+        ],
+        "banks": []
+      },
+      "bankStatementFacts": {
+        "importBatches": [],
+        "issues": [],
+        "statementLines": [],
+        "transactionLineClearance": []
+      },
+      "budgetCategories": {
+        "categories": [],
+        "version": 1
+      },
+      "charts": {
+        "accounts": [
+          {
+            "accountId": "chart-account:39953899-71fc-488e-9048-65461224e9e7:1000",
+            "chartId": "chart:39953899-71fc-488e-9048-65461224e9e7"
+          },
+          {
+            "accountId": "chart-account:39953899-71fc-488e-9048-65461224e9e7:1500",
+            "chartId": "chart:39953899-71fc-488e-9048-65461224e9e7"
+          },
+          {
+            "accountId": "chart-account:39953899-71fc-488e-9048-65461224e9e7:3000",
+            "chartId": "chart:39953899-71fc-488e-9048-65461224e9e7"
+          },
+          {
+            "accountId": "chart-account:39953899-71fc-488e-9048-65461224e9e7:4000",
+            "chartId": "chart:39953899-71fc-488e-9048-65461224e9e7"
+          },
+          {
+            "accountId": "chart-account:39953899-71fc-488e-9048-65461224e9e7:5000",
+            "chartId": "chart:39953899-71fc-488e-9048-65461224e9e7"
+          },
+          {
+            "accountId": "chart-account:98523311-3246-4915-8b4c-d000ceaaff15:1000",
+            "chartId": "chart:98523311-3246-4915-8b4c-d000ceaaff15"
+          }
+        ],
+        "charts": [
+          {
+            "chartId": "chart:8ecf8b15-e7c3-4e97-99ac-903cce2ea150",
+            "chartVersion": "1",
+            "name": "Unused draft",
+            "selected": false,
+            "status": "DRAFT"
+          },
+          {
+            "chartId": "chart:98523311-3246-4915-8b4c-d000ceaaff15",
+            "chartVersion": "1",
+            "name": "Retired chart",
+            "selected": false,
+            "status": "RETIRED"
+          },
+          {
+            "chartId": "chart:39953899-71fc-488e-9048-65461224e9e7",
+            "chartVersion": "1",
+            "name": "Transfer test chart",
+            "selected": true,
+            "status": "ACTIVE"
+          }
+        ],
+        "version": 1
+      },
+      "counterparties": {
+        "counterparties": [],
+        "merchants": [],
+        "transactionLineMerchants": []
+      },
+      "fixedAssets": {
+        "assets": [],
+        "depreciationRuns": [],
+        "version": 1
+      },
+      "fundTransfers": {
+        "transfers": [],
+        "version": 1
+      },
+      "inventory": {
+        "items": [],
+        "movements": [],
+        "version": 2
+      },
+      "nmrPolicies": {
+        "version": 1,
+        "versions": []
+      },
+      "periodClose": {
+        "events": [],
+        "ranges": [],
+        "version": 1
+      },
+      "propertyCustody": {
+        "events": [],
+        "version": 1
+      },
+      "reconciliation": {
+        "matches": [],
+        "sessions": []
+      },
+      "supplementalDetails": []
+    }
+  }
+}

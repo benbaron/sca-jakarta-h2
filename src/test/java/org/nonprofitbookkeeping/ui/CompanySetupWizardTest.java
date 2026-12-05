@@ -270,8 +270,8 @@ class CompanySetupWizardTest
                         var destination = host.getSelectionModel().getSelectedItem().getContent();
                         if (index > 0)
                         {
-                            assertNotNull(destination.lookup("#setupImportJson"));
-                            assertNotNull(destination.lookup("#setupExportJson"));
+                            assertEquals("Import SCLX…", ((Button) destination.lookup("#setupImportJson")).getText());
+                            assertEquals("Export SCLX…", ((Button) destination.lookup("#setupExportJson")).getText());
                         }
                         var returnButton = (Button) destination.lookup("#returnToWizard");
                         assertTrue(returnButton.isVisible());

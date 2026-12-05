@@ -15,7 +15,7 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Workspace JSON commands and inline review for one master-data section. */
+/** Workspace SCLX commands and inline review for one master-data section. */
 final class SetupDataActions
 {
     private final FlowPane actions;
@@ -24,8 +24,8 @@ final class SetupDataActions
     private final VBox root = new VBox(5);
     private final Label status = Wizard.label("");
     private final TextArea details = new TextArea();
-    private final Button read = new Button("Import JSON…");
-    private final Button write = new Button("Export JSON…");
+    private final Button read = new Button("Import SCLX…");
+    private final Button write = new Button("Export SCLX…");
     private final Button commit = new Button("Import reviewed records");
     private final Button dismiss = new Button("Cancel review");
     private Path source;
@@ -60,7 +60,7 @@ final class SetupDataActions
         write.setId("setupExportJson");
         actions.getChildren().addAll(read, write, commit, dismiss);
         UiPermissionGate.gate(read, ApplicationPermission.BOOKKEEPING_WRITE, "Review a setup import");
-        UiPermissionGate.gate(write, ApplicationPermission.EXPORT, "Export setup JSON");
+        UiPermissionGate.gate(write, ApplicationPermission.EXPORT, "Export setup SCLX");
         UiPermissionGate.gate(commit, ApplicationPermission.BOOKKEEPING_WRITE, "Import setup records");
         read.setOnAction(event -> preview());
         write.setOnAction(event -> export());
@@ -74,14 +74,6 @@ final class SetupDataActions
         clear();
     }
 
-    private FileChooser chooser(String title)
-    {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle(title);
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON / SCLX files", "*.json", "*.sclx"));
-        return chooser;
-    }
-
     private void preview()
     {
         if (panel.hasUnsavedChanges())
@@ -89,7 +81,10 @@ final class SetupDataActions
             status.setText("Save or cancel this panel’s edits before importing.");
             return;
         }
-        var file = chooser("Choose setup JSON").showOpenDialog(actions.getScene().getWindow());
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Choose workspace SCLX");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("SCLX files", "*.sclx", "*.json"));
+        var file = chooser.showOpenDialog(actions.getScene().getWindow());
         if (file == null) return;
         clear();
         source = file.toPath();
@@ -136,12 +131,15 @@ final class SetupDataActions
 
     private void export()
     {
-        FileChooser chooser = chooser("Export setup JSON");
-        chooser.setInitialFileName(section.name().toLowerCase(Locale.ROOT).replace('_', '-') + ".json");
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Export workspace SCLX");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("SCLX files", "*.sclx"));
+        chooser.setInitialFileName(section.name().toLowerCase(Locale.ROOT).replace('_', '-') + ".sclx");
         var file = chooser.showSaveDialog(actions.getScene().getWindow());
         if (file == null) return;
+        Path target = SclxExportCoordinator.normalizeSclxPath(file.toPath());
         var service = UiServiceRegistry.setupDataTransfer(CoaJsonReviewPane.Scope.current());
-        run("Exporting saved records…", () -> service.export(section, file.toPath()),
+        run("Exporting saved records…", () -> service.export(section, target),
                 path -> status.setText("Exported " + path.getFileName() + "."));
     }
 

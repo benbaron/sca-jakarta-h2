@@ -57,7 +57,7 @@ public final class SetupDataTransfer
         }
         catch (IOException ex)
         {
-            throw new IllegalStateException("Could not prepare the setup JSON.", ex);
+            throw new IllegalStateException("Could not prepare the workspace SCLX file.", ex);
         }
     }
 
@@ -82,7 +82,7 @@ public final class SetupDataTransfer
         retainSection(filtered, section);
         if (!filtered.equals(document.root()))
         {
-            throw new IllegalArgumentException("Choose a JSON file exported by this workspace. "
+            throw new IllegalArgumentException("Choose an SCLX file exported by this workspace. "
                     + "The selected file contains records outside this setup section or is missing its section structure.");
         }
         String sourceCompany = document.root().path("organization").path("code").asText();

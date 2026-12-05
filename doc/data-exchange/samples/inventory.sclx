@@ -1,0 +1,542 @@
+{
+  "format": "SCLX",
+  "version": "1.3",
+  "exportedAt": "2026-12-04T03:58:30.011165820Z",
+  "organization": {
+    "organizationId": "organization:SCA",
+    "code": "SCA",
+    "name": "SCA Branch",
+    "baseCurrency": "USD",
+    "fiscalYearStart": "2026-01-01"
+  },
+  "chartOfAccounts": [
+    {
+      "accountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:1000",
+      "code": "1000",
+      "name": "Checking",
+      "type": "BANK",
+      "subtype": "CASH",
+      "increaseSide": "DEBIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": true
+    },
+    {
+      "accountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:1300",
+      "code": "1300",
+      "name": "Inventory",
+      "type": "ASSET",
+      "subtype": "INVENTORY",
+      "increaseSide": "DEBIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": true
+    },
+    {
+      "accountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:4000",
+      "code": "4000",
+      "name": "Event Income",
+      "type": "INCOME",
+      "subtype": null,
+      "increaseSide": "CREDIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": true
+    },
+    {
+      "accountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:5000",
+      "code": "5000",
+      "name": "Inventory expense",
+      "type": "EXPENSE",
+      "subtype": null,
+      "increaseSide": "DEBIT",
+      "parentAccountId": null,
+      "currency": "USD",
+      "openingBalance": "0",
+      "posting": true,
+      "active": true
+    }
+  ],
+  "funds": [
+    {
+      "fundId": "fund:SCA:GENERAL",
+      "code": "GENERAL",
+      "name": "General",
+      "type": "UNRESTRICTED",
+      "parentFundId": null,
+      "active": true,
+      "effectiveFrom": null,
+      "effectiveTo": null,
+      "restrictionText": null
+    }
+  ],
+  "budgets": [
+    {
+      "budgetId": "budget:SCA:2026:v1",
+      "name": "Event budget",
+      "fiscalYear": 2026,
+      "version": "v1",
+      "active": true,
+      "lines": [
+        {
+          "lineId": "budget-line:budget%3ASCA%3A2026%3Av1:COST:-:fund%3ASCA%3AGENERAL:activity%3ASCA%3AFAIR:-",
+          "accountId": null,
+          "fundId": "fund:SCA:GENERAL",
+          "activityId": "activity:SCA:FAIR",
+          "categoryCode": "COST",
+          "periodMonth": null,
+          "amount": "200"
+        }
+      ]
+    }
+  ],
+  "transactions": [
+    {
+      "transactionId": "transaction:SCA:3e747c89-5ae3-4b4b-a9e2-19dd8a9dc2aa",
+      "transactionDate": "2026-05-15",
+      "description": "Event sales",
+      "reference": null,
+      "status": "ENTERED",
+      "correctionType": null,
+      "correctionOfTransactionId": null,
+      "lines": [
+        {
+          "lineId": "transaction-line:transaction%3ASCA%3A3e747c89-5ae3-4b4b-a9e2-19dd8a9dc2aa:1",
+          "accountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:1000",
+          "fundId": "fund:SCA:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "500",
+          "credit": "0",
+          "memo": null
+        },
+        {
+          "lineId": "transaction-line:transaction%3ASCA%3A3e747c89-5ae3-4b4b-a9e2-19dd8a9dc2aa:2",
+          "accountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:4000",
+          "fundId": "fund:SCA:GENERAL",
+          "activityId": "activity:SCA:FAIR",
+          "counterpartyId": null,
+          "debit": "0",
+          "credit": "500",
+          "memo": null
+        }
+      ]
+    },
+    {
+      "transactionId": "transaction:SCA:c1c9f0df-a798-45c2-9af4-25212655520e",
+      "transactionDate": "2026-05-15",
+      "description": "Inventory receipt: Event stock",
+      "reference": null,
+      "status": "ENTERED",
+      "correctionType": null,
+      "correctionOfTransactionId": null,
+      "lines": [
+        {
+          "lineId": "transaction-line:transaction%3ASCA%3Ac1c9f0df-a798-45c2-9af4-25212655520e:1",
+          "accountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:1000",
+          "fundId": "fund:SCA:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "0",
+          "credit": "200",
+          "memo": "Inventory receipt: Event stock"
+        },
+        {
+          "lineId": "transaction-line:transaction%3ASCA%3Ac1c9f0df-a798-45c2-9af4-25212655520e:2",
+          "accountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:1300",
+          "fundId": "fund:SCA:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "200",
+          "credit": "0",
+          "memo": "Inventory receipt: Event stock"
+        }
+      ]
+    },
+    {
+      "transactionId": "transaction:SCA:db4e32f2-52eb-4b7f-be2c-7345370dc1da",
+      "transactionDate": "2026-05-15",
+      "description": "Inventory issue: Event stock",
+      "reference": null,
+      "status": "REVERSED",
+      "correctionType": null,
+      "correctionOfTransactionId": null,
+      "lines": [
+        {
+          "lineId": "transaction-line:transaction%3ASCA%3Adb4e32f2-52eb-4b7f-be2c-7345370dc1da:1",
+          "accountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:1300",
+          "fundId": "fund:SCA:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "0",
+          "credit": "200",
+          "memo": "Inventory issue: Event stock"
+        },
+        {
+          "lineId": "transaction-line:transaction%3ASCA%3Adb4e32f2-52eb-4b7f-be2c-7345370dc1da:2",
+          "accountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:5000",
+          "fundId": "fund:SCA:GENERAL",
+          "activityId": "activity:SCA:FAIR",
+          "counterpartyId": null,
+          "debit": "200",
+          "credit": "0",
+          "memo": "Inventory issue: Event stock"
+        }
+      ]
+    },
+    {
+      "transactionId": "transaction:SCA:9fa6dcd4-3cd1-44a2-bf3f-5e3b5bfca5b4",
+      "transactionDate": "2026-05-16",
+      "description": "Inventory issue: Event stock",
+      "reference": null,
+      "status": "ENTERED",
+      "correctionType": "REVERSAL",
+      "correctionOfTransactionId": "transaction:SCA:db4e32f2-52eb-4b7f-be2c-7345370dc1da",
+      "lines": [
+        {
+          "lineId": "transaction-line:transaction%3ASCA%3A9fa6dcd4-3cd1-44a2-bf3f-5e3b5bfca5b4:1",
+          "accountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:1300",
+          "fundId": "fund:SCA:GENERAL",
+          "activityId": null,
+          "counterpartyId": null,
+          "debit": "200",
+          "credit": "0",
+          "memo": "Inventory issue: Event stock"
+        },
+        {
+          "lineId": "transaction-line:transaction%3ASCA%3A9fa6dcd4-3cd1-44a2-bf3f-5e3b5bfca5b4:2",
+          "accountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:5000",
+          "fundId": "fund:SCA:GENERAL",
+          "activityId": "activity:SCA:FAIR",
+          "counterpartyId": null,
+          "debit": "0",
+          "credit": "200",
+          "memo": "Inventory issue: Event stock"
+        }
+      ]
+    }
+  ],
+  "extensions": {
+    "version": 1,
+    "scaJakartaH2": {
+      "activeChartName": "Inventory Chart",
+      "activeChartVersion": "1",
+      "activities": [
+        {
+          "active": false,
+          "activityId": "activity:SCA:FAIR",
+          "code": "FAIR",
+          "name": "Historic Fair"
+        }
+      ],
+      "auditHistory": {
+        "events": [
+          {
+            "actionType": "TRANSACTION_ENTERED",
+            "actor": "tester",
+            "afterValue": "id=1,date=2026-05-15,status=ENTERED,memo=Inventory receipt: Event stock,payments=,merchantReceivables=,expenseFunctions=[],nmrItems=",
+            "auditEventId": "audit-event:SCA:903ac7ae-d192-4d89-b232-6c45506a1dc5",
+            "entityId": "1",
+            "entityType": "Txn",
+            "occurredAt": "2026-12-04T03:58:29.958521Z",
+            "reason": "Governed inventory receipt",
+            "summary": "transaction entered"
+          },
+          {
+            "actionType": "INVENTORY_MOVEMENT_RECORDED",
+            "actor": "tester",
+            "afterValue": "quantity=10.0000,value=200.0000,transactionId=1",
+            "auditEventId": "audit-event:SCA:0bd85ffb-5380-4feb-9420-f1b379241d0c",
+            "beforeValue": "quantity=0.0000,unitValue=20.0000",
+            "entityId": "1",
+            "entityType": "InventoryMovement",
+            "occurredAt": "2026-12-04T03:58:29.959051Z",
+            "reason": "Stock received",
+            "summary": "Recorded receipt for inventory item Event stock"
+          },
+          {
+            "actionType": "TRANSACTION_ENTERED",
+            "actor": "system",
+            "afterValue": "id=2,date=2026-05-15,status=ENTERED,memo=Event sales,payments=,merchantReceivables=,expenseFunctions=[],nmrItems=",
+            "auditEventId": "audit-event:SCA:d36c7f36-58bc-46ae-a2db-3f79452ecfa9",
+            "entityId": "2",
+            "entityType": "Txn",
+            "occurredAt": "2026-12-04T03:58:29.962664Z",
+            "summary": "transaction entered"
+          },
+          {
+            "actionType": "TRANSACTION_ENTERED",
+            "actor": "tester",
+            "afterValue": "id=3,date=2026-05-15,status=ENTERED,memo=Inventory issue: Event stock,payments=,merchantReceivables=,expenseFunctions=[],nmrItems=",
+            "auditEventId": "audit-event:SCA:c28defb5-537a-4f2b-a09d-1f1a5de17a3b",
+            "entityId": "3",
+            "entityType": "Txn",
+            "occurredAt": "2026-12-04T03:58:29.969885Z",
+            "reason": "Governed inventory issue",
+            "summary": "transaction entered"
+          },
+          {
+            "actionType": "INVENTORY_MOVEMENT_RECORDED",
+            "actor": "tester",
+            "afterValue": "quantity=0.0000,value=200.0000,transactionId=3",
+            "auditEventId": "audit-event:SCA:0334e48b-2126-49be-bab4-44bdff028d43",
+            "beforeValue": "quantity=10.0000,unitValue=20.0000",
+            "entityId": "2",
+            "entityType": "InventoryMovement",
+            "occurredAt": "2026-12-04T03:58:29.970656Z",
+            "reason": "Event cost",
+            "summary": "Recorded issue for inventory item Event stock"
+          },
+          {
+            "actionType": "TRANSACTION_UPDATED",
+            "actor": "system",
+            "afterValue": "id=3,date=2026-05-15,status=ENTERED,memo=Inventory issue: Event stock,payments=,merchantReceivables=,expenseFunctions=[8:OA],nmrItems=",
+            "auditEventId": "audit-event:SCA:86f17826-2091-4c42-a95a-02a50065c077",
+            "beforeValue": "id=3,date=2026-05-15,status=ENTERED,memo=Inventory issue: Event stock,payments=,merchantReceivables=,expenseFunctions=[],nmrItems=",
+            "entityId": "3",
+            "entityType": "Txn",
+            "occurredAt": "2026-12-04T03:58:29.980183Z",
+            "summary": "transaction updated"
+          },
+          {
+            "actionType": "TRANSACTION_REVERSED",
+            "actor": "tester",
+            "afterValue": "id=4,date=2026-05-16,status=ENTERED,memo=Inventory issue: Event stock,payments=,merchantReceivables=,expenseFunctions=[10:OA],nmrItems=",
+            "auditEventId": "audit-event:SCA:1f49e998-d6b8-4a23-a89d-62d24d54132d",
+            "beforeValue": "id=3,date=2026-05-15,status=ENTERED,memo=Inventory issue: Event stock,payments=,merchantReceivables=,expenseFunctions=[8:OA],nmrItems=",
+            "entityId": "3",
+            "entityType": "Txn",
+            "occurredAt": "2026-12-04T03:58:30.004579Z",
+            "reason": "Return unused stock",
+            "summary": "transaction reversed"
+          },
+          {
+            "actionType": "INVENTORY_MOVEMENT_REVERSED",
+            "actor": "tester",
+            "afterValue": "quantity=10.0000,reversalTransactionId=4",
+            "auditEventId": "audit-event:SCA:71849636-87a4-400e-a2e5-60c2a1ea2bf3",
+            "beforeValue": "quantity=0.0000,originalMovementId=2",
+            "entityId": "3",
+            "entityType": "InventoryMovement",
+            "occurredAt": "2026-12-04T03:58:30.005688Z",
+            "reason": "Return unused stock",
+            "summary": "Reversed inventory movement 2 for Event stock"
+          }
+        ],
+        "version": 1
+      },
+      "bankConfiguration": {
+        "accounts": [],
+        "banks": []
+      },
+      "bankStatementFacts": {
+        "importBatches": [],
+        "issues": [],
+        "statementLines": [],
+        "transactionLineClearance": []
+      },
+      "budgetCategories": {
+        "categories": [
+          {
+            "active": true,
+            "categoryId": "budget-category:SCA:2c0a4978-f678-40a5-8c09-83524e69d8ca",
+            "code": "COST",
+            "createdAt": "2026-12-04T03:58:29.950814Z",
+            "description": null,
+            "effectiveFrom": null,
+            "effectiveTo": null,
+            "name": "Event Cost",
+            "updatedAt": "2026-12-04T03:58:29.950814Z"
+          }
+        ],
+        "version": 1
+      },
+      "budgetMetadata": {
+        "lines": [
+          {
+            "createdAt": "2026-12-04T03:58:29.989271Z",
+            "lineId": "budget-line:budget%3ASCA%3A2026%3Av1:COST:-:fund%3ASCA%3AGENERAL:activity%3ASCA%3AFAIR:-",
+            "notes": "",
+            "updatedAt": "2026-12-04T03:58:29.989271Z"
+          }
+        ],
+        "plans": [
+          {
+            "activatedAt": "2026-12-04T03:58:29.991877Z",
+            "archivedAt": null,
+            "budgetId": "budget:SCA:2026:v1",
+            "createdAt": "2026-12-04T03:58:29.987472Z",
+            "notes": "",
+            "periodEnd": "2026-12-31",
+            "periodStart": "2026-01-01",
+            "status": "ACTIVE",
+            "updatedAt": "2026-12-04T03:58:29.992288Z"
+          }
+        ],
+        "version": 1
+      },
+      "charts": {
+        "accounts": [
+          {
+            "accountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:1000",
+            "chartId": "chart:24115cd1-7f63-42e0-a6be-397d4b0db530"
+          },
+          {
+            "accountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:1300",
+            "chartId": "chart:24115cd1-7f63-42e0-a6be-397d4b0db530"
+          },
+          {
+            "accountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:4000",
+            "chartId": "chart:24115cd1-7f63-42e0-a6be-397d4b0db530"
+          },
+          {
+            "accountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:5000",
+            "chartId": "chart:24115cd1-7f63-42e0-a6be-397d4b0db530"
+          }
+        ],
+        "charts": [
+          {
+            "chartId": "chart:24115cd1-7f63-42e0-a6be-397d4b0db530",
+            "chartVersion": "1",
+            "name": "Inventory Chart",
+            "selected": true,
+            "status": "ACTIVE"
+          }
+        ],
+        "version": 1
+      },
+      "counterparties": {
+        "counterparties": [],
+        "merchants": [],
+        "transactionLineMerchants": []
+      },
+      "expenseFunctions": {
+        "lines": [
+          {
+            "code": "OA",
+            "lineId": "transaction-line:transaction%3ASCA%3A9fa6dcd4-3cd1-44a2-bf3f-5e3b5bfca5b4:2"
+          },
+          {
+            "code": "OA",
+            "lineId": "transaction-line:transaction%3ASCA%3Adb4e32f2-52eb-4b7f-be2c-7345370dc1da:2"
+          }
+        ],
+        "version": 1
+      },
+      "fixedAssets": {
+        "assets": [],
+        "depreciationRuns": [],
+        "version": 1
+      },
+      "fundTransfers": {
+        "transfers": [],
+        "version": 1
+      },
+      "inventory": {
+        "items": [
+          {
+            "acquisitionDate": "2026-01-01",
+            "carryingValue": "200",
+            "condition": "GOOD",
+            "createdAt": "2026-12-04T03:58:29.950971Z",
+            "financialTreatment": "CAPITALIZED_INVENTORY",
+            "fundId": "fund:SCA:GENERAL",
+            "inventoryAccountId": "chart-account:24115cd1-7f63-42e0-a6be-397d4b0db530:1300",
+            "itemId": "inventory-item:SCA:aceb56ca-5aa8-4458-863a-5ef14b7cd5de",
+            "itemType": "Supplies",
+            "name": "Event stock",
+            "notes": "",
+            "quantity": "10",
+            "status": "ACTIVE",
+            "unit": "each",
+            "unitValue": "20",
+            "updatedAt": "2026-12-04T03:58:30.005052Z",
+            "valuationMethod": "MOVING_WEIGHTED_AVERAGE"
+          }
+        ],
+        "movements": [
+          {
+            "createdAt": "2026-12-04T03:58:30.005064Z",
+            "itemId": "inventory-item:SCA:aceb56ca-5aa8-4458-863a-5ef14b7cd5de",
+            "movementDate": "2026-05-16",
+            "movementId": "inventory-movement:SCA:2f75563d-2acc-4802-a0de-afe8025ffda2",
+            "movementType": "ADJUSTMENT",
+            "notes": "Reversal of movement 2: Return unused stock",
+            "quantityChange": "10",
+            "resultingCarryingValue": "200",
+            "resultingQuantity": "10",
+            "transactionId": "transaction:SCA:9fa6dcd4-3cd1-44a2-bf3f-5e3b5bfca5b4",
+            "unitValue": "20",
+            "valueChange": "200"
+          },
+          {
+            "createdAt": "2026-12-04T03:58:29.970132Z",
+            "itemId": "inventory-item:SCA:aceb56ca-5aa8-4458-863a-5ef14b7cd5de",
+            "movementDate": "2026-05-15",
+            "movementId": "inventory-movement:SCA:4e0183c5-7e7e-4786-8add-da15afe8f721",
+            "movementType": "ISSUE",
+            "notes": "Event cost",
+            "quantityChange": "-10",
+            "resultingCarryingValue": "0",
+            "resultingQuantity": "0",
+            "transactionId": "transaction:SCA:db4e32f2-52eb-4b7f-be2c-7345370dc1da",
+            "unitValue": "20",
+            "valueChange": "-200"
+          },
+          {
+            "createdAt": "2026-12-04T03:58:29.958696Z",
+            "itemId": "inventory-item:SCA:aceb56ca-5aa8-4458-863a-5ef14b7cd5de",
+            "movementDate": "2026-05-15",
+            "movementId": "inventory-movement:SCA:fe8a71b5-9987-4968-b1bd-f044c122d4b9",
+            "movementType": "RECEIPT",
+            "notes": "Stock received",
+            "quantityChange": "10",
+            "resultingCarryingValue": "200",
+            "resultingQuantity": "10",
+            "transactionId": "transaction:SCA:c1c9f0df-a798-45c2-9af4-25212655520e",
+            "unitValue": "20",
+            "valueChange": "200"
+          }
+        ],
+        "version": 2
+      },
+      "nmrPolicies": {
+        "version": 1,
+        "versions": []
+      },
+      "periodClose": {
+        "events": [],
+        "ranges": [],
+        "version": 1
+      },
+      "propertyCustody": {
+        "events": [],
+        "version": 1
+      },
+      "reconciliation": {
+        "matches": [],
+        "sessions": []
+      },
+      "supplementalDetails": [],
+      "transactionBudgets": {
+        "lines": [
+          {
+            "categoryCode": "COST",
+            "lineId": "transaction-line:transaction%3ASCA%3A9fa6dcd4-3cd1-44a2-bf3f-5e3b5bfca5b4:2"
+          },
+          {
+            "categoryCode": "COST",
+            "lineId": "transaction-line:transaction%3ASCA%3Adb4e32f2-52eb-4b7f-be2c-7345370dc1da:2"
+          }
+        ],
+        "version": 1
+      }
+    }
+  }
+}

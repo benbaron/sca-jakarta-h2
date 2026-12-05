@@ -2,10 +2,14 @@ package org.nonprofitbookkeeping.interchange.bank;
 
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.StreamReadConstraints;
+import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.nonprofitbookkeeping.interchange.sclx.SclxVersion;
 
+import java.time.Instant;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +36,11 @@ public record BankCsvMappingProfileDefinition(
         Map<String, String> columns,
         String canonicalJson)
 {
+    public static final String SCLX_EXTENSION = "bankCsvMappingProfile";
+    private static final String LEGACY_FORMAT = "SCA-BANK-CSV-PROFILE";
+    private static final String LEGACY_VERSION = "1.0";
+    private static final Set<String> SCLX_FIELDS = Set.of("format", "version", "exportedAt", "organization",
+            "chartOfAccounts", "funds", "budgets", "transactions", "extensions");
     private static final Set<String> ROOT_FIELDS = Set.of(
             "format", "version", "profileName", "delimiter", "encoding", "dateFormats",
             "locale", "decimalSeparator", "groupingPolicy", "amountMode",
@@ -62,16 +71,21 @@ public record BankCsvMappingProfileDefinition(
                             .maxStringLength(1_048_576)
                             .maxNumberLength(100)
                             .build())
+                    .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
                     .build();
             ObjectMapper mapper = new ObjectMapper(factory)
                     .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
-            JsonNode root = mapper.readTree(json);
+            JsonNode root = mapper.readTree(json.startsWith("\uFEFF") ? json.substring(1) : json);
             requireObject(root, "Bank CSV mapping profile");
+            if ("SCLX".equals(text(root, "format")))
+            {
+                root = unwrapSclxProfile(root);
+            }
             rejectUnknown(root, ROOT_FIELDS, "profile");
-            require("SCA-BANK-CSV-PROFILE".equals(text(root, "format")),
-                    "Bank CSV mapping profile format must be SCA-BANK-CSV-PROFILE.");
+            require(LEGACY_FORMAT.equals(text(root, "format")),
+                    "Choose an SCLX bank CSV mapping profile or a legacy SCA-BANK-CSV-PROFILE JSON file.");
             String version = requiredText(root, "version", 20);
-            require("1.0".equals(version), "Unsupported bank CSV mapping profile version: " + version + ".");
+            require(LEGACY_VERSION.equals(version), "Unsupported bank CSV mapping profile version: " + version + ".");
             String profileName = requiredText(root, "profileName", 160);
             char delimiter = delimiter(requiredText(root, "delimiter", 4));
             String encoding = requiredText(root, "encoding", 20).toUpperCase(Locale.ROOT);
@@ -182,6 +196,46 @@ public record BankCsvMappingProfileDefinition(
         {
             throw new IllegalArgumentException("Invalid bank CSV mapping profile JSON.", ex);
         }
+    }
+
+    private static ObjectNode unwrapSclxProfile(JsonNode root)
+    {
+        require(SclxVersion.V1_3.externalValue().equals(text(root, "version")),
+                "Bank CSV mapping profiles require SCLX 1.3.");
+        rejectUnknown(root, SCLX_FIELDS, "SCLX document");
+        for (String section : List.of("chartOfAccounts", "funds", "budgets", "transactions"))
+        {
+            JsonNode value = root.get(section);
+            require(value == null || value.isArray() && value.isEmpty(),
+                    "A bank CSV mapping profile file requires an empty " + section + " array when present.");
+        }
+        if (root.has("exportedAt")) Instant.parse(text(root, "exportedAt"));
+        if (root.has("organization")) requireObject(root.get("organization"), "SCLX organization");
+
+        JsonNode extensions = root.get("extensions");
+        requireVersionOne(extensions, "SCLX extensions");
+        rejectUnknown(extensions, Set.of("version", "scaJakartaH2"), "extensions");
+        JsonNode app = extensions.get("scaJakartaH2");
+        requireObject(app, "SCLX scaJakartaH2 extensions");
+        rejectUnknown(app, Set.of(SCLX_EXTENSION), "extensions.scaJakartaH2");
+        JsonNode payload = app.get(SCLX_EXTENSION);
+        requireVersionOne(payload, "SCLX bankCsvMappingProfile");
+        rejectUnknown(payload, Set.of("version", "profile"), SCLX_EXTENSION);
+        JsonNode profile = payload.get("profile");
+        requireObject(profile, "SCLX bank CSV mapping profile");
+        require(!profile.has("format") && !profile.has("version"),
+                "SCLX bank CSV profile fields use the enclosing format and version.");
+
+        // Store the same canonical mapping shape used by previously saved profiles.
+        return ((ObjectNode) profile).deepCopy().put("format", LEGACY_FORMAT).put("version", LEGACY_VERSION);
+    }
+
+    private static void requireVersionOne(JsonNode object, String label)
+    {
+        requireObject(object, label);
+        JsonNode version = object.path("version");
+        require(version.isIntegralNumber() && version.canConvertToInt() && version.intValue() == 1,
+                label + " requires integer version 1.");
     }
 
     public String persistedDelimiter()

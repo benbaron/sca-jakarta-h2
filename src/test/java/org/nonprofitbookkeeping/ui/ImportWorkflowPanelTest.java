@@ -164,7 +164,8 @@ class ImportWorkflowPanelTest
     void csvProfileSaveAndMappedPreviewPreserveSelectedProfileAndOriginalRows() throws Exception
     {
         configureBank();
-        preview("saveBankCsvProfileButton", BANK.resolve("csv/valid/mapping-profile-signed.json"), "Saved CSV profile");
+        preview("saveBankCsvProfileButton", Path.of("doc/data-exchange/samples/bank-csv-profile-signed.sclx"),
+                "Saved CSV profile");
         assertEquals(1, count("BankCsvMappingProfile"));
         FxTestSupport.onFx(() ->
         {
@@ -476,7 +477,7 @@ class ImportWorkflowPanelTest
             assertNotNull(combo("bankCsvMappingProfile").getValue());
             assertTrue(chooserFilters.contains(List.of("*.ofx", "*.qfx")));
             assertTrue(chooserFilters.contains(List.of("*.csv")));
-            assertTrue(chooserFilters.contains(List.of("*.json")));
+            assertEquals(List.of("*.sclx", "*.json"), chooserFilters.get(chooserFilters.size() - 1));
             return null;
         });
         assertEquals(1, count("BankCsvMappingProfile")); assertEquals(0, count("BankImportBatch")); assertEquals(0, count("Txn"));

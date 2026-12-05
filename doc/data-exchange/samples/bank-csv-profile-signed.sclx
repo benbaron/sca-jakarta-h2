@@ -1,0 +1,46 @@
+{
+  "format": "SCLX",
+  "version": "1.3",
+  "exportedAt": "2026-12-04T00:00:00Z",
+  "organization": {
+    "organizationId": "organization:SAMPLE",
+    "code": "SAMPLE",
+    "name": "Fictional Sample Company",
+    "baseCurrency": "USD",
+    "fiscalYearStart": "2026-01-01"
+  },
+  "chartOfAccounts": [],
+  "funds": [],
+  "budgets": [],
+  "transactions": [],
+  "extensions": {
+    "version": 1,
+    "scaJakartaH2": {
+      "bankCsvMappingProfile": {
+        "version": 1,
+        "profile": {
+          "profileName": "Fictional Signed Amount CSV",
+          "delimiter": ",",
+          "encoding": "UTF-8",
+          "dateFormats": [
+            "yyyy-MM-dd"
+          ],
+          "amountMode": "SIGNED_AMOUNT",
+          "columns": {
+            "postedDate": "Posting Date",
+            "transactionDate": "Transaction Date",
+            "amount": "Amount",
+            "sourceTransactionId": "Transaction ID",
+            "transactionType": "Type",
+            "payeeName": "Payee",
+            "memo": "Memo",
+            "checkNumber": "Check",
+            "reference": "Reference",
+            "currency": "Currency",
+            "accountId": "Account"
+          }
+        }
+      }
+    }
+  }
+}

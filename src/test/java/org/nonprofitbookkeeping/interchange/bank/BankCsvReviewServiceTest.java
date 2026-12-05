@@ -1,7 +1,10 @@
 package org.nonprofitbookkeeping.interchange.bank;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.nonprofitbookkeeping.interchange.sclx.SclxImportPreviewService;
 import org.nonprofitbookkeeping.model.Bank;
 import org.nonprofitbookkeeping.model.BankCsvMappingProfile;
 import org.nonprofitbookkeeping.model.BankImportBatch;
@@ -27,6 +30,7 @@ public class BankCsvReviewServiceTest
 {
     private static final Path FIXTURES = Path.of(
             "src/test/resources/data-exchange/bank-statement/csv");
+    private static final Path SCLX_SAMPLES = Path.of("doc/data-exchange/samples");
 
     @Test
     public void persistsCompanyProfileAndCompleteSignedCsvReview(@TempDir Path tempDir) throws Exception
@@ -35,7 +39,13 @@ public class BankCsvReviewServiceTest
         {
             long accountId = seed(jpa);
             BankCsvMappingProfileService profiles = new BankCsvMappingProfileService(jpa);
-            var profile = profiles.create("SCA", accountId, profile("mapping-profile-signed.json"));
+            Path sample = SCLX_SAMPLES.resolve("bank-csv-profile-signed.sclx");
+            var companyPreview = new SclxImportPreviewService(jpa, () -> "SCA").preview(sample);
+            assertTrue(companyPreview.hasBlockingErrors());
+            assertTrue(companyPreview.operation().messages().stream().anyMatch(message ->
+                    message.code().equals("SCLX_BANK_CSV_PROFILE_FILE") && message.message().contains("Save CSV Profile")));
+
+            var profile = profiles.create("SCA", accountId, Files.readString(sample));
             assertEquals(1, profiles.list("SCA").size());
 
             BankCsvReviewService service = new BankCsvReviewService(jpa);
@@ -77,7 +87,7 @@ public class BankCsvReviewServiceTest
         {
             long accountId = seed(jpa);
             var profile = new BankCsvMappingProfileService(jpa)
-                    .create("SCA", accountId, profile("mapping-profile-debit-credit.json"));
+                    .create("SCA", accountId, Files.readString(SCLX_SAMPLES.resolve("bank-csv-profile-debit-credit.sclx")));
             BankCsvReviewService service = new BankCsvReviewService(jpa);
             BankCsvReviewPreview preview = service.preview(
                     csv("mapped-debit-credit.csv"), "SCA", accountId, profile.id());
@@ -89,6 +99,27 @@ public class BankCsvReviewServiceTest
             assertThrows(IllegalArgumentException.class,
                     () -> service.preview(csv("../invalid/malformed.csv"), "SCA", accountId, profile.id()));
         }
+    }
+
+    @Test
+    void sclxProfileUsesLegacyParsingRulesAndRejectsOtherPayloads() throws Exception
+    {
+        var mapper = new ObjectMapper();
+        String sclx = Files.readString(SCLX_SAMPLES.resolve("bank-csv-profile-signed.sclx"));
+        var legacy = BankCsvMappingProfileDefinition.parse(profile("mapping-profile-signed.json"));
+        var wrapped = BankCsvMappingProfileDefinition.parse("\uFEFF" + sclx);
+        assertEquals(mapper.readTree(legacy.canonicalJson()), mapper.readTree(wrapped.canonicalJson()));
+        assertEquals(legacy.columns(), wrapped.columns());
+
+        var root = (ObjectNode) mapper.readTree(sclx);
+        root.withArray("transactions").addObject().put("transactionId", "example");
+        assertThrows(IllegalArgumentException.class, () -> BankCsvMappingProfileDefinition.parse(root.toString()));
+        root.withArray("transactions").removeAll();
+        root.put("version", "1.2");
+        assertThrows(IllegalArgumentException.class, () -> BankCsvMappingProfileDefinition.parse(root.toString()));
+        root.put("version", "1.3");
+        ((ObjectNode) root.at("/extensions/scaJakartaH2/bankCsvMappingProfile")).put("version", 2);
+        assertThrows(IllegalArgumentException.class, () -> BankCsvMappingProfileDefinition.parse(root.toString()));
     }
 
     @Test
