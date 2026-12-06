@@ -407,6 +407,7 @@ final class OpeningBalancesReview
             }
             case BANK -> {
                 banks.setId("openingBalancesBankRows");
+                outstanding.setId("openingBalancesOutstandingItems");
                 banks.setRowFactory(table -> repairRow("Review Bank Account", row ->
                         openRecord(AppPanelId.BANKING, "banking:review-account=" + row.bankAccountId())));
                 column(banks, "Bank account", 175, OpeningConversionService.BankOpening::bankAccountName);
@@ -424,6 +425,8 @@ final class OpeningBalancesReview
                 tabs.getTabs().addAll(tab("Bank Openings", banks), tab("Outstanding Bank Items", outstanding));
             }
             case JOURNAL -> {
+                openItems.setId("openingBalancesOpenItems");
+                gaps.setId("openingBalancesAllocationGaps");
                 column(openItems, "Schedule", 190, row -> row.kind().displayName());
                 column(openItems, "Open items", 100, row -> Long.toString(row.openCount()));
                 column(openItems, "Open amount", 120, row -> money(row.openAmount()));

@@ -3,7 +3,10 @@ package org.nonprofitbookkeeping.ui;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
+import javafx.scene.Node;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import org.nonprofitbookkeeping.interchange.sclx.SclxImportPreview;
@@ -21,6 +24,7 @@ final class SetupDataActions
     private final FlowPane actions;
     private final Section section;
     private final AppPanel panel;
+    private final BorderPane workspace;
     private final VBox root = new VBox(5);
     private final Label status = Wizard.label("");
     private final TextArea details = new TextArea();
@@ -28,6 +32,7 @@ final class SetupDataActions
     private final Button write = new Button("Export SCLX…");
     private final Button commit = new Button("Import reviewed records");
     private final Button dismiss = new Button("Cancel review");
+    private final Node reviewPane;
     private Path source;
     private SclxImportPreview preview;
     private CoaJsonReviewPane.Scope scope;
@@ -46,35 +51,59 @@ final class SetupDataActions
         };
     }
 
-    static VBox install(FlowPane actions, Section section, AppPanel panel)
-    {
-        return new SetupDataActions(actions, section, panel).root;
-    }
-
-    private SetupDataActions(FlowPane actions, Section section, AppPanel panel)
+    SetupDataActions(FlowPane actions, Section section, AppPanel panel, BorderPane workspace)
     {
         this.actions = actions;
         this.section = section;
         this.panel = panel;
+        this.workspace = workspace;
+        Label title = Wizard.label("SCLX Import Review");
+        title.getStyleClass().add("panel-title");
+        VBox reviewContent = new VBox(8, title, details);
+        reviewContent.setId("workspaceSclxImportReview");
+        reviewContent.setPadding(new javafx.geometry.Insets(8));
+        VBox.setVgrow(details, Priority.ALWAYS);
+        PanelViewport.prepare(reviewContent, "workspace-sclx-review");
+        reviewPane = PanelViewport.section(reviewContent);
         read.setId("setupImportJson");
         write.setId("setupExportJson");
+        commit.setId("setupImportCommit");
+        dismiss.setId("setupImportCancel");
         actions.getChildren().addAll(read, write, commit, dismiss);
+        var editing = workspace.centerProperty().isEqualTo(panel.root());
+        var reviewing = workspace.centerProperty().isEqualTo(reviewPane);
+        read.visibleProperty().bind(editing);
+        read.managedProperty().bind(read.visibleProperty());
+        write.visibleProperty().bind(editing);
+        write.managedProperty().bind(write.visibleProperty());
+        dismiss.visibleProperty().bind(reviewing);
+        dismiss.managedProperty().bind(dismiss.visibleProperty());
+        commit.managedProperty().bind(commit.visibleProperty());
+        workspace.centerProperty().addListener((observable, previous, current) -> updateCommitVisibility());
         UiPermissionGate.gate(read, ApplicationPermission.BOOKKEEPING_WRITE, "Review a setup import");
         UiPermissionGate.gate(write, ApplicationPermission.EXPORT, "Export setup SCLX");
         UiPermissionGate.gate(commit, ApplicationPermission.BOOKKEEPING_WRITE, "Import setup records");
-        read.setOnAction(event -> preview());
+        read.setOnAction(event -> {
+            if (source == null) chooseImport();
+            else workspace.setCenter(reviewPane);
+        });
         write.setOnAction(event -> export());
         commit.setOnAction(event -> commit());
-        dismiss.setOnAction(event -> clear());
+        dismiss.setOnAction(event -> returnToEditor("Import review cancelled."));
         details.setEditable(false);
         details.setWrapText(true);
         details.setPrefRowCount(4);
-        status.managedProperty().bind(status.textProperty().isNotEmpty());
-        root.getChildren().addAll(actions, status, details);
-        clear();
+        status.visibleProperty().bind(editing.or(reviewing));
+        status.managedProperty().bind(status.visibleProperty().and(status.textProperty().isNotEmpty()));
+        root.getChildren().addAll(actions, status);
+        updateCommitVisibility();
     }
 
-    private void preview()
+    VBox root() { return root; }
+
+    Node visibleReview() { return workspace.getCenter() == reviewPane ? reviewPane : null; }
+
+    private void chooseImport()
     {
         if (panel.hasUnsavedChanges())
         {
@@ -85,29 +114,35 @@ final class SetupDataActions
         chooser.setTitle("Choose workspace SCLX");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("SCLX files", "*.sclx", "*.json"));
         var file = chooser.showOpenDialog(actions.getScene().getWindow());
-        if (file == null) return;
-        clear();
-        source = file.toPath();
+        if (file != null) preview(file.toPath());
+    }
+
+    void preview(Path path)
+    {
+        if (panel.hasUnsavedChanges() || workspace.getCenter() != panel.root() || root.isDisabled()) return;
+        source = path;
         scope = CoaJsonReviewPane.Scope.current();
         var service = UiServiceRegistry.setupDataTransfer(scope);
-        run("Reading " + file.getName() + "…", () -> service.preview(section, source), result ->
+        read.setText("Resume SCLX import review");
+        details.clear();
+        workspace.setCenter(reviewPane);
+        run("Reading " + path.getFileName() + "…", () -> service.preview(section, path), result ->
         {
             preview = result;
-            status.setText("Review " + file.getName() + " for " + result.targetCompanyCode() + ".");
+            status.setText("Review " + path.getFileName() + " for " + result.targetCompanyCode() + ".");
             var text = new StringBuilder();
             result.operation().items().forEach(item -> text.append(item.entityType()).append("  ")
                     .append(item.externalId()).append("  ").append(item.identityMatch()).append('\n'));
             result.operation().messages().forEach(message -> text.append(message.message()).append('\n'));
             details.setText(text.toString());
-            Wizard.show(details, true);
-            Wizard.show(dismiss, true);
-            Wizard.show(commit, !result.hasBlockingErrors());
+            updateCommitVisibility();
         });
     }
 
     private void commit()
     {
-        if (preview == null || !scope.currentScope() || panel.hasUnsavedChanges() || panel.root().isDisabled())
+        if (visibleReview() == null || preview == null || !scope.currentScope()
+                || panel.hasUnsavedChanges() || panel.root().isDisabled())
         {
             status.setText("Return to the original company and save or cancel your edits before importing.");
             return;
@@ -117,9 +152,8 @@ final class SetupDataActions
         {
             if (result.committed())
             {
-                clear();
+                returnToEditor("Imported " + result.counts().created() + " new records.");
                 panel.onPanelShown();
-                status.setText("Imported " + result.counts().created() + " new records.");
             }
             else
             {
@@ -167,12 +201,18 @@ final class SetupDataActions
         });
     }
 
-    private void clear()
+    private void updateCommitVisibility()
     {
+        commit.setVisible(visibleReview() != null && preview != null && !preview.hasBlockingErrors());
+    }
+
+    private void returnToEditor(String message)
+    {
+        source = null;
         preview = null;
-        status.setText("");
-        Wizard.show(details, false);
-        Wizard.show(commit, false);
-        Wizard.show(dismiss, false);
+        scope = null;
+        read.setText("Import SCLX…");
+        workspace.setCenter(panel.root());
+        status.setText(message);
     }
 }

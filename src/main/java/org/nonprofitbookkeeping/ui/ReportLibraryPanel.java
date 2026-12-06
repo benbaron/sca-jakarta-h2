@@ -108,6 +108,8 @@ public class ReportLibraryPanel implements AppPanel
     private SplitPane workspaceSplit;
     private final WorkPaneTabs reportViews = new WorkPaneTabs("reportLibraryWorkPanes");
     private ReportResult currentResult;
+    private ReportRequest previewRequest;
+    private long previewGeneration;
     private AssetInventoryReportQueryService.FilterCatalog domainFilterCatalog;
     private List<ReportAccountOption> reportAccounts = List.of();
     private boolean followActivePeriodDefaults;
@@ -121,6 +123,7 @@ public class ReportLibraryPanel implements AppPanel
 
         Label title = new Label("Report Library");
         title.getStyleClass().add("panel-title");
+        status.setId("reportLibraryStatus");
 
         adapters.put(FinancialReportExportFormat.PDF,
                 new JasperPdfFinancialReportAdapter(companyFormat));
@@ -157,10 +160,7 @@ public class ReportLibraryPanel implements AppPanel
         loadFunds();
         loadDomainFilters();
 
-        ReportDefinition openingReport = reportingDefaults.defaultReport();
-        reportList.getSelectionModel().select(openingReport);
-        refreshParameterVisibility(openingReport);
-        runReport();
+        reportList.getSelectionModel().select(reportingDefaults.defaultReport());
     }
 
     private void configureReportList()
@@ -321,6 +321,7 @@ public class ReportLibraryPanel implements AppPanel
 
     private void configurePreview()
     {
+        preview.setId("reportLibraryTextPreview");
         preview.setEditable(false);
         preview.setWrapText(false);
         previewHost.setCenter(preview);
@@ -415,19 +416,7 @@ public class ReportLibraryPanel implements AppPanel
                 () -> UiServiceRegistry.fundLookup().listActiveFunds().stream()
                         .map(ReportFundOption::from)
                         .toList(),
-                options -> {
-                    ReportFundOption selected = fund.getValue();
-                    fund.getItems().setAll(ReportFundOption.ALL_FUNDS);
-                    fund.getItems().addAll(options);
-                    if (selected != null && fund.getItems().contains(selected))
-                    {
-                        fund.getSelectionModel().select(selected);
-                    }
-                    else
-                    {
-                        fund.getSelectionModel().selectFirst();
-                    }
-                },
+                options -> fund.getItems().addAll(options),
                 ex -> status.setText("Could not load funds: " + UiErrors.safeMessage(ex)));
     }
 
@@ -561,7 +550,26 @@ public class ReportLibraryPanel implements AppPanel
 
     private void parametersChanged()
     {
+        if (previewRequest == null) return;
+        try
+        {
+            if (previewRequest.equals(buildRequest())) return;
+        }
+        catch (RuntimeException ignored)
+        {
+            // An incomplete filter cannot describe the displayed result.
+        }
+        clearPreview("Report parameters changed. Choose Run to refresh the preview.");
+    }
+
+    private void clearPreview(String message)
+    {
+        previewGeneration++;
+        previewRequest = null;
         currentResult = null;
+        preview.setText(message);
+        previewHost.setCenter(preview);
+        status.setText(message);
     }
 
     private ReportRequest buildRequest()
@@ -620,22 +628,24 @@ public class ReportLibraryPanel implements AppPanel
         }
         catch (RuntimeException ex)
         {
-            status.setText(UiErrors.safeMessage(ex));
+            clearPreview(UiErrors.safeMessage(ex));
             return;
         }
 
-        status.setText("Generating " + request.definition().displayName() + "...");
+        clearPreview("Generating " + request.definition().displayName() + "...");
+        previewRequest = request;
+        long generation = previewGeneration;
         UiAsync.run("report-preview-" + request.definition().id(),
                 () -> executionService.execute(request),
                 result -> {
+                    if (generation != previewGeneration) return;
                     currentResult = result;
                     setPreview(result);
-                    status.setText("Preview ready: " + request.contextSummary());
+                    status.setText("Preview ready: " + request.contextSummary(companyFormat::formatDate));
                 },
                 ex -> {
-                    preview.setText("Could not generate preview: " + UiErrors.safeMessage(ex));
-                    previewHost.setCenter(preview);
-                    status.setText("Preview failed.");
+                    if (generation == previewGeneration)
+                        clearPreview("Could not generate preview: " + UiErrors.safeMessage(ex));
                 });
     }
 
@@ -670,7 +680,8 @@ public class ReportLibraryPanel implements AppPanel
         try
         {
             ReportRequest request = currentResult == null ? buildRequest() : currentResult.request();
-            DrillThroughCoordinator.openLedgerWithContext("Report drill-through: " + request.contextSummary());
+            DrillThroughCoordinator.openLedgerWithContext("Report drill-through: "
+                    + request.contextSummary(companyFormat::formatDate));
         }
         catch (RuntimeException ex)
         {
@@ -714,7 +725,10 @@ public class ReportLibraryPanel implements AppPanel
         try
         {
             writeExport(selected.toPath(), result, format);
+            previewGeneration++;
+            previewRequest = result.request();
             currentResult = result;
+            setPreview(result);
             status.setText("Exported " + result.request().definition().displayName()
                     + " (" + format.label() + ") to " + selected.getName() + ".");
         }

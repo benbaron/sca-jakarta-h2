@@ -76,9 +76,14 @@ public record ReportRequest(
 
     public String contextSummary()
     {
+        return contextSummary(LocalDate::toString);
+    }
+
+    public String contextSummary(java.util.function.Function<LocalDate, String> formatDate)
+    {
         String dates = definition.dateMode() == ReportDefinition.DateMode.AS_OF
-                ? "as of " + endDate
-                : startDate + " through " + endDate;
+                ? "as of " + formatDate.apply(endDate)
+                : formatDate.apply(startDate) + " through " + formatDate.apply(endDate);
         String fundText = fund.allFunds() ? "all funds" : fund.displayLabel();
         String rows = definition.supportsRowLimit() ? ", max " + rowLimit + " rows" : "";
         String domain = domainFilter.summary().isBlank() ? "" : " | " + domainFilter.summary();
