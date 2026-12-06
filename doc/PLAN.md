@@ -4,9 +4,9 @@ active_phase: P29
 active_slice: P29-C12
 active_status: VERIFYING
 active_branch: codex/P29-C12-lifecycle-ui-compliance
-active_pull_request: null
-active_head: null
-next_action: "Publish the branch and check full Maven verification on the final PR head."
+active_pull_request: 462
+active_head: c7e80278e6c0c8dee5076fcb6d906e1e490767ef
+next_action: "Review full Maven results and run the desktop owner checks on PR #462."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -22,7 +22,10 @@ drafts, and Banking pane limit.
 All 29 focused tests passed under Xvfb with zero failures, errors or skips.
 They cover changed report parameters, localized dates, export, opening-balance
 table binding, a real workspace import and cancellation, resizing, overflow
-and production routes. Full verification is pending.
+and production routes. Published for review in
+[PR #462](https://github.com/benbaron/sca-jakarta-h2/pull/462). `active_head`
+identifies the tested source commit before this documentation update. Full
+Maven verification and desktop owner checks are pending.
 
 Owner check: open Report Library, run a report, change its dates, then rerun
 and export. In Funds and Banking, open an SCLX review and confirm that Cancel
