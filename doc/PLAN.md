@@ -25,7 +25,11 @@ table binding, a real workspace import and cancellation, resizing, overflow
 and production routes. Published for review in
 [PR #462](https://github.com/benbaron/sca-jakarta-h2/pull/462). `active_head`
 identifies the tested source commit before this documentation update. Full
-Maven verification and desktop owner checks are pending.
+Maven verification found one outdated assertion in
+`CompanyReportingDefaultsSourceTest`. The test now checks that Report Library
+selects the saved default directly. All 14 focused reporting tests passed under
+Xvfb with zero failures, errors or skips. Clean CI for the updated PR head and
+desktop owner checks remain pending.
 
 Owner check: open Report Library, run a report, change its dates, then rerun
 and export. In Funds and Banking, open an SCLX review and confirm that Cancel

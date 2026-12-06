@@ -27,7 +27,7 @@ class CompanyReportingDefaultsSourceTest
 
         assertTrue(reportLibrary.contains("preferencesService.loadReportingDefaults(companyCode)"));
         assertTrue(reportLibrary.contains("select(reportingDefaults.defaultExportFormat())"));
-        assertTrue(reportLibrary.contains("openingReport = reportingDefaults.defaultReport()"));
+        assertTrue(reportLibrary.contains("reportList.getSelectionModel().select(reportingDefaults.defaultReport())"));
         assertFalse(reportLibrary.contains(
                 "exportFormat.getSelectionModel().select(FinancialReportExportFormat.TEXT);"));
         assertFalse(reportLibrary.contains(
