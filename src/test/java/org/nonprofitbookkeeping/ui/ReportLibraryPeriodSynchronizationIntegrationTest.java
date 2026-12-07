@@ -1,5 +1,12 @@
 package org.nonprofitbookkeeping.ui;
 
+import javafx.application.Platform;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextArea;
+import javafx.stage.Stage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.nonprofitbookkeeping.service.FiscalPeriodRange;
@@ -9,6 +16,7 @@ import java.time.LocalDate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 class ReportLibraryPeriodSynchronizationIntegrationTest
 {
@@ -89,5 +97,58 @@ class ReportLibraryPeriodSynchronizationIntegrationTest
             }
             return null;
         });
+    }
+
+    @Test
+    void reportEditsInvalidateVisibleResultsAndRunUsesCompanyDateFormat() throws Exception
+    {
+        var panel = FxTestSupport.onFx(() -> {
+            Platform.setImplicitExit(false);
+            var report = new ReportLibraryPanel();
+            var stage = new Stage();
+            stage.setScene(new Scene((Parent) report.root(), 900, 620));
+            stage.show();
+            ((Button) report.root().lookup("#reportLibraryRun")).fire();
+            return report;
+        });
+        try
+        {
+            String prior = awaitPreview(panel);
+            LocalDate end = LocalDate.of(2027, 10, 19);
+            FxTestSupport.onFx(() -> {
+                panel.setReportDatesForTests(end.withDayOfMonth(1), end);
+                String stale = "Report parameters changed. Choose Run to refresh the preview.";
+                assertEquals(stale, status(panel));
+                assertEquals(stale, ((TextArea) panel.root().lookup("#reportLibraryTextPreview")).getText());
+                ((Button) panel.root().lookup("#reportLibraryRun")).fire();
+                return null;
+            });
+            String refreshed = awaitPreview(panel);
+            assertTrue(refreshed.contains(CompanyUiFormat.activeCompany().formatDate(end)), refreshed);
+            assertFalse(prior.equals(refreshed));
+        }
+        finally
+        {
+            FxTestSupport.onFx(() -> {
+                panel.root().getScene().getWindow().hide();
+                return null;
+            });
+        }
+    }
+
+    private static String awaitPreview(ReportLibraryPanel panel) throws Exception
+    {
+        for (int attempt = 0; attempt < 100; attempt++)
+        {
+            String text = FxTestSupport.onFx(() -> status(panel));
+            if (text.startsWith("Preview ready:")) return text;
+            Thread.sleep(100);
+        }
+        return fail(FxTestSupport.onFx(() -> status(panel)));
+    }
+
+    private static String status(ReportLibraryPanel panel)
+    {
+        return ((Label) panel.root().lookup("#reportLibraryStatus")).getText();
     }
 }

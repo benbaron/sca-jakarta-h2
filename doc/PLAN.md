@@ -1,17 +1,42 @@
 ---
-plan_version: 575
-active_phase: P27
-active_slice: P27-C35
+plan_version: 576
+active_phase: P29
+active_slice: P29-C12
 active_status: VERIFYING
-active_branch: codex/P27-C35-json-format-reference
-active_pull_request: 461
-active_head: 8c8c939b2f6b0e1b9678aa671602a22df56091e3
-next_action: "Check GitHub verification on the final PR #461 head and leave the draft for owner review."
+active_branch: codex/P29-C12-lifecycle-ui-compliance
+active_pull_request: 462
+active_head: c7e80278e6c0c8dee5076fcb6d906e1e490767ef
+next_action: "Review full Maven results and run the desktop owner checks on PR #462."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C35 JSON file format reference and SCLX exchange defaults
+### P29-C12 Company lifecycle UI compliance
+
+Use current main `c1308968`, which includes #461. Invalidate report previews
+when their inputs change, use company-formatted dates in report status, open
+workspace SCLX review as its own work pane, and bind Opening Balance Checks
+tables to company-owned layout preferences. Preserve the existing services,
+drafts, and Banking pane limit.
+
+All 29 focused tests passed under Xvfb with zero failures, errors or skips.
+They cover changed report parameters, localized dates, export, opening-balance
+table binding, a real workspace import and cancellation, resizing, overflow
+and production routes. Published for review in
+[PR #462](https://github.com/benbaron/sca-jakarta-h2/pull/462). `active_head`
+identifies the tested source commit before this documentation update. Full
+Maven verification found one outdated assertion in
+`CompanyReportingDefaultsSourceTest`. The test now checks that Report Library
+selects the saved default directly. All 14 focused reporting tests passed under
+Xvfb with zero failures, errors or skips. Clean CI for the updated PR head and
+desktop owner checks remain pending.
+
+Owner check: open Report Library, run a report, change its dates, then rerun
+and export. In Funds and Banking, open an SCLX review and confirm that Cancel
+returns to the editor. Reopen Opening Balance Checks after changing its column
+width, order or sort and check the saved layout.
+
+### P27-C35 JSON file format reference and SCLX exchange defaults — merged in #461
 
 The [JSON file format reference](data-exchange/json-file-formats.md) documents
 the current parsers and writers. It links 18 standalone samples covering native

@@ -278,9 +278,17 @@ is read-only. Use the owning business function for corrections.
 ## Report Library
 
 Select a report and set Parameters. Run Report opens Preview. Explicit report
-dates may differ from the accounting period selected in Period Close. Export uses the chosen format and
-requires export permission. Accounting packet export uses its own start/end dates
+dates may differ from the accounting period selected in Period Close. Changing
+parameters clears the previous preview. Choose Run to review the new results.
+Export uses the current parameters and chosen format and requires export permission.
+Accounting packet export uses its own start/end dates
 and includes all funds/events, with exceptions reported in its manifest.
+
+## Workspace SCLX import
+
+Choose **Import SCLX** to open **SCLX Import Review** in the same workspace.
+Review the proposed records and messages, then choose **Import reviewed records**
+or **Cancel review** to return to the editor. [Exchange formats and samples](../data-exchange/json-file-formats.md)
 
 ## Chart of Accounts and Funds
 

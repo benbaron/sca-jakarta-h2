@@ -108,6 +108,7 @@ final class CompanySetupWizard extends Wizard
         cancel.disableProperty().bind(openingReview.busyProperty());
         openingReview.saveDisabledProperty().addListener((observable, previous, current) -> capabilitiesChanged.run());
         openingReviewVisible.addListener((observable, previous, current) -> capabilitiesChanged.run());
+        CompanyTableStateBinder.applyProductionPanel(openingReview.root(), AppPanelId.SETTINGS);
         PanelViewport.prepare(openingReview.root(), "company-opening-balances");
         render();
     }

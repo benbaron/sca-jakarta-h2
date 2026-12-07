@@ -7,6 +7,8 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -113,12 +115,16 @@ class CompanySetupWizardTest
                 host.applyCss();
                 host.layout();
                 ((Button) host.activeRoot().lookup("#companySetupReviewExistingOpenings")).fire();
+                var wizardChecks = (javafx.scene.control.TableView<?>) host.activeRoot().lookup("#openingBalancesChecks");
+                assertTrue(CompanyTableStateBinder.isCompanyStateOwned(wizardChecks));
                 ((DatePicker) host.activeRoot().lookup("#openingBalancesCutover")).setValue(date);
                 ((Button) host.activeRoot().lookup("#openingBalancesOpenBANK")).fire();
                 host.applyCss();
                 host.layout();
                 assertEquals(AppPanelId.BANKING, host.activePanelId());
                 assertEquals("workspaceOpeningBalanceChecks", host.activeRoot().getId());
+                var bankChecks = (javafx.scene.control.TableView<?>) host.activeRoot().lookup("#openingBalancesChecks");
+                assertTrue(CompanyTableStateBinder.isCompanyStateOwned(bankChecks));
                 assertEquals(date, ((DatePicker) host.activeRoot().lookup("#openingBalancesCutover")).getValue());
                 assertTrue(host.activeCommandCapabilities().isEmpty());
                 return null;
@@ -270,8 +276,10 @@ class CompanySetupWizardTest
                         var destination = host.getSelectionModel().getSelectedItem().getContent();
                         if (index > 0)
                         {
-                            assertEquals("Import SCLX…", ((Button) destination.lookup("#setupImportJson")).getText());
+                            var importButton = (Button) destination.lookup("#setupImportJson");
+                            assertEquals("Import SCLX…", importButton.getText());
                             assertEquals("Export SCLX…", ((Button) destination.lookup("#setupExportJson")).getText());
+                            assertEquals(destinations.get(index) != AppPanelId.BANKING, hasResizableHeader(importButton));
                         }
                         var returnButton = (Button) destination.lookup("#returnToWizard");
                         assertTrue(returnButton.isVisible());
@@ -307,5 +315,86 @@ class CompanySetupWizardTest
             });
             UiServiceRegistry.reconnectToDatabase(Path.of(oldDatabase.activeDatabasePath()));
         }
+    }
+
+    private static boolean hasResizableHeader(javafx.scene.Node node)
+    {
+        for (var parent = node.getParent(); parent != null; parent = parent.getParent())
+        {
+            if (parent instanceof javafx.scene.control.SplitPane split && ResizablePanelHeader.isHeaderSplit(split))
+                return true;
+        }
+        return false;
+    }
+
+    @Test
+    void workspaceImportReplacesEditorUntilCancelledOrCommitted() throws Exception
+    {
+        FxTestSupport.initToolkitOrSkip();
+        var session = MainWindow.sharedSessionState();
+        var oldDatabase = session.databaseSelection();
+        var oldCompany = session.multiCompany();
+        var oldUser = session.authenticatedUser();
+        Path database = directory.resolve("setup-import");
+        Path source = Path.of("doc/data-exchange/samples/funds.sclx");
+        try (Jpa ignored = new Jpa(database))
+        {
+            UiServiceRegistry.reconnectToDatabase(database);
+            var workspace = FxTestSupport.onFx(() -> {
+                session.setDatabaseSelection(new DatabaseSelectionState(database.toString(), List.of(database.toString())));
+                session.setMultiCompany(new MultiCompanyState("DEFAULT", List.of("DEFAULT")));
+                session.setAuthenticatedUser(UiPermissionTestSessions.manager());
+                AppPanel panel = new PanelFactory().create(AppPanelId.FUNDS);
+                var frame = new BorderPane(panel.root());
+                var actions = new SetupDataActions(new FlowPane(),
+                        org.nonprofitbookkeeping.interchange.sclx.SetupDataTransfer.Section.FUNDS, panel, frame);
+                frame.setTop(actions.root());
+                return new SetupImportFixture(panel, frame, actions);
+            });
+            for (boolean commit : List.of(false, true))
+            {
+                FxTestSupport.onFx(() -> {
+                    workspace.actions().preview(source);
+                    assertNotSame(workspace.panel().root(), workspace.frame().getCenter());
+                    assertSame(workspace.actions().visibleReview(), workspace.frame().getCenter());
+                    return null;
+                });
+                Button apply = (Button) workspace.actions().root().lookup("#setupImportCommit");
+                awaitSetupImport(() -> apply.isVisible() && !apply.isDisabled());
+                FxTestSupport.onFx(() -> {
+                    ((Button) workspace.actions().root().lookup(commit ? "#setupImportCommit" : "#setupImportCancel")).fire();
+                    return null;
+                });
+                awaitSetupImport(() -> workspace.frame().getCenter() == workspace.panel().root());
+                try (var em = ignored.em())
+                {
+                    assertEquals(commit ? 1L : 0L,
+                            em.createQuery("select count(f) from Fund f where f.company.code = 'DEFAULT'", Long.class)
+                                    .getSingleResult());
+                }
+            }
+        }
+        finally
+        {
+            FxTestSupport.onFx(() -> {
+                session.setDatabaseSelection(oldDatabase);
+                session.setMultiCompany(oldCompany);
+                oldUser.ifPresentOrElse(session::setAuthenticatedUser, session::clearAuthenticatedUser);
+                return null;
+            });
+            UiServiceRegistry.reconnectToDatabase(Path.of(oldDatabase.activeDatabasePath()));
+        }
+    }
+
+    private record SetupImportFixture(AppPanel panel, BorderPane frame, SetupDataActions actions) {}
+
+    private static void awaitSetupImport(java.util.function.BooleanSupplier condition) throws Exception
+    {
+        for (int attempt = 0; attempt < 100; attempt++)
+        {
+            if (FxTestSupport.onFx(condition::getAsBoolean)) return;
+            Thread.sleep(100);
+        }
+        fail("The SCLX import view did not reach the expected state.");
     }
 }
