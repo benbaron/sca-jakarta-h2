@@ -82,6 +82,7 @@ public final class BankingWorkspacePanel implements AppPanel
     private final Button confirmOpening;
     private final Button importStatement;
     private final Button manualStatement;
+    private final Button openStatementSetup;
     private final Button saveProgress;
     private final Button saveManual;
     private final Button cancelManual;
@@ -185,7 +186,9 @@ public final class BankingWorkspacePanel implements AppPanel
         saveManual = action("Save statement entry", "bankingWorkspaceSaveManual", this::saveManualEntry,
                             ApplicationPermission.BOOKKEEPING_WRITE);
         cancelManual = action("Cancel entry", "bankingWorkspaceCancelManual", this::cancelManualEntry, null);
-        saveProgress = action("Save progress", "bankingWorkspaceSaveProgress", this::saveProgress,
+        openStatementSetup = action("Open Statement setup", "bankingWorkspaceOpenStatementSetup",
+                                    () -> reconciliationPages.getSelectionModel().select(0), null);
+        saveProgress = action(saveProgressLabel(), "bankingWorkspaceSaveProgress", this::saveProgress,
                               ApplicationPermission.BOOKKEEPING_WRITE);
         useImported = action("Use imported statement dates / balance", "bankingWorkspaceUseImported", this::useImportedHeader,
                              ApplicationPermission.BOOKKEEPING_WRITE);
@@ -372,7 +375,7 @@ public final class BankingWorkspacePanel implements AppPanel
             var item = candidates.getSelectionModel().getSelectedItem();
             if (item != null) DrillThroughCoordinator.openTransactionEditorWithContext("Edit transaction Txn #" + item.transactionId());
         }, null);
-        body.setBottom(new VBox(7, pairDifference, flow(match, unmatch, removeManual),
+        body.setBottom(new VBox(7, pairDifference, flow(openStatementSetup, match, unmatch, removeManual),
                                 label("Reconciliation history and imported sources cannot be deleted. Remove an unlinked manual entry after unmatching; correct ledger entries in Journal."),
                                 flow(reviewUnmatchedStatement, reviewCandidate)));
         reconciliationPages.addPane("Statement setup", header).addPane("Match entries", body);
@@ -611,7 +614,6 @@ public final class BankingWorkspacePanel implements AppPanel
                 openingSource.setText("Start a statement for this account to confirm its opening.");
                 openingBook.setText("Calculated from the journal when the period is selected.");
                 balanceSummary.setText("");
-                result.setText("New reconciliation — known statement ending balance required");
             }
             else
             {
@@ -637,9 +639,6 @@ public final class BankingWorkspacePanel implements AppPanel
                 firstDate.setValue(d.firstDate == null ? opening.startDate() : d.firstDate);
                 firstAmount.setText(d.firstAmount == null ? "" : d.firstAmount);
                 reviewed.setSelected(d.reviewed);
-                boolean balanced = balanced();
-                result.setText(snapshot.status() == SessionStatus.FINALIZED ? "Balanced · Completed · Read-only" : balanced ?
-                               "Balanced · Ready to complete" : "In progress · " + snapshot.differences().size() + " item(s) require review");
                 balanceSummary.setText("Book ending: " + format.formatMoney(snapshot.balances().bookBalanceAllTransactions())
                                        + "     Cleared ending: " + (opening.confirmed() ? format.formatMoney(snapshot.balances().bookBalanceClearedOnly()) :
                                                "Opening required")
@@ -747,7 +746,7 @@ public final class BankingWorkspacePanel implements AppPanel
         statementEnding.setText(format.formatMoney(suggestedHeader.ending()));
         firstDate.setValue(suggestedHeader.start());
         capture();
-        status.setText("Imported dates and ending balance selected. Save progress to start; confirm a known opening for the first period.");
+        status.setText("Imported dates and ending balance selected. Click Start reconciliation, then confirm the opening for the first period.");
     }
 
     private void saveAccount()
@@ -898,7 +897,7 @@ public final class BankingWorkspacePanel implements AppPanel
     {
         if (snapshot == null)
         {
-            status.setText("Enter the statement ending balance and Save progress to start this account's statement first.");
+            status.setText("Enter the statement ending date and balance, then click Start reconciliation.");
             return;
         }
         ManualDraft pending = draft().manual.computeIfAbsent(snapshot.sessionId(), ignored ->
@@ -1097,22 +1096,32 @@ public final class BankingWorkspacePanel implements AppPanel
         var item = candidates.getSelectionModel().getSelectedItem();
         boolean pair = st != null && item != null;
         BigDecimal difference = pair ? st.amount().subtract(item.amount()) : null;
-        pairDifference.setText(pair ? "Selected difference: " + format.formatMoney(difference) :
+        boolean needsSetup = selected != null && selected.active()
+                && (snapshot == null || mutable && statements.getItems().isEmpty());
+        openStatementSetup.setVisible(needsSetup);
+        openStatementSetup.setManaged(needsSetup);
+        pairDifference.setText(needsSetup ? "" : pair ? "Selected difference: " + format.formatMoney(difference) :
                                "Select one statement entry and one bank item.");
+        pairDifference.setManaged(!needsSetup);
+        pairDifference.setVisible(!needsSetup);
         match.setDisable(busy || !mutable || !known || !pair || difference.signum() != 0 || st.matchedLedgerSplitId() != null ||
                          item.statementLineId() != null || draft().references.containsKey(item.anchorSplitId()));
         unmatch.setDisable(busy || !mutable || !pair || item.statementLineId() == null ||
                            !Objects.equals(item.statementLineId(), st.statementLineId()));
         boolean pendingManual = snapshot != null && selected != null
                 && draft().manual.containsKey(snapshot.sessionId()) && draft().manual.get(snapshot.sessionId()).dirty;
-        complete.setDisable(busy || !mutable || !balanced() || selected != null && draft().editOpening || pendingManual);
-        if (UiPermissionGate.allows(ApplicationPermission.BOOKKEEPING_WRITE))
+        boolean editingOpening = selected != null && draft().editOpening;
+        String blocker = completionBlocker(editingOpening, pendingManual);
+        complete.setDisable(busy || blocker != null);
+        boolean canWrite = UiPermissionGate.allows(ApplicationPermission.BOOKKEEPING_WRITE);
+        result.setText(blocker != null ? blocker : canWrite
+                       ? "Balanced · Ready to complete"
+                       : UiPermissionGate.deniedExplanation(ApplicationPermission.BOOKKEEPING_WRITE, "Complete reconciliation"));
+        if (canWrite)
         {
-            complete.setTooltip(new Tooltip(pendingManual ? "Save or cancel the manual statement entry before completing reconciliation."
-                    : "Complete this reconciliation when every statement entry is accounted for and the difference is zero."));
+            complete.setTooltip(new Tooltip(blocker != null ? blocker : "Complete this balanced reconciliation."));
         }
         removeManual.setDisable(busy || !mutable || st == null || !st.manual() || st.matchedLedgerSplitId() != null);
-        boolean editingOpening=selected!=null && draft().editOpening;
         confirmOpening.setDisable(busy || !mutable || known && !editingOpening);
         firstDate.setDisable(busy || !mutable || known && !editingOpening);
         firstAmount.setDisable(busy || !mutable || known && !editingOpening);
@@ -1130,6 +1139,7 @@ public final class BankingWorkspacePanel implements AppPanel
         {
             input.setDisable(busy || !mutable);
         }
+        saveProgress.setText(saveProgressLabel());
         saveProgress.setDisable(busy || selected == null || !selected.active() || snapshot != null && !mutable);
         var selectedItem = journal.getSelectionModel().getSelectedItem();
         openJournalButton.setDisable(busy || selectedItem == null);
@@ -1147,12 +1157,31 @@ public final class BankingWorkspacePanel implements AppPanel
         capabilitiesChanged.run();
     }
 
-    private boolean balanced()
+    private String completionBlocker(boolean editingOpening, boolean pendingManual)
     {
-        return snapshot != null && opening != null && opening.confirmed() &&
-               snapshot.balances().statementEndingBalance() != null
-               && snapshot.balances().difference().signum() == 0 && snapshot.differences().isEmpty()
-               && snapshot.statementEntries().stream().allMatch(line->line.matchedLedgerSplitId() != null);
+        if (selected == null) return "Configure or select a bank account to start a reconciliation.";
+        if (snapshot != null && snapshot.status() == SessionStatus.FINALIZED) return "Balanced · Completed · Read-only";
+        if (!selected.active()) return "Reactivate this bank account in Accounts to continue reconciliation.";
+        if (snapshot == null) return "To start, enter the statement ending date and balance in Statement setup.";
+        if (pendingManual) return "Save or cancel the manual statement entry before completing reconciliation.";
+        if (editingOpening || opening == null || !opening.confirmed())
+            return "Confirm the starting balance in Statement setup.";
+        if (snapshot.balances().statementEndingBalance() == null)
+            return "Enter the statement ending balance in Statement setup and click Save progress.";
+        long unmatched = snapshot.statementEntries().stream().filter(line -> line.matchedLedgerSplitId() == null).count();
+        if (unmatched == 1) return "Match the remaining statement entry in Match entries.";
+        if (unmatched > 1) return "Match the remaining " + unmatched + " statement entries in Match entries.";
+        if (snapshot.balances().difference().signum() != 0)
+            return "The statement ending balance and cleared ending balance differ by "
+                   + format.formatMoney(snapshot.balances().difference().abs()) + ". Review the ending balance and matches.";
+        if (!snapshot.differences().isEmpty()) return snapshot.differences().get(0).description();
+        if (busy) return "Wait for the current reconciliation operation to finish.";
+        return null;
+    }
+
+    private String saveProgressLabel()
+    {
+        return snapshot == null ? "Start reconciliation" : "Save progress";
     }
 
     private <T> void run(String operation, Supplier<T> work, Consumer<T> success)
@@ -1266,7 +1295,7 @@ public final class BankingWorkspacePanel implements AppPanel
         if (page == 1) return "Save banking reference";
         if (manualEntryActive()) return "Save statement entry";
         return selected != null && draft().openingDirty && opening != null && (!opening.confirmed() || draft().editOpening)
-                ? "Confirm starting balance" : "Save progress";
+                ? "Confirm starting balance" : saveProgressLabel();
     }
 
     @Override

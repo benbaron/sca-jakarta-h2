@@ -1027,6 +1027,32 @@ Owner requests a user manual and explicitly adds company setup/management, datab
 
 Deliver doc/user-manual.md, generated doc/user-manual.docx, synthetic native Banking illustrations and concise generation/verification instructions. Link the manual from existing operating and panel guides; correct obsolete global-period wording. No application/schema/dependency change, no private source files or real user data in examples. Check source links, Word content/bookmarks/media and rendered pagination; run relevant existing guide checks, final clean verification and exact-head CI. Native application behavior was verified in the merged C14 checks; this slice does not require inventing a new app behavior or owner acceptance. The source and Word draft contain approximately 9,100 words across 18 task-based chapters, nine comparison/reference tables and two actual synthetic Banking illustrations. The corrected review render has 31 pages; selected layout/content pages and internal navigation were checked. Existing changed-guide checks pass two tests (36.5s). Word generation is documented in the contract and scripts/build-user-manual.py. Final Word integrity/navigation/media checks and changed-guide local links pass; the final render is 31 pages. Clean verification, publication and exact-head CI remain pending. Status VERIFYING; publication pending.
 
+### P27-C36 First reconciliation guidance
+
+Status: VERIFYING. Branch `codex/P27-C36-first-reconciliation`, based on
+current main `c1308968`. [PR #462](https://github.com/benbaron/sca-jakarta-h2/pull/462)
+passed [GitHub verification](https://github.com/benbaron/sca-jakarta-h2/actions/runs/47699140131)
+and remains open for review. The Banking changes are independently reviewable.
+
+Banking and the workspace toolbar show **Start reconciliation** for a new
+statement and **Save progress** for a saved session. Empty matching views have
+an **Open Statement setup** action. Reconcile shows the current completion
+prerequisite above its actions, using the existing completion conditions.
+Updated the Word manual, operating guide and panel guide. Baseline compilation
+and the Word render passed. Focused displayed and clean Maven verification
+are running.
+
+Owner check: select a bank account with no saved reconciliation, open Match
+entries and use **Open Statement setup**. Review an imported statement header
+or enter the ending date and balance, then click **Start reconciliation**.
+Confirm the opening, match the statement entries and check that the status
+explains each remaining requirement through completion.
+
+Next action: finish verification and publish the Banking pull request. The
+subsequent Dashboard first-month checklist is a separate slice. Its progress
+will come from saved company records, with links to the work panes and an
+opening-balance review item when applicable.
+
 ### P27-C14 Inline manual bank statement entry — owner correction
 
 Closeout: DONE. PR #437 merged into current main 45cba4ae05b80d1ae56a37538aea385914225bfa; accepted source 347ac8af and exact-head CI 44862154852 passed. The receipt below is historical. P28-C1 owns the subsequent user-manual request.
