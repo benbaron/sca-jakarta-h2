@@ -7,11 +7,15 @@ import org.nonprofitbookkeeping.model.AccountFunction;
 import org.nonprofitbookkeeping.model.AccountSubtype;
 import org.nonprofitbookkeeping.model.AccountType;
 import org.nonprofitbookkeeping.model.BudgetPlan;
+import org.nonprofitbookkeeping.model.ChartStatus;
 import org.nonprofitbookkeeping.model.Company;
 import org.nonprofitbookkeeping.model.NormalBalance;
 import org.nonprofitbookkeeping.persistence.Jpa;
 import org.nonprofitbookkeeping.service.FiscalPeriodRange;
+import org.nonprofitbookkeeping.service.OpeningConversionService;
 import org.nonprofitbookkeeping.service.SupplementalOpenItemQueryService;
+import org.nonprofitbookkeeping.service.dashboard.DashboardSnapshot.FirstMonth;
+import org.nonprofitbookkeeping.service.dashboard.DashboardSnapshot.OpeningReview;
 
 import java.math.BigDecimal;
 import java.sql.Date;
@@ -98,6 +102,7 @@ public class JpaDashboardQueryService implements DashboardQueryService
                 DashboardSnapshot.PeriodSummary period = loadPeriod(em, owner, fiscalRange);
                 List<DashboardSnapshot.MonthlyResult> monthlyResults =
                         loadMonthlyResults(em, owner, fiscalRange.fiscalYearStart(), projectionDate);
+                FirstMonth firstMonth = loadFirstMonth(em, owner);
 
                 em.getTransaction().commit();
                 return new DashboardSnapshot(
@@ -114,7 +119,8 @@ public class JpaDashboardQueryService implements DashboardQueryService
                         List.copyOf(budgetActuals),
                         organization,
                         period,
-                        List.copyOf(monthlyResults));
+                        List.copyOf(monthlyResults),
+                        Optional.of(firstMonth));
             }
             catch (RuntimeException ex)
             {
@@ -175,7 +181,50 @@ public class JpaDashboardQueryService implements DashboardQueryService
                 List.of(),
                 DashboardSnapshot.OrganizationSummary.unavailable(companyCode),
                 DashboardSnapshot.PeriodSummary.unavailable(),
-                List.of());
+                List.of(),
+                Optional.empty());
+    }
+
+    private static FirstMonth loadFirstMonth(EntityManager em, Company company)
+    {
+        var chart = company.getActiveChartOfAccounts();
+        boolean activeChart = chart != null && chart.getStatus() == ChartStatus.ACTIVE
+                && chart.getCompany() != null && company.getId().equals(chart.getCompany().getId());
+        boolean postingAccounts = activeChart && em.createQuery("""
+                select a.id from Account a where a.chart = :chart and a.active = true and a.posting = true
+                """, Long.class).setParameter("chart", chart).setMaxResults(2).getResultList().size() == 2;
+        boolean activeFund = !em.createQuery("""
+                select f.id from Fund f where f.company = :company and f.active = true
+                """, Long.class).setParameter("company", company).setMaxResults(1).getResultList().isEmpty();
+        boolean postedEntry = !em.createQuery("""
+                select t.id from Txn t where t.company = :company and t.status = 'ENTERED' and t.reversalOf is null
+                """, Long.class).setParameter("company", company).setMaxResults(1).getResultList().isEmpty();
+        Object[] banking = (Object[]) em.createNativeQuery("""
+                select count(distinct cba.id), count(s.id)
+                from company_bank_account cba
+                join bank b on b.id = cba.bank_id and b.company_id = cba.company_id
+                join account a on a.id = cba.account_id and a.account_function = 'BANK'
+                join chart_of_accounts c on c.id = a.chart_id and c.company_id = cba.company_id
+                left join bank_reconciliation_session s on s.bank_account_id = cba.id
+                    and s.company_id = cba.company_id and s.status = 'FINALIZED'
+                where cba.company_id = ?1 and cba.is_active = true
+                """).setParameter(1, company.getId()).getSingleResult();
+        return new FirstMonth(activeChart, postingAccounts, activeFund, loadOpeningReview(em, company), postedEntry,
+                ((Number) banking[0]).longValue() > 0, ((Number) banking[1]).longValue() > 0);
+    }
+
+    private static OpeningReview loadOpeningReview(EntityManager em, Company company)
+    {
+        if (OpeningConversionService.hasRecordedAcceptance(em, company)) return OpeningReview.SIGNED_OFF;
+        boolean ledgerOpening = company.getActiveChartOfAccounts() != null && !em.createQuery("""
+                select a.id from Account a where a.chart = :chart and a.chart.company = :company
+                    and a.openingBalance <> 0
+                """, Long.class).setParameter("chart", company.getActiveChartOfAccounts())
+                .setParameter("company", company).setMaxResults(1).getResultList().isEmpty();
+        boolean bankOpening = !em.createQuery("""
+                select b.id from CompanyBankAccount b where b.company = :company and b.openingBalance <> 0
+                """, Long.class).setParameter("company", company).setMaxResults(1).getResultList().isEmpty();
+        return ledgerOpening || bankOpening ? OpeningReview.TO_REVIEW : OpeningReview.NOT_APPLICABLE;
     }
 
     private static Optional<Company> findCompany(EntityManager em, String companyCode)

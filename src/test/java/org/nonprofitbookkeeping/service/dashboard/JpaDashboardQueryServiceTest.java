@@ -4,6 +4,7 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.nonprofitbookkeeping.persistence.Jpa;
+import org.nonprofitbookkeeping.service.dashboard.DashboardSnapshot.OpeningReview;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
@@ -36,6 +37,41 @@ public class JpaDashboardQueryServiceTest
             assertEquals("BARONY-RED", snapshot.organization().code());
             assertEquals("UNCONFIGURED", snapshot.period().status());
             assertTrue(snapshot.monthlyResults().isEmpty());
+            assertTrue(snapshot.firstMonth().isEmpty());
+        }
+    }
+
+    @Test
+    void firstMonthUsesSavedCompanyMilestonesAcrossReportPeriods(@TempDir Path tempDir)
+    {
+        try (Jpa jpa = new Jpa(tempDir.resolve("dashboard-first-month")))
+        {
+            seedTwoCompanies(jpa);
+            var query = new JpaDashboardQueryService(jpa);
+            LocalDate earlyPeriod = LocalDate.of(2025, 7, 1);
+            var red = query.load("BARONY-RED", earlyPeriod, 1);
+            assertTrue(red.recentTransactions().isEmpty());
+            assertEquals(new DashboardSnapshot.FirstMonth(true, true, true, OpeningReview.NOT_APPLICABLE,
+                    true, false, false), red.firstMonth().orElseThrow());
+
+            try (EntityManager em = jpa.em())
+            {
+                em.getTransaction().begin();
+                em.createNativeQuery("INSERT INTO bank (id, company_id, name) VALUES (100, 100, 'Red Bank'), (200, 200, 'Other Bank')")
+                        .executeUpdate();
+                em.createNativeQuery("UPDATE company_bank_account SET bank_id = company_id WHERE id IN (1001, 2001)")
+                        .executeUpdate();
+                em.createNativeQuery("UPDATE account SET opening_balance = 10, is_posting = FALSE WHERE id = 1002")
+                        .executeUpdate();
+                em.createNativeQuery("UPDATE account SET is_active = FALSE WHERE id = 1003").executeUpdate();
+                em.createNativeQuery("UPDATE fund SET is_active = FALSE WHERE id = 1001").executeUpdate();
+                em.getTransaction().commit();
+            }
+
+            assertEquals(new DashboardSnapshot.FirstMonth(true, false, false, OpeningReview.TO_REVIEW,
+                    true, true, false), query.load("BARONY-RED", earlyPeriod, 1).firstMonth().orElseThrow());
+            assertEquals(new DashboardSnapshot.FirstMonth(true, true, true, OpeningReview.NOT_APPLICABLE,
+                    true, true, true), query.load("OTHER", earlyPeriod, 1).firstMonth().orElseThrow());
         }
     }
 

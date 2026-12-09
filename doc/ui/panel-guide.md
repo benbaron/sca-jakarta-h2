@@ -25,6 +25,13 @@ Review the selected company's cash, open items, budget comparison and recent
 transactions. Use the named views and links to open the owning workspace. Empty
 or unavailable figures describe the current records; they are not sample values.
 
+Open **First month** to see which setup and bookkeeping milestones your
+company has completed. While work remains, **Overview** also links to the
+checklist. Choose a step to open its workspace, save your work there, then
+return to Dashboard to see the updated status. If the company has saved
+opening balances or an opening-balance sign-off, the checklist includes
+**Review opening balances**. **Run first reports** opens Report Library.
+
 ## Journal: register and entry
 
 Search by dates, memo, payee, check/reference, bank, Fund or Event. When Fund and

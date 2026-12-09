@@ -24,8 +24,22 @@ public record DashboardSnapshot(
         List<BudgetActual> budgetActuals,
         OrganizationSummary organization,
         PeriodSummary period,
-        List<MonthlyResult> monthlyResults)
+        List<MonthlyResult> monthlyResults,
+        Optional<FirstMonth> firstMonth)
 {
+    public record FirstMonth(
+            boolean activeChart,
+            boolean postingAccounts,
+            boolean activeFund,
+            OpeningReview openingReview,
+            boolean postedEntry,
+            boolean configuredBankAccount,
+            boolean completedReconciliation)
+    {
+    }
+
+    public enum OpeningReview { NOT_APPLICABLE, TO_REVIEW, SIGNED_OFF }
+
     public record BankAccountBalance(
             long accountId,
             String code,

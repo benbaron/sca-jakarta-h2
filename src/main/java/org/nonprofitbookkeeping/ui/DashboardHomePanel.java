@@ -15,6 +15,7 @@ import javafx.scene.chart.XYChart;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.Tab;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
@@ -74,6 +75,10 @@ public final class DashboardHomePanel implements AppPanel
     private final TableView<DashboardSnapshot.RecentTransaction> recentTransactions = new TableView<>();
     private final TableView<DashboardSnapshot.ReconciliationStatus> reconciliations = new TableView<>();
     private final TableView<DashboardSnapshot.BudgetActual> budgetActuals = new TableView<>();
+    private final Hyperlink firstMonthShortcut = new Hyperlink();
+    private final Label firstMonthProgress = muted("");
+    private final GridPane firstMonthSteps = new GridPane();
+    private final Hyperlink firstMonthReports = link("Run first reports", AppPanelId.REPORT_LIBRARY);
 
     public DashboardHomePanel()
     {
@@ -167,6 +172,7 @@ public final class DashboardHomePanel implements AppPanel
     {
         showLoadMessage("Loading dashboard data…", false);
         periodCloseLink.setDisable(true);
+        showFirstMonth(Optional.empty(), "Loading saved milestones…");
         long generation = ++loadGeneration;
         String database = PeriodCloseNavigation.database();
         LocalDate asOfDate = asOfDateSupplier.get();
@@ -191,6 +197,7 @@ public final class DashboardHomePanel implements AppPanel
                             || !java.util.Objects.equals(groupCode, groupCodeSupplier.get())
                             || !java.util.Objects.equals(asOfDate, asOfDateSupplier.get())) return;
                     UiDebug.log("dashboard", "Reload failed: " + UiErrors.safeMessage(ex));
+                    showFirstMonth(Optional.empty(), "Saved milestones could not be loaded.");
                     showLoadMessage(
                             "Dashboard data could not be loaded: " + UiErrors.safeMessage(ex),
                             true);
@@ -257,6 +264,7 @@ public final class DashboardHomePanel implements AppPanel
         recentTransactions.getItems().setAll(snapshot.recentTransactions());
         reconciliations.getItems().setAll(snapshot.reconciliations());
         budgetActuals.getItems().setAll(snapshot.budgetActuals());
+        showFirstMonth(snapshot.firstMonth(), "Select a company to see its checklist.");
     }
 
     private void buildView()
@@ -278,11 +286,19 @@ public final class DashboardHomePanel implements AppPanel
 
     private Node buildDashboardWorkPanes()
     {
-        return new WorkPaneTabs("dashboardWorkPanes")
+        var workPanes = new WorkPaneTabs("dashboardWorkPanes")
                 .addPane("Overview", dashboardPair(cashCard(), surplusCard(), "overview"))
                 .addPane("Budget", dashboardPair(budgetPerformanceCard(), budgetActualCard(), "budget"))
                 .addPane("Open items / Reconciliation", dashboardPair(openItemsCard(), reconciliationCard(), "operations"))
-                .addPane("Recent transactions / Links", dashboardPair(recentTransactionsCard(), quickLinksCard(), "activity"));
+                .addPane("Recent transactions / Links", dashboardPair(recentTransactionsCard(), quickLinksCard(), "activity"))
+                .addPane("First month", firstMonthCard());
+        Tab firstMonth = workPanes.getTabs().get(workPanes.getTabs().size() - 1);
+        firstMonthShortcut.setId("dashboardFirstMonthShortcut");
+        firstMonthShortcut.setWrapText(true);
+        firstMonthShortcut.getStyleClass().add("dashboard-footer-link");
+        firstMonthShortcut.managedProperty().bind(firstMonthShortcut.visibleProperty());
+        firstMonthShortcut.setOnAction(event -> workPanes.getSelectionModel().select(firstMonth));
+        return workPanes;
     }
 
     private SplitPane dashboardPair(Node first, Node second, String key)
@@ -314,7 +330,7 @@ public final class DashboardHomePanel implements AppPanel
                 muted("All Bank Accounts"),
                 amountRow,
                 clearedCash,
-                mutedNode(cashAsOf), periodState, periodCloseLink);
+                mutedNode(cashAsOf), periodState, periodCloseLink, firstMonthShortcut);
         return card("Cash Balances", body, null);
     }
 
@@ -421,6 +437,65 @@ public final class DashboardHomePanel implements AppPanel
                         "Open reconciliation window",
                         () -> open(AppPanelId.RECONCILIATION_RUNS, "Dashboard: reconciliation")));
         return card("Quick Links", links, null);
+    }
+
+    private Node firstMonthCard()
+    {
+        firstMonthProgress.setId("dashboardFirstMonthProgress");
+        firstMonthSteps.setId("dashboardFirstMonthSteps");
+        firstMonthSteps.setHgap(14);
+        firstMonthSteps.setVgap(5);
+        firstMonthReports.setId("dashboardFirstMonthReports");
+        firstMonthReports.setWrapText(true);
+        firstMonthReports.managedProperty().bind(firstMonthReports.visibleProperty());
+        return card("First-month checklist", new VBox(8, firstMonthProgress, firstMonthSteps, firstMonthReports), null);
+    }
+
+    private record ChecklistStep(String text, boolean complete, AppPanelId destination, String context) { }
+
+    private void showFirstMonth(Optional<DashboardSnapshot.FirstMonth> checklist, String emptyMessage)
+    {
+        firstMonthSteps.getChildren().clear();
+        firstMonthReports.setVisible(checklist.isPresent());
+        firstMonthShortcut.setVisible(false);
+        if (checklist.isEmpty())
+        {
+            firstMonthProgress.setText(emptyMessage);
+            return;
+        }
+
+        var saved = checklist.orElseThrow();
+        var steps = new ArrayList<>(List.of(
+                new ChecklistStep("Select an active chart", saved.activeChart(), AppPanelId.CHART_OF_ACCOUNTS, ""),
+                new ChecklistStep("Set up at least two posting accounts", saved.postingAccounts(), AppPanelId.CHART_OF_ACCOUNTS, ""),
+                new ChecklistStep("Set up an active fund", saved.activeFund(), AppPanelId.FUNDS, "")));
+        if (saved.openingReview() != DashboardSnapshot.OpeningReview.NOT_APPLICABLE)
+        {
+            steps.add(new ChecklistStep("Review opening balances",
+                    saved.openingReview() == DashboardSnapshot.OpeningReview.SIGNED_OFF, AppPanelId.OPENING_CONVERSION, ""));
+        }
+        steps.add(new ChecklistStep("Post a journal entry", saved.postedEntry(), AppPanelId.JOURNAL_PANE,
+                saved.postedEntry() ? "" : "Dashboard: new transaction"));
+        steps.add(new ChecklistStep("Configure a bank account", saved.configuredBankAccount(), AppPanelId.BANKING, "banking:accounts"));
+        steps.add(new ChecklistStep("Complete a bank reconciliation", saved.completedReconciliation(),
+                AppPanelId.RECONCILIATION_RUNS, ""));
+
+        int complete = 0;
+        for (int index = 0; index < steps.size(); index++)
+        {
+            ChecklistStep step = steps.get(index);
+            String status = step.complete() ? "Done" : "To do";
+            firstMonthSteps.add(muted(status), 0, index);
+            Hyperlink action = link(step.text(), step.destination(), step.context());
+            action.setWrapText(true);
+            action.setAccessibleText(step.text() + " · " + status);
+            firstMonthSteps.add(action, 1, index);
+            if (step.complete()) complete++;
+        }
+        String progress = complete + " of " + steps.size() + " milestones complete";
+        firstMonthProgress.setText(progress);
+        firstMonthShortcut.setText("First-month checklist · " + progress);
+        firstMonthShortcut.setVisible(complete < steps.size());
     }
 
     private void configureRecentTransactions()
@@ -716,9 +791,14 @@ public final class DashboardHomePanel implements AppPanel
 
     private static Hyperlink link(String text, AppPanelId panelId)
     {
+        return link(text, panelId, "Dashboard link: " + text);
+    }
+
+    private static Hyperlink link(String text, AppPanelId panelId, String context)
+    {
         Hyperlink link = new Hyperlink(text);
         link.getStyleClass().add("dashboard-footer-link");
-        link.setOnAction(event -> open(panelId, "Dashboard link: " + text));
+        link.setOnAction(event -> open(panelId, context));
         return link;
     }
 
