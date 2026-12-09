@@ -13,6 +13,8 @@ import org.nonprofitbookkeeping.model.Company;
 import org.nonprofitbookkeeping.model.CompanyBankAccount;
 import org.nonprofitbookkeeping.model.NormalBalance;
 import org.nonprofitbookkeeping.persistence.Jpa;
+import org.nonprofitbookkeeping.service.dashboard.DashboardSnapshot.OpeningReview;
+import org.nonprofitbookkeeping.service.dashboard.JpaDashboardQueryService;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
@@ -72,6 +74,10 @@ class OpeningConversionServiceTest
             assertFalse(restored.saveAvailable());
             assertEquals(eventId, restored.acceptance().auditEventId());
             assertEquals(fingerprint, restored.acceptance().fingerprint());
+            assertEquals(1L, audits(jpa));
+            var checklist = new JpaDashboardQueryService(jpa).load("DEFAULT", CUTOFF, 1).firstMonth().orElseThrow();
+            assertEquals(OpeningReview.SIGNED_OFF, checklist.openingReview());
+            assertFalse(checklist.postedEntry());
             assertEquals(1L, audits(jpa));
         }
     }

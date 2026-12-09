@@ -26,6 +26,7 @@ The workspace contains:
 6. Bank Reconciliation Status.
 7. Budget vs Actual.
 8. Quick Links.
+9. First-month checklist.
 
 The left navigation uses vector icons and a blue selected state. The right Inspector is removed under P29-S2. Green, amber, red, blue, and neutral gray cues communicate status without relying on color alone; text labels and icons remain present.
 
@@ -60,6 +61,25 @@ The application chrome follows the compact white-and-blue reference design:
 ## Responsive behavior
 
 P29-S2 groups the eight cards into four named work panes: Overview, Budget, Open items / Reconciliation, and Recent transactions / Links. Each shows two cards separated by a draggable divider. Every pane has horizontal and vertical overflow access; each table retains independent scrolling. The navigation is resizable/collapsible and never overlays the work area. Historical grid geometry helpers remain compatibility references rather than the production Dashboard composition.
+
+P29-C13 adds a **First month** work pane with one scrollable checklist. The
+Cash Balances card in Overview shows its progress and links to the pane while
+milestones remain. The existing Overview remains the initial view, and the
+four paired views retain their controls and dividers.
+
+## First-month milestones
+
+The company projection checks the selected company’s saved records across its
+history. It reloads on return to Dashboard. The checklist shows completion for
+an active selected chart, at least two active posting accounts on that chart,
+an active Fund, an entered Journal transaction, a configured active bank
+account with owned bank and ledger links, and a finalized reconciliation for
+one such account.
+
+Saved nonzero ledger or configured bank opening balances and an existing
+opening-balance sign-off make the opening review step applicable. The saved
+Company Setup sign-off marks that step complete. **Run first reports** opens
+Report Library below the saved milestone count. Report runs are transient.
 
 ## Active-period and company scope
 

@@ -1,17 +1,44 @@
 ---
-plan_version: 576
+plan_version: 577
 active_phase: P29
-active_slice: P29-C12
+active_slice: P29-C13
 active_status: VERIFYING
-active_branch: codex/P29-C12-lifecycle-ui-compliance
-active_pull_request: 462
-active_head: c7e80278e6c0c8dee5076fcb6d906e1e490767ef
-next_action: "Review full Maven results and run the desktop owner checks on PR #462."
+active_branch: codex/P29-C13-dashboard-first-month
+active_pull_request: null
+active_head: e5ff99b53f14f4b33d577929e1d266c964d91fc5
+next_action: "Confirm clean verification and review the first-month Dashboard checklist."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P29-C12 Company lifecycle UI compliance
+### P29-C13 Dashboard first-month checklist
+
+Current main `e5ff99b5` includes both prerequisites, UI compliance #462 and
+first reconciliation guidance #463. Add a **First month** Dashboard work pane
+and an Overview shortcut while milestones remain. Use saved company records
+for the active chart, posting accounts, active Fund, Journal entry, bank link,
+first completed reconciliation and applicable opening-balance review. Link to
+Report Library for first reports. Progress describes the company across its
+history and refreshes on returning to Dashboard. Baseline compilation passed.
+
+Read the Dashboard workspace authority, UI design rules, interface operation
+matrix and editor guidelines. Use the existing Dashboard query, opening
+conversion acceptance, Journal and Banking authorities and navigation routes.
+Verify company isolation, incomplete and completed milestones, optional
+opening review and the accessible direct links.
+
+All 22 focused tests passed under Xvfb with zero failures, errors or skips.
+Coverage includes a 440-pixel-wide JavaFX window, the canonical setup and
+bookkeeping links, refresh following saved changes, company isolation across
+report periods and opening sign-off after a database restart. The Word manual
+and panel guide describe the checklist. The full verification run is in progress.
+
+For first-user observation, use a test company with empty books and have the
+bookkeeper follow the checklist through a first journal entry, bank
+reconciliation and reports. Note where they need a prompt or cannot identify
+the next action. Repeat with carried-over opening balances to exercise sign-off.
+
+### P29-C12 Company lifecycle UI compliance — done in #462
 
 Use current main `c1308968`, which includes #461. Invalidate report previews
 when their inputs change, use company-formatted dates in report status, open
@@ -28,8 +55,8 @@ identifies the tested source commit before this documentation update. Full
 Maven verification found one outdated assertion in
 `CompanyReportingDefaultsSourceTest`. The test now checks that Report Library
 selects the saved default directly. All 14 focused reporting tests passed under
-Xvfb with zero failures, errors or skips. Clean CI for the updated PR head and
-desktop owner checks remain pending.
+Xvfb with zero failures, errors or skips. [GitHub verification](https://github.com/benbaron/sca-jakarta-h2/actions/runs/47699140131)
+passed on the final head `4380177a`, and #462 merged in `5788a275`.
 
 Owner check: open Report Library, run a report, change its dates, then rerun
 and export. In Funds and Banking, open an SCLX review and confirm that Cancel
@@ -1052,20 +1079,21 @@ Owner requests a user manual and explicitly adds company setup/management, datab
 
 Deliver doc/user-manual.md, generated doc/user-manual.docx, synthetic native Banking illustrations and concise generation/verification instructions. Link the manual from existing operating and panel guides; correct obsolete global-period wording. No application/schema/dependency change, no private source files or real user data in examples. Check source links, Word content/bookmarks/media and rendered pagination; run relevant existing guide checks, final clean verification and exact-head CI. Native application behavior was verified in the merged C14 checks; this slice does not require inventing a new app behavior or owner acceptance. The source and Word draft contain approximately 9,100 words across 18 task-based chapters, nine comparison/reference tables and two actual synthetic Banking illustrations. The corrected review render has 31 pages; selected layout/content pages and internal navigation were checked. Existing changed-guide checks pass two tests (36.5s). Word generation is documented in the contract and scripts/build-user-manual.py. Final Word integrity/navigation/media checks and changed-guide local links pass; the final render is 31 pages. Clean verification, publication and exact-head CI remain pending. Status VERIFYING; publication pending.
 
-### P27-C36 First reconciliation guidance
+### P27-C36 First reconciliation guidance — done in #463
 
-Status: VERIFYING. Branch `codex/P27-C36-first-reconciliation`, based on
-current main `c1308968`. [PR #462](https://github.com/benbaron/sca-jakarta-h2/pull/462)
-passed [GitHub verification](https://github.com/benbaron/sca-jakarta-h2/actions/runs/47699140131)
-and remains open for review. The Banking changes are independently reviewable.
+[PR #463](https://github.com/benbaron/sca-jakarta-h2/pull/463) merged in
+`e5ff99b5`. All 36 focused tests passed under Xvfb with zero failures, errors
+or skips. Local `mvn clean verify` reported 1,444 tests with zero failures or
+errors and 236 headless skips. The final GitHub
+[Banking workflow](https://github.com/benbaron/sca-jakarta-h2/actions/runs/47727366672)
+passed on head `12f7a4d3`.
 
 Banking and the workspace toolbar show **Start reconciliation** for a new
 statement and **Save progress** for a saved session. Empty matching views have
 an **Open Statement setup** action. Reconcile shows the current completion
 prerequisite above its actions, using the existing completion conditions.
 Updated the Word manual, operating guide and panel guide. Baseline compilation
-and the Word render passed. Focused displayed and clean Maven verification
-are running.
+and the Word render passed.
 
 Owner check: select a bank account with no saved reconciliation, open Match
 entries and use **Open Statement setup**. Review an imported statement header
@@ -1073,10 +1101,7 @@ or enter the ending date and balance, then click **Start reconciliation**.
 Confirm the opening, match the statement entries and check that the status
 explains each remaining requirement through completion.
 
-Next action: finish verification and publish the Banking pull request. The
-subsequent Dashboard first-month checklist is a separate slice. Its progress
-will come from saved company records, with links to the work panes and an
-opening-balance review item when applicable.
+P29-C13 follows with the Dashboard first-month checklist.
 
 ### P27-C14 Inline manual bank statement entry — owner correction
 

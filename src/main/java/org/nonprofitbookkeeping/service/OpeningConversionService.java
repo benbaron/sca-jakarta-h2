@@ -546,7 +546,13 @@ public final class OpeningConversionService
         return sha256(value.toString());
     }
 
-    private Acceptance acceptance(EntityManager em, Company company)
+    /** Whether Company Setup has a saved opening balance sign-off for this company. */
+    public static boolean hasRecordedAcceptance(EntityManager em, Company company)
+    {
+        return acceptance(em, company) != null;
+    }
+
+    private static Acceptance acceptance(EntityManager em, Company company)
     {
         List<AuditEvent> events = em.createQuery("""
                 from AuditEvent e where e.company = :company and e.actionType = :action
