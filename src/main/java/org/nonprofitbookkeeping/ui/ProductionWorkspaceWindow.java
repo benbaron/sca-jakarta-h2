@@ -173,6 +173,16 @@ public class ProductionWorkspaceWindow extends BorderPane
         }
     }
 
+    CompanySessionController companySessionController()
+    {
+        return companySessionController;
+    }
+
+    void clearCompanySetupReturns()
+    {
+        panelHost.clearExternalWizardReturns();
+    }
+
     public AppPanel.RunCommandResult saveActivePanel()
     {
         AppPanel.RunCommandResult result = panelHost.saveActive();

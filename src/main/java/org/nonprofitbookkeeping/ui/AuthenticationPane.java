@@ -9,10 +9,11 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.nonprofitbookkeeping.service.ApplicationPermission;
+import org.nonprofitbookkeeping.service.AuthenticatedUserSession;
 import org.nonprofitbookkeeping.service.AuthenticationService;
 import org.nonprofitbookkeeping.service.AuthorizationPolicy;
 import org.nonprofitbookkeeping.service.LoginAccountView;
@@ -20,6 +21,7 @@ import org.nonprofitbookkeeping.service.SecurityBootstrapStatus;
 
 import java.util.Arrays;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /** Explicit account-selection/login surface for the active H2 company. */
@@ -33,20 +35,24 @@ final class AuthenticationPane
     private final Label bootstrapMessage = new Label();
     private final Label companySetupHelp = new Label();
     private final Button login = new Button("Login");
+    private final Button companySetup = new Button("Company Setup");
     private final Button adopt = new Button("Adopt Existing Matching Accounts");
 
     private final UiSessionState session;
     private final Supplier<AuthenticationService> authenticationSupplier;
     private final Runnable onLogin;
+    private final Consumer<AuthenticatedUserSession> onCompanySetup;
 
     AuthenticationPane(
             UiSessionState session,
             Supplier<AuthenticationService> authenticationSupplier,
-            Runnable onLogin)
+            Runnable onLogin,
+            Consumer<AuthenticatedUserSession> onCompanySetup)
     {
         this.session = Objects.requireNonNull(session, "session");
         this.authenticationSupplier = Objects.requireNonNull(authenticationSupplier, "authenticationSupplier");
         this.onLogin = Objects.requireNonNull(onLogin, "onLogin");
+        this.onCompanySetup = Objects.requireNonNull(onCompanySetup, "onCompanySetup");
         build();
         refresh();
     }
@@ -59,6 +65,7 @@ final class AuthenticationPane
     void refresh()
     {
         companySetupHelp.setText("");
+        companySetup.setDisable(true);
         try
         {
             AuthenticationService authentication = authenticationSupplier.get();
@@ -66,6 +73,7 @@ final class AuthenticationPane
             if (bootstrap.hasConflicts())
             {
                 account.getItems().clear();
+                account.setValue(null);
                 login.setDisable(true);
                 adopt.setVisible(true);
                 adopt.setManaged(true);
@@ -88,19 +96,12 @@ final class AuthenticationPane
                     .toList();
             companySetupHelp.setText(setupAccounts.isEmpty()
                     ? "Company Setup requires a Manager or Administrator. No account listed has that role in this company."
-                    : "To create or clone a company, sign in with a Manager or Administrator account ("
-                            + String.join(", ", setupAccounts) + "), then open Administration → Company Setup.");
-            if (selectedId != null)
-            {
-                account.getItems().stream()
-                        .filter(item -> item.userId() == selectedId)
-                        .findFirst()
-                        .ifPresent(account::setValue);
-            }
-            if (account.getValue() == null && !account.getItems().isEmpty())
-            {
-                account.getSelectionModel().select(0);
-            }
+                    : "To create or clone a company, choose a Manager or Administrator account ("
+                            + String.join(", ", setupAccounts) + ") and select Company Setup.");
+            var restored = account.getItems().stream()
+                    .filter(item -> selectedId != null && item.userId() == selectedId)
+                    .findFirst().orElseGet(() -> account.getItems().isEmpty() ? null : account.getItems().get(0));
+            account.setValue(restored);
             updateAccountState();
             status.setText(account.getItems().isEmpty()
                     ? "No account has an effective reserved role for this company."
@@ -109,7 +110,9 @@ final class AuthenticationPane
         catch (RuntimeException ex)
         {
             account.getItems().clear();
+            account.setValue(null);
             login.setDisable(true);
+            companySetup.setDisable(true);
             status.setText("Could not prepare login: " + UiErrors.safeMessage(ex));
         }
     }
@@ -131,12 +134,14 @@ final class AuthenticationPane
 
         account.setId("authenticationAccountSelector");
         account.setMaxWidth(Double.MAX_VALUE);
-        account.setOnAction(event -> updateAccountState());
+        account.valueProperty().addListener((observable, previous, current) -> updateAccountState());
         password.setId("authenticationPassword");
         password.setPromptText("Password");
         password.setMaxWidth(Double.MAX_VALUE);
         login.setId("authenticationLoginButton");
-        login.setOnAction(event -> login());
+        login.setOnAction(event -> login(false));
+        companySetup.setId("authenticationCompanySetupButton");
+        companySetup.setOnAction(event -> login(true));
         adopt.setId("authenticationAdoptExistingButton");
         adopt.setOnAction(event -> adoptExisting());
 
@@ -154,7 +159,7 @@ final class AuthenticationPane
                 bootstrapMessage,
                 companySetupHelp,
                 form,
-                new HBox(8, login, adopt),
+                new FlowPane(8, 6, login, companySetup, adopt),
                 status);
     }
 
@@ -167,9 +172,11 @@ final class AuthenticationPane
         password.setPromptText(configured ? "Password required" : "No password configured");
         roles.setText(selected == null ? "" : selected.effectiveRoles().toString());
         login.setDisable(selected == null);
+        companySetup.setDisable(selected == null || !AuthorizationPolicy.allows(
+                selected.effectiveRoles(), ApplicationPermission.COMPANY_ADMIN));
     }
 
-    private void login()
+    private void login(boolean setup)
     {
         LoginAccountView selected = account.getValue();
         if (selected == null)
@@ -180,13 +187,26 @@ final class AuthenticationPane
         char[] attemptedPassword = password.getText().toCharArray();
         try
         {
-            session.setAuthenticatedUser(authenticationSupplier.get().authenticate(
+            AuthenticatedUserSession authenticated = authenticationSupplier.get().authenticate(
                     session.multiCompany().activeCompanyCode(),
                     selected.userId(),
-                    attemptedPassword));
+                    attemptedPassword);
             password.clear();
             status.setText("Logged in as " + selected.username() + ".");
-            onLogin.run();
+            if (setup)
+            {
+                if (!AuthorizationPolicy.allows(authenticated.effectiveRoles(), ApplicationPermission.COMPANY_ADMIN))
+                {
+                    status.setText("Choose a Manager or Administrator to open Company Setup.");
+                    return;
+                }
+                onCompanySetup.accept(authenticated);
+            }
+            else
+            {
+                session.setAuthenticatedUser(authenticated);
+                onLogin.run();
+            }
         }
         catch (RuntimeException ex)
         {

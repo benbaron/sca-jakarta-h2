@@ -59,12 +59,6 @@ abstract class Wizard implements AppPanel
         root.setVvalue(0);
     }
 
-    protected final void openEditor(AppPanelId destination, String context,
-            java.util.function.BooleanSupplier available, Runnable returnToPage)
-    {
-        DrillThroughCoordinator.openFromWizard(destination, context, available, returnToPage);
-    }
-
     protected final void keepNavigationVisible()
     {
         root.setFitToHeight(true);

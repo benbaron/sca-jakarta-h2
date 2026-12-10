@@ -28,6 +28,8 @@ public final class AuthenticatedWorkspaceRoot extends BorderPane
     private final AuthenticationPane authenticationPane;
     private final Label sessionLabel = new Label();
     private final Label loginStatus = new Label();
+    private CompanySetupWizard companySetup;
+    private boolean showingCompanySetup;
 
     public AuthenticatedWorkspaceRoot()
     {
@@ -44,7 +46,8 @@ public final class AuthenticatedWorkspaceRoot extends BorderPane
         authenticationPane = new AuthenticationPane(
                 sessionState,
                 UiServiceRegistry::authentication,
-                this::showAuthenticatedWorkspace);
+                this::showAuthenticatedWorkspace,
+                this::startCompanySetup);
         WorkspaceTextContrastEnforcer.install(this);
         getStyleClass().add("production-workspace");
         applyTheme(sessionState.preferences());
@@ -83,6 +86,7 @@ public final class AuthenticatedWorkspaceRoot extends BorderPane
             return new AppPanel.RunCommandResult(false, "Log in before using workspace commands.");
         }
         recordUserActivity();
+        if (showingCompanySetup) return companySetup.executeCommand(command);
         return workspaceWindow.executeCommand(command);
     }
 
@@ -148,8 +152,49 @@ public final class AuthenticatedWorkspaceRoot extends BorderPane
         }
         else
         {
+            clearCompanySetup();
             showLogin();
         }
+    }
+
+    private void startCompanySetup(AuthenticatedUserSession session)
+    {
+        companySetup = new CompanySetupWizard(workspaceWindow.companySessionController(),
+                this::showSetupEditorWorkspace, this::returnToCompanySetup, this::finishCompanySetup, this::logout);
+        showingCompanySetup = true;
+        sessionState.setAuthenticatedUser(session);
+        companySetup.onPanelShown();
+    }
+
+    private void showSetupEditorWorkspace()
+    {
+        showingCompanySetup = false;
+        showAuthenticatedWorkspace();
+    }
+
+    private void returnToCompanySetup()
+    {
+        if (companySetup == null || !sessionState.isAuthenticated()) return;
+        showingCompanySetup = true;
+        showAuthenticatedWorkspace();
+    }
+
+    private void finishCompanySetup()
+    {
+        clearCompanySetup();
+        workspaceWindow.openPanel(AppPanelId.DASHBOARD);
+        showAuthenticatedWorkspace();
+    }
+
+    private void clearCompanySetup()
+    {
+        if (companySetup != null)
+        {
+            companySetup.close();
+            workspaceWindow.clearCompanySetupReturns();
+        }
+        companySetup = null;
+        showingCompanySetup = false;
     }
 
     private void showAuthenticatedWorkspace()
@@ -171,7 +216,7 @@ public final class AuthenticatedWorkspaceRoot extends BorderPane
         sessionBar.setPadding(new Insets(4, 10, 4, 10));
         sessionBar.getStyleClass().add("status-bar");
         setTop(sessionBar);
-        setCenter(workspaceWindow);
+        setCenter(showingCompanySetup ? companySetup.root() : workspaceWindow);
     }
 
     private void showLogin()

@@ -1,17 +1,44 @@
 ---
-plan_version: 577
-active_phase: P29
-active_slice: P29-C13
+plan_version: 578
+active_phase: P27
+active_slice: P27-C37
 active_status: VERIFYING
-active_branch: codex/P29-C13-dashboard-first-month
+active_branch: codex/P27-C37-company-setup-login
 active_pull_request: null
-active_head: e5ff99b53f14f4b33d577929e1d266c964d91fc5
-next_action: "Confirm clean verification and review the first-month Dashboard checklist."
+active_head: 9f6779b4a7eb856ed85c7436158ee95c5e43a955
+next_action: "Confirm clean verification and review Company Setup from the sign-in screen."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P29-C13 Dashboard first-month checklist
+### P27-C37 Company Setup on the sign-in screen
+
+Current main `9f6779b4` includes the merged first-month Dashboard checklist.
+The sign-in panel opens the creation and clone wizard in the application
+window after authenticating a Manager or Administrator. The wizard stays in
+the sign-in shell and normal workspaces provide **Return to Wizard** for
+individual setup steps. **Cancel** returns to sign-in and **Finish** opens
+Dashboard. Existing companies can open **Review Opening Balances** from
+Administration or the Dashboard checklist. The normal company, clone and
+sign-off authorities govern saves throughout.
+
+Read the authentication boundary, UI rules and interface operation matrix.
+Verify ordinary login, a bad setup password, an ineligible role, company
+creation and selection, cancellation and editor round trips, and existing
+opening-balance review. Baseline compilation passed.
+
+All 22 focused tests passed under Xvfb with zero failures, errors or skips.
+They cover the real sign-in route, password and role checks, creation and
+selection, cancellation, returns from all setup editors, and the standalone
+opening review. The updated Word manual rendered successfully. Clean Maven
+verification is running.
+
+For desktop review, select a Manager or Administrator on the sign-in screen
+and choose **Company Setup**. Create or clone a test company, open one setup
+editor, and use **Return to Wizard**. On the last step, choose **Finish** to
+open Dashboard. Reopen setup and choose **Cancel** to return to sign-in.
+
+### P29-C13 Dashboard first-month checklist — done in #464
 
 Current main `e5ff99b5` includes both prerequisites, UI compliance #462 and
 first reconciliation guidance #463. Add a **First month** Dashboard work pane
@@ -20,6 +47,9 @@ for the active chart, posting accounts, active Fund, Journal entry, bank link,
 first completed reconciliation and applicable opening-balance review. Link to
 Report Library for first reports. Progress describes the company across its
 history and refreshes on returning to Dashboard. Baseline compilation passed.
+The [final GitHub run](https://github.com/benbaron/sca-jakarta-h2/actions/runs/48211445815)
+passed on `203ccf5c`, and [PR #464](https://github.com/benbaron/sca-jakarta-h2/pull/464)
+merged in `9f6779b4`.
 
 Read the Dashboard workspace authority, UI design rules, interface operation
 matrix and editor guidelines. Use the existing Dashboard query, opening

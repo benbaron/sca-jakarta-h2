@@ -17,13 +17,17 @@ import java.util.EnumSet;
 import java.util.Set;
 import java.util.function.Supplier;
 
-/** Inline company setup within Administration. Leaving its steps retains the draft. */
+/** Company setup opened from sign-in, with links to the normal editors. */
 final class CompanySetupWizard extends Wizard
 {
     private static final String PERMISSION_MESSAGE =
             "A Manager or Administrator must review a clone or create a company.";
 
     private final CompanySessionController companies;
+    private final Runnable showEditors;
+    private final Runnable returnToWizard;
+    private final Runnable onFinish;
+    private final Runnable onCancel;
     private final SimpleBooleanProperty creating = new SimpleBooleanProperty();
     private final SimpleBooleanProperty reviewBlocked = new SimpleBooleanProperty();
     private final SimpleBooleanProperty openingReviewVisible = new SimpleBooleanProperty();
@@ -49,12 +53,11 @@ final class CompanySetupWizard extends Wizard
             new SetupPage("Budget Categories", AppPanelId.BUDGET_CATEGORIES, "Add categories for planning and reporting."));
 
     private int setupPage;
-    private boolean finished;
+    private boolean closed;
     private int step;
     private boolean busy;
     private boolean dirty;
     private boolean refreshingSources;
-    private boolean existingCompanyReview;
     private CompanyCommand profile;
     private String completedCode;
     private CoaJsonReviewPane.Scope completedScope;
@@ -62,10 +65,15 @@ final class CompanySetupWizard extends Wizard
     private CoaJsonReviewPane.Scope scope;
     private Runnable capabilitiesChanged = () -> {};
 
-    CompanySetupWizard(CompanySessionController companies)
+    CompanySetupWizard(CompanySessionController companies, Runnable showEditors, Runnable returnToWizard,
+            Runnable onFinish, Runnable onCancel)
     {
         super("companySetup");
         this.companies = companies;
+        this.showEditors = showEditors;
+        this.returnToWizard = returnToWizard;
+        this.onFinish = onFinish;
+        this.onCancel = onCancel;
         mode.setId("companySetupMode");
         mode.getItems().setAll("Create from scratch", "Clone an existing company");
         mode.getSelectionModel().selectFirst();
@@ -108,8 +116,6 @@ final class CompanySetupWizard extends Wizard
         cancel.disableProperty().bind(openingReview.busyProperty());
         openingReview.saveDisabledProperty().addListener((observable, previous, current) -> capabilitiesChanged.run());
         openingReviewVisible.addListener((observable, previous, current) -> capabilitiesChanged.run());
-        CompanyTableStateBinder.applyProductionPanel(openingReview.root(), AppPanelId.SETTINGS);
-        PanelViewport.prepare(openingReview.root(), "company-opening-balances");
         render();
     }
 
@@ -125,13 +131,12 @@ final class CompanySetupWizard extends Wizard
     private void render()
     {
         boolean done = step == 4;
-        boolean opening = existingCompanyReview || (done && !finished && selectedCompany() && setupPage == SETUP.size());
+        boolean opening = done && selectedCompany() && setupPage == SETUP.size();
         openingReviewVisible.set(opening);
         page.getChildren().clear();
         if (opening)
         {
-            stepTitle.setText(existingCompanyReview ? "Review Opening Balances"
-                    : (SETUP.size() + 1) + " of " + (SETUP.size() + 1) + " · Review Opening Balances");
+            stepTitle.setText((SETUP.size() + 1) + " of " + (SETUP.size() + 1) + " · Review Opening Balances");
             openingReview.enter(null);
             page.getChildren().add(openingReview.root());
             navigation(false, true);
@@ -147,7 +152,6 @@ final class CompanySetupWizard extends Wizard
                 stepTitle.setText("1. Choose how to start");
                 page.getChildren().addAll(label("Start with an empty company or copy selected records from a company in this database."), mode);
                 if (cloning()) page.getChildren().addAll(label("Source company"), source);
-                page.getChildren().add(reviewExistingOpenings());
             }
             case 1 ->
             {
@@ -190,10 +194,10 @@ final class CompanySetupWizard extends Wizard
             default -> renderSetupPage();
         }
         navigation(step == 0 || (done && setupPage == 0), false);
-        show(back, back.isVisible() && !finished && (!done || selectedCompany()));
-        show(next, next.isVisible() && !finished && (!done || selectedCompany()));
+        show(back, back.isVisible() && (!done || selectedCompany()));
+        show(next, next.isVisible() && (!done || selectedCompany()));
         show(finish, false);
-        show(cancel, !finished);
+        show(cancel, true);
         creating.set(step == 3);
         reviewBlocked.set(step == 3 && review != null && review.preview().hasBlockingErrors());
     }
@@ -205,26 +209,16 @@ final class CompanySetupWizard extends Wizard
 
     private void renderSetupPage()
     {
-        if (finished)
-        {
-            stepTitle.setText("Company setup complete");
-            Button again = new Button("Start another company");
-            again.setOnAction(event -> resetWizard());
-            page.getChildren().addAll(again, reviewExistingOpenings());
-            return;
-        }
         if (!selectedCompany())
         {
             stepTitle.setText("Company created");
             Button use = new Button("Select " + completedCode);
+            use.setId("companySetupSelectCompany");
             use.setOnAction(event ->
             {
                 var result = companies.select(completedCode);
                 status.setText(result.message());
-                if (result.selected())
-                {
-                    DrillThroughCoordinator.openPanelWithContext(AppPanelId.SETTINGS, "company-setup:" + completedCode);
-                }
+                if (result.selected()) render();
             });
             page.getChildren().addAll(label("Select the new company to continue setup."), use);
             return;
@@ -238,25 +232,21 @@ final class CompanySetupWizard extends Wizard
             int origin = setupPage;
             var scope = CoaJsonReviewPane.Scope.current();
             String context = destination.panel() == AppPanelId.BANKING ? "banking:accounts" : "";
-            openEditor(destination.panel(), context, () -> !finished && step == 4 && scope.currentScope(),
+            showEditors.run();
+            DrillThroughCoordinator.openFromExternalWizard(destination.panel(), context,
+                    () -> !closed && step == 4 && scope.currentScope(),
                     () ->
                     {
                         setupPage = origin;
                         render();
-                        DrillThroughCoordinator.openPanelWithContext(AppPanelId.SETTINGS, "company-setup:return");
-                    });
+                        returnToWizard.run();
+                    }, null);
         });
         page.getChildren().addAll(label(destination.instructions()), open);
     }
 
     @Override protected void previousPage()
     {
-        if (existingCompanyReview)
-        {
-            existingCompanyReview = false;
-            render();
-            return;
-        }
         if (step == 4) setupPage--;
         else
         {
@@ -284,41 +274,15 @@ final class CompanySetupWizard extends Wizard
             status.setText("Save the sign-off or clear the note and acknowledgement before finishing.");
             return;
         }
-        if (existingCompanyReview) existingCompanyReview = false;
-        else finished = true;
-        status.setText("");
-        render();
-    }
-
-    void openOpeningBalances()
-    {
-        if (busy || openingReview.busyProperty().get()) return;
-        if (!(step == 4 && !finished && selectedCompany() && setupPage == SETUP.size())) existingCompanyReview = true;
-        status.setText("");
-        render();
-    }
-
-    private Button reviewExistingOpenings()
-    {
-        Button review = new Button("Review Opening Balances for the Selected Company");
-        review.setId("companySetupReviewExistingOpenings");
-        review.setOnAction(event -> openOpeningBalances());
-        return review;
+        onFinish.run();
     }
 
     private void openOpeningOwner(AppPanelId destination, String recordContext)
     {
-        var origin = CoaJsonReviewPane.Scope.current();
-        var cutover = openingReview.date();
-        if (cutover == null || !openingReviewVisible.get()) return;
-        boolean openChecks = recordContext.isEmpty();
-        String context = openChecks && destination == AppPanelId.BANKING ? "banking:accounts" : recordContext;
-        DrillThroughCoordinator.openFromWizard(destination, context,
-                () -> openingReviewVisible.get() && origin.currentScope(), () ->
-                {
-                    DrillThroughCoordinator.openPanelWithContext(AppPanelId.SETTINGS, "company-setup:return");
-                    openingReview.preview();
-                }, openChecks ? cutover : null);
+        if (openingReview.date() == null || !openingReviewVisible.get()) return;
+        showEditors.run();
+        openingReview.openSource(destination, recordContext, () -> !closed && openingReviewVisible.get(),
+                returnToWizard, true);
     }
 
     private void advance()
@@ -414,23 +378,24 @@ final class CompanySetupWizard extends Wizard
         status.setText(message);
         UiAsync.run("company-setup", work, result ->
         {
+            if (closed) return;
             busy = false;
             root.setDisable(false);
             completed.accept(result);
         }, failure ->
         {
+            if (closed) return;
             busy = false;
             root.setDisable(false);
             status.setText(UiErrors.safeMessage(failure));
         });
     }
 
-    void complete(String company)
+    private void complete(String company)
     {
         completedCode = company;
         completedScope = new CoaJsonReviewPane.Scope(CoaJsonReviewPane.Scope.current().database(), company);
         setupPage = 0;
-        finished = false;
         step = 4;
         dirty = false;
         review = null;
@@ -440,18 +405,6 @@ final class CompanySetupWizard extends Wizard
 
     @Override protected void cancelWizard()
     {
-        if (existingCompanyReview)
-        {
-            if (openingReview.hasUnsavedChanges())
-            {
-                Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, "Discard the opening balance sign-off draft?");
-                if (confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
-                openingReview.clearDraft();
-            }
-            existingCompanyReview = false;
-            render();
-            return;
-        }
         if (dirty || completedCode != null)
         {
             String message = completedCode == null ? "Cancel company setup and discard the draft?"
@@ -459,31 +412,13 @@ final class CompanySetupWizard extends Wizard
             Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, message);
             if (confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
         }
-        resetWizard();
-        DrillThroughCoordinator.openPanelWithContext(AppPanelId.SETTINGS, "company-setup:cancel");
+        onCancel.run();
     }
 
-    private void resetWizard()
+    void close()
     {
-        mode.getSelectionModel().selectFirst();
-        code.clear();
-        name.clear();
-        legalName.clear();
-        source.setValue(null);
-        fiscalMonth.setText("1");
-        fiscalDay.setText("1");
-        currency.setText("USD");
-        choices.forEach((part, choice) -> choice.setSelected(part.ordinal() <= Part.BANKS.ordinal()));
-        step = 0;
-        completedCode = null;
-        completedScope = null;
-        finished = false;
-        dirty = false;
-        scope = null;
+        closed = true;
         openingReview.clearDraft();
-        review = null;
-        status.setText("");
-        render();
     }
 
     @Override public void onPanelShown()

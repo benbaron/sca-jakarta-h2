@@ -11,7 +11,8 @@ final class DrillThroughCoordinator
     private static final AtomicReference<String> CONTEXT = new AtomicReference<>();
     private static final Map<AppPanelId, String> PANEL_CONTEXT = new ConcurrentHashMap<>();
     private static final Map<AppPanelId, ImportAddSuggestion> IMPORT_ADD_CONTEXT = new ConcurrentHashMap<>();
-    record WizardReturn(java.util.function.BooleanSupplier available, Runnable goBack, java.time.LocalDate cutover) {}
+    record WizardReturn(java.util.function.BooleanSupplier available, Runnable goBack,
+                        java.time.LocalDate cutover, boolean externalOrigin) {}
     private static final Map<AppPanelId, WizardReturn> WIZARD_RETURNS = new ConcurrentHashMap<>();
     private static volatile Consumer<AppPanelId> opener = id -> {};
 
@@ -94,16 +95,21 @@ final class DrillThroughCoordinator
     }
 
     static void openFromWizard(AppPanelId destination, String context,
-            java.util.function.BooleanSupplier available, Runnable goBack)
-    {
-        openFromWizard(destination, context, available, goBack, null);
-    }
-
-    static void openFromWizard(AppPanelId destination, String context,
             java.util.function.BooleanSupplier available, Runnable goBack, java.time.LocalDate cutover)
     {
+        openFromWizard(destination, context, new WizardReturn(available, goBack, cutover, false));
+    }
+
+    static void openFromExternalWizard(AppPanelId destination, String context,
+            java.util.function.BooleanSupplier available, Runnable goBack, java.time.LocalDate cutover)
+    {
+        openFromWizard(destination, context, new WizardReturn(available, goBack, cutover, true));
+    }
+
+    private static void openFromWizard(AppPanelId destination, String context, WizardReturn wizardReturn)
+    {
         AppPanelId id = AppPanelId.canonical(destination);
-        WIZARD_RETURNS.put(id, new WizardReturn(available, goBack, cutover));
+        WIZARD_RETURNS.put(id, wizardReturn);
         try { openPanelWithContext(destination, context); }
         finally { WIZARD_RETURNS.remove(id); }
     }
