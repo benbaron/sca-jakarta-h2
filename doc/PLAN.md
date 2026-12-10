@@ -5,8 +5,8 @@ active_slice: P27-C37
 active_status: VERIFYING
 active_branch: codex/P27-C37-company-setup-login
 active_pull_request: null
-active_head: 9f6779b4a7eb856ed85c7436158ee95c5e43a955
-next_action: "Confirm clean verification and review Company Setup from the sign-in screen."
+active_head: 22c4f25a9a2f2b2107de2b4c32260814c43bed98
+next_action: "Review the sign-in wizard on desktop. GitHub publication and CI remain pending."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -30,8 +30,10 @@ opening-balance review. Baseline compilation passed.
 All 22 focused tests passed under Xvfb with zero failures, errors or skips.
 They cover the real sign-in route, password and role checks, creation and
 selection, cancellation, returns from all setup editors, and the standalone
-opening review. The updated Word manual rendered successfully. Clean Maven
-verification is running.
+opening review. The updated Word manual rendered successfully. Local
+`mvn clean verify` also passed with 1,447 tests reported, zero failures or
+errors and 238 headless skips. The final Xvfb run covers the test-only layout
+updates needed when the wizard and workspace swap in the stage.
 
 For desktop review, select a Manager or Administrator on the sign-in screen
 and choose **Company Setup**. Create or clone a test company, open one setup
