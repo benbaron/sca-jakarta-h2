@@ -19,15 +19,17 @@ import org.nonprofitbookkeeping.model.Company;
 import org.nonprofitbookkeeping.model.DatabaseSelectionState;
 import org.nonprofitbookkeeping.model.MultiCompanyState;
 import org.nonprofitbookkeeping.persistence.Jpa;
+import org.nonprofitbookkeeping.service.AuthenticatedUserSession;
 import org.nonprofitbookkeeping.service.AuthenticationService;
 import org.nonprofitbookkeeping.service.LoginAccountView;
 import org.nonprofitbookkeeping.service.ReservedSecurityRole;
+import org.nonprofitbookkeeping.service.SecurityAdminService;
 
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -43,20 +45,42 @@ class CompanySetupWizardTest
         try (Jpa jpa = new Jpa(directory.resolve("fresh-login")))
         {
             var authentication = new AuthenticationService(jpa);
+            authentication.initializeSecurityIfUnambiguous();
+            var accounts = authentication.loginAccounts("DEFAULT");
+            long admin = accounts.stream().filter(item -> "ADMIN".equals(item.username())).findFirst().orElseThrow().userId();
+            long manager = accounts.stream().filter(item -> "MANAGER".equals(item.username())).findFirst().orElseThrow().userId();
+            String testPassword = "Sample-setup-password";
+            new SecurityAdminService(jpa).setPassword(admin, "DEFAULT", manager, testPassword.toCharArray());
             FxTestSupport.onFx(() ->
             {
                 var loginSession = new UiSessionState();
-                var login = new AuthenticationPane(loginSession, () -> authentication, () -> {});
+                var setupSession = new AtomicReference<AuthenticatedUserSession>();
+                var login = new AuthenticationPane(loginSession, () -> authentication, () -> {}, setupSession::set);
                 var root = login.root();
                 var help = (Label) root.lookup("#authenticationCompanySetupHelp");
                 assertTrue(help.getText().contains("(ADMIN, MANAGER)"), help::getText);
-                assertTrue(help.getText().contains("Administration → Company Setup"));
+                assertTrue(help.getText().contains("select Company Setup"));
                 assertEquals("Sign in to Default Company (DEFAULT).",
                         ((Label) root.lookup("#authenticationCompanyMessage")).getText());
-                var accounts = (ComboBox<?>) root.lookup("#authenticationAccountSelector");
-                var manager = accounts.getItems().stream().map(LoginAccountView.class::cast)
-                        .filter(item -> "MANAGER".equals(item.username())).findFirst().orElseThrow();
-                accounts.getSelectionModel().select(accounts.getItems().indexOf(manager));
+                var setup = (Button) root.lookup("#authenticationCompanySetupButton");
+                selectLoginAccount(root, "ACCOUNTANT");
+                assertTrue(setup.isDisabled());
+                setup.fire();
+                assertNull(setupSession.get());
+                selectLoginAccount(root, "MANAGER");
+                assertFalse(setup.isDisabled());
+                var password = (TextField) root.lookup("#authenticationPassword");
+                password.setText("Incorrect sample password");
+                setup.fire();
+                assertNull(setupSession.get());
+                assertFalse(loginSession.isAuthenticated());
+                assertEquals("", password.getText());
+                password.setText(testPassword);
+                setup.fire();
+                assertEquals("DEFAULT", setupSession.get().companyCode());
+                assertTrue(setupSession.get().effectiveRoles().contains(ReservedSecurityRole.MANAGER));
+                assertFalse(loginSession.isAuthenticated());
+                password.setText(testPassword);
                 ((Button) root.lookup("#authenticationLoginButton")).fire();
                 var signedIn = loginSession.authenticatedUser().orElseThrow();
                 assertEquals("DEFAULT", signedIn.companyCode());
@@ -100,7 +124,7 @@ class CompanySetupWizardTest
             Stage window = new Stage();
             window.setScene(new Scene(host, 1000, 740));
             window.show();
-            host.show(AppPanelId.SETTINGS);
+            host.show(AppPanelId.OPENING_CONVERSION);
             return window;
         });
         var host = (PanelHost) stage.getScene().getRoot();
@@ -109,12 +133,9 @@ class CompanySetupWizardTest
         {
             FxTestSupport.onFx(() ->
             {
-                var tabs = (javafx.scene.control.TabPane) host.activeRoot().lookup("#administrationTabs");
-                tabs.getTabs().stream().filter(tab -> tab.getText().equals("Company Setup"))
-                        .findFirst().ifPresent(tabs.getSelectionModel()::select);
                 host.applyCss();
                 host.layout();
-                ((Button) host.activeRoot().lookup("#companySetupReviewExistingOpenings")).fire();
+                assertNull(host.activeRoot().lookup("#companySetupMode"));
                 var wizardChecks = (javafx.scene.control.TableView<?>) host.activeRoot().lookup("#openingBalancesChecks");
                 assertTrue(CompanyTableStateBinder.isCompanyStateOwned(wizardChecks));
                 ((DatePicker) host.activeRoot().lookup("#openingBalancesCutover")).setValue(date);
@@ -183,7 +204,7 @@ class CompanySetupWizardTest
     }
 
     @Test
-    void administrationWizardReviewsBeforeSavingAndRestoresChecklistAfterCompanySelection() throws Exception
+    void signInWizardReviewsBeforeSavingAndEachEditorReturnsToTheSameSetup() throws Exception
     {
         FxTestSupport.initToolkitOrSkip();
         var session = MainWindow.sharedSessionState();
@@ -193,45 +214,44 @@ class CompanySetupWizardTest
         Path database = directory.resolve("setup");
         try (Jpa ignored = new Jpa(database))
         {
-            session.setDatabaseSelection(new DatabaseSelectionState(database.toString(), List.of(database.toString())));
-            session.setMultiCompany(new MultiCompanyState("DEFAULT", List.of("DEFAULT")));
             UiServiceRegistry.reconnectToDatabase(database);
+            var store = new FileAppStateStore(directory.resolve("state.json"));
+            store.saveDatabaseSelection(new DatabaseSelectionState(database.toString(), List.of(database.toString())));
+            store.saveMultiCompany(new MultiCompanyState("DEFAULT", List.of("DEFAULT")));
             FxTestSupport.onFx(() ->
             {
                 Platform.setImplicitExit(false);
-                session.setAuthenticatedUser(UiPermissionTestSessions.session(
-                        Set.of(ReservedSecurityRole.ACCOUNTANT)));
-                var controller = new CompanySessionController(session,
-                        new FileAppStateStore(directory.resolve("state.json")), UiServiceRegistry::companyAdmin);
-                var panel = new AdministrationPanel(controller);
+                session.clearAuthenticatedUser();
+                var root = new AuthenticatedWorkspaceRoot(store, UiServiceRegistry::prepareDatabaseConnection);
+                var controller = root.workspaceWindow().companySessionController();
                 var stage = new Stage();
                 try
                 {
-                    stage.setScene(new Scene((javafx.scene.Parent) panel.root(), 820, 530));
+                    stage.setScene(new Scene(root, 820, 530));
                     stage.show();
-                    var tabs = panel.tabsForTests();
-                    tabs.getSelectionModel().select(tabs.getTabs().stream()
-                            .filter(tab -> tab.getText().equals("Company Setup")).findFirst().orElseThrow());
-                    var root = panel.root();
+                    selectLoginAccount(root, "MANAGER");
+                    ((Button) root.lookup("#authenticationCompanySetupButton")).fire();
                     root.applyCss();
+                    assertEquals("companySetupWizard", root.getCenter().getId());
+                    assertNull(root.lookup("#productionPanelHost"));
+                    assertEquals("MANAGER", session.authenticatedUser().orElseThrow().username());
+
+                    ((Button) root.lookup("#companySetupCancel")).fire();
+                    assertFalse(session.isAuthenticated());
+                    assertNotNull(root.lookup("#authenticationCompanySetupButton"));
+                    selectLoginAccount(root, "MANAGER");
+                    ((Button) root.lookup("#authenticationCompanySetupButton")).fire();
+                    root.applyCss();
+
                     var modes = (ComboBox<?>) root.lookup("#companySetupMode");
                     assertEquals(List.of("Create from scratch", "Clone an existing company"), modes.getItems());
                     var next = (Button) root.lookup("#companySetupNext");
-                    assertTrue(root.lookup("#companySetupPermissionMessage").isVisible());
+                    assertFalse(root.lookup("#companySetupPermissionMessage").isVisible());
                     modes.getSelectionModel().select(1);
                     assertFalse(next.isDisabled());
                     next.fire();
                     assertTrue(((Label) root.lookup("#companySetupStatus")).getText().contains("Select a source"));
-                    ((ComboBox<?>) root.lookup("#companySetupSource")).getSelectionModel().selectFirst();
-                    next.fire();
-                    ((TextField) root.lookup("#companySetupCode")).setText("CLONE");
-                    ((TextField) root.lookup("#companySetupName")).setText("Clone draft");
-                    next.fire();
-                    next.fire();
-                    assertTrue(((Label) root.lookup("#companySetupStatus")).getText().contains("Manager or Administrator"));
-                    var back = (Button) root.lookup("#companySetupBack");
-                    back.fire();
-                    back.fire();
+                    assertFalse(((ComboBox<?>) root.lookup("#companySetupSource")).getItems().isEmpty());
 
                     modes.getSelectionModel().selectFirst();
                     assertFalse(next.isDisabled());
@@ -241,35 +261,26 @@ class CompanySetupWizardTest
                     next.fire();
                     assertTrue(controller.listCompanies().stream().noneMatch(company -> company.code().equals("WIZARD")));
                     var finish = (Button) root.lookup("#companySetupNext");
-                    assertTrue(finish.isDisabled());
-                    finish.fire();
-                    assertTrue(controller.listCompanies().stream().noneMatch(company -> company.code().equals("WIZARD")));
-                    session.setAuthenticatedUser(UiPermissionTestSessions.manager());
-                    assertFalse(root.lookup("#companySetupPermissionMessage").isVisible());
                     assertFalse(finish.isDisabled());
                     finish.fire();
                     assertEquals("Saved WIZARD.", ((Label) root.lookup("#companySetupStatus")).getText());
                     assertTrue(controller.listCompanies().stream().anyMatch(company -> company.code().equals("WIZARD")));
 
-                    // The production company switch recreates open panels before this route is dispatched.
-                    session.setMultiCompany(new MultiCompanyState("WIZARD", List.of("DEFAULT", "WIZARD")));
-                    var rebuilt = new AdministrationPanel(controller);
-                    var host = new PanelHost();
-                    stage.setScene(new Scene(host, 820, 530));
-                    host.showReplacement(AppPanelId.SETTINGS, rebuilt);
-                    DrillThroughCoordinator.configureOpener(host::show);
-                    DrillThroughCoordinator.openPanelWithContext(AppPanelId.SETTINGS, "company-setup:WIZARD");
-                    assertEquals("Company Setup", rebuilt.tabsForTests().getSelectionModel().getSelectedItem().getText());
-                    assertFalse(rebuilt.hasUnsavedChanges());
+                    var wizard = root.getCenter();
+                    ((Button) wizard.lookup("#companySetupSelectCompany")).fire();
+                    assertEquals("WIZARD", session.multiCompany().activeCompanyCode());
+                    assertSame(wizard, root.getCenter());
                     var destinations = List.of(AppPanelId.CHART_OF_ACCOUNTS, AppPanelId.FUNDS,
                             AppPanelId.COUNTERPARTIES, AppPanelId.MERCHANTS, AppPanelId.BANKING,
                             AppPanelId.ACTIVITIES, AppPanelId.BUDGET_CATEGORIES);
-                    var wizard = rebuilt.root();
-                    host.applyCss();
                     assertFalse(wizard.lookup("#companySetupBack").isVisible());
                     for (int index = 0; index < destinations.size(); index++)
                     {
                         ((Button) wizard.lookup("#companySetupOpenDestination")).fire();
+                        assertSame(root.workspaceWindow(), root.getCenter());
+                        root.applyCss();
+                        root.layout();
+                        var host = (PanelHost) root.lookup("#productionPanelHost");
                         assertEquals(destinations.get(index), host.activePanelId());
                         host.applyCss();
                         host.layout();
@@ -284,17 +295,26 @@ class CompanySetupWizardTest
                         var returnButton = (Button) destination.lookup("#returnToWizard");
                         assertTrue(returnButton.isVisible());
                         returnButton.fire();
-                        assertEquals(AppPanelId.SETTINGS, host.activePanelId());
+                        assertSame(wizard, root.getCenter());
+                        root.applyCss();
                         assertTrue(wizard.lookup("#companySetupOpenDestination").isVisible());
                         ((Button) wizard.lookup("#companySetupNext")).fire();
                     }
                     assertFalse(wizard.lookup("#companySetupNext").isVisible());
                     assertNotNull(wizard.lookup("#companyOpeningBalanceReview"));
                     ((Button) wizard.lookup("#companySetupFinish")).fire();
-                    assertFalse(wizard.lookup("#companySetupFinish").isVisible());
-                    host.show(AppPanelId.OPENING_CONVERSION);
-                    assertEquals(AppPanelId.SETTINGS, host.activePanelId());
-                    assertTrue(wizard.lookup("#companyOpeningBalanceReview").isVisible());
+                    assertSame(root.workspaceWindow(), root.getCenter());
+                    root.applyCss();
+                    root.layout();
+                    var host = (PanelHost) root.lookup("#productionPanelHost");
+                    assertEquals(AppPanelId.DASHBOARD, host.activePanelId());
+                    host.show(AppPanelId.FUNDS);
+                    assertFalse(host.getSelectionModel().getSelectedItem().getContent().lookup("#returnToWizard").isVisible());
+                    root.workspaceWindow().openPanel(AppPanelId.OPENING_CONVERSION);
+                    host.applyCss();
+                    host.layout();
+                    assertNotNull(host.activeRoot().lookup("#companyOpeningBalanceReview"));
+                    assertNull(host.activeRoot().lookup("#companySetupMode"));
                     return null;
                 }
                 finally
@@ -315,6 +335,14 @@ class CompanySetupWizardTest
             });
             UiServiceRegistry.reconnectToDatabase(Path.of(oldDatabase.activeDatabasePath()));
         }
+    }
+
+    private static void selectLoginAccount(javafx.scene.Node root, String username)
+    {
+        var accounts = (ComboBox<?>) root.lookup("#authenticationAccountSelector");
+        var selected = accounts.getItems().stream().map(LoginAccountView.class::cast)
+                .filter(item -> username.equals(item.username())).findFirst().orElseThrow();
+        accounts.getSelectionModel().select(accounts.getItems().indexOf(selected));
     }
 
     private static boolean hasResizableHeader(javafx.scene.Node node)

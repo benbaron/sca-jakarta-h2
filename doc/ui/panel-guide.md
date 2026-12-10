@@ -235,10 +235,11 @@ Review the target chart and accepted/rejected rows before saving the import.
 
 ## Review Opening Balances
 
-Open the last page of Company Setup after carrying forward balances and
-outstanding items. For an existing company, use **Review Opening Balances for
-the Selected Company** on the first Company Setup page. Choose the cutover
-date and preview the combined checks.
+Open the last page of **Company Setup** after carrying forward balances and
+outstanding items. Start Company Setup from the sign-in screen with a Manager
+or Administrator account. For an existing company, open **Administration →
+Review Opening Balances** or follow the checklist link on Dashboard. Choose
+the cutover date and preview the combined checks.
 
 Each **Check** button opens **Opening Balance Checks** in the owning workspace
 at the same date. Use that workspace's editor to address a discrepancy, then

@@ -512,10 +512,23 @@ public class PanelHost extends TabPane
         button.setVisible(canReturn(button));
     }
 
+    void clearExternalWizardReturns()
+    {
+        for (Button button : wizardReturns.values())
+        {
+            if (button.getUserData() instanceof WizardVisit visit && visit.action().externalOrigin())
+            {
+                button.setUserData(null);
+                button.setVisible(false);
+            }
+        }
+    }
+
     private boolean canReturn(Button button)
     {
         return button.getUserData() instanceof WizardVisit visit
-                && getTabs().contains(visit.origin()) && visit.action().available().getAsBoolean();
+                && (visit.action().externalOrigin() || getTabs().contains(visit.origin()))
+                && visit.action().available().getAsBoolean();
     }
 
     private AppPanelId panelIdFor(Tab tab)

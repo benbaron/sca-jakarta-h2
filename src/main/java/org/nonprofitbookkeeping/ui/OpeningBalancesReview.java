@@ -15,15 +15,18 @@ import org.nonprofitbookkeeping.service.OpeningConversionService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 /** The signed-off summary in Company Setup and the corresponding checks in the source workspaces. */
-final class OpeningBalancesReview
+final class OpeningBalancesReview implements AppPanel
 {
     enum Area { ACCOUNTS, BANK, FIXED_ASSET, INVENTORY, JOURNAL, SETUP }
 
@@ -129,6 +132,11 @@ final class OpeningBalancesReview
             root.getChildren().add(tabs);
         }
         updateSave();
+        if (area == Area.SETUP)
+        {
+            CompanyTableStateBinder.applyProductionPanel(root, AppPanelId.SETTINGS);
+            PanelViewport.prepare(root, "company-opening-balances");
+        }
     }
 
     static Area areaFor(AppPanelId panel)
@@ -193,18 +201,64 @@ final class OpeningBalancesReview
             case JOURNAL -> "Compare the carried-forward receivables, payables and other open items with the ledger. Return to Journal to repair the entry or its supplemental details.";
             case FIXED_ASSET -> "Compare the net Asset Register balance with its ledger control accounts. Return to Asset Register to review acquisitions and their accounting links.";
             case INVENTORY -> "Compare inventory carrying value with its ledger control accounts. Return to Inventory to review quantities, values and ledger links.";
-            case SETUP -> "If you brought over existing books, choose the cutoff in your old records. Review the combined results and fix differences in the indicated workspaces. For empty books, choose Finish to skip this step.";
+            case SETUP -> "If you brought over existing books, choose the cutoff in your old records. Review the combined results and fix differences in the indicated workspaces. For empty books, you can skip the review.";
         };
     }
 
-    Node root() { return root; }
+    @Override public String title() { return "Review Opening Balances"; }
+    @Override public Node root() { return root; }
+    @Override public void onPanelShown() { enter(null); }
+    @Override public boolean hasUnsavedChanges() { return busy.get() || attested.isSelected() || !note.getText().isBlank(); }
+
+    @Override public Set<AppCommand> commandCapabilities()
+    {
+        return area == Area.SETUP && !save.isDisabled() ? Set.of(AppCommand.SAVE_ACTIVE) : Set.of();
+    }
+
+    @Override public Optional<ApplicationPermission> requiredPermission(AppCommand command)
+    {
+        return command == AppCommand.SAVE_ACTIVE ? Optional.of(ApplicationPermission.BOOKKEEPING_WRITE) : Optional.empty();
+    }
+
+    @Override public String commandLabel(AppCommand command)
+    {
+        return command == AppCommand.SAVE_ACTIVE ? save.getText() : AppPanel.super.commandLabel(command);
+    }
+
+    @Override public void onSave() { recordAcceptance(); }
+    @Override public String commandResultMessage(AppCommand command) { return status(); }
+    @Override public void setCommandCapabilitiesChangedListener(Runnable listener)
+    {
+        save.disabledProperty().addListener((observable, previous, current) -> listener.run());
+    }
+    @Override public void setCommandResultListener(Consumer<AppPanel.RunCommandResult> listener) { onSaveResult(listener); }
+
     LocalDate date() { return date.getValue(); }
     ReadOnlyBooleanProperty busyProperty() { return busy; }
     ReadOnlyBooleanProperty saveDisabledProperty() { return save.disableProperty(); }
-    boolean hasUnsavedChanges() { return busy.get() || attested.isSelected() || !note.getText().isBlank(); }
     CompletableFuture<?> completion() { return completion; }
     String status() { return status.getText(); }
     void onSaveResult(Consumer<AppPanel.RunCommandResult> listener) { saveResult = listener; }
+
+    void openSource(AppPanelId destination, String recordContext, BooleanSupplier available,
+            Runnable returnToReview, boolean externalOrigin)
+    {
+        var origin = CoaJsonReviewPane.Scope.current();
+        LocalDate cutoff = date();
+        if (cutoff == null) return;
+        boolean openChecks = recordContext.isEmpty();
+        String context = openChecks && destination == AppPanelId.BANKING ? "banking:accounts" : recordContext;
+        BooleanSupplier canReturn = () -> available.getAsBoolean() && origin.currentScope();
+        Runnable goBack = () ->
+        {
+            returnToReview.run();
+            preview();
+        };
+        if (externalOrigin)
+            DrillThroughCoordinator.openFromExternalWizard(destination, context, canReturn, goBack, openChecks ? cutoff : null);
+        else
+            DrillThroughCoordinator.openFromWizard(destination, context, canReturn, goBack, openChecks ? cutoff : null);
+    }
 
     void enter(LocalDate cutover)
     {

@@ -21,8 +21,8 @@ public final class AdministrationPanel implements AppPanel
     private final SettingsPanel settings;
     private final DatabaseTransferPanel transfers;
     private final CompanyAdminPanel companies;
-    private final CompanySetupWizard companySetup;
-    private final Tab companySetupTab;
+    private final OpeningBalancesReview openingReview;
+    private final Tab openingReviewTab;
     private final CompanyBankAccountsSummaryPanel bankAccounts;
     private final CompanyOwnershipDiagnosticsPanel ownershipDiagnostics;
     private final UserAdminPanel users;
@@ -64,8 +64,8 @@ public final class AdministrationPanel implements AppPanel
         settings = new SettingsPanel(MainWindow.sharedSessionState(), companyController, stateStore);
         transfers = new DatabaseTransferPanel(databaseTransferActions);
         companies = new CompanyAdminPanel(companyController);
-        companySetup = new CompanySetupWizard(companyController);
-        companySetupTab = tab("Company Setup", companySetup);
+        openingReview = new OpeningBalancesReview(OpeningBalancesReview.Area.SETUP, this::openOpeningOwner);
+        openingReviewTab = tab(openingReview.title(), openingReview);
         bankAccounts = new CompanyBankAccountsSummaryPanel();
         ownershipDiagnostics = new CompanyOwnershipDiagnosticsPanel();
         users = new UserAdminPanel();
@@ -74,7 +74,7 @@ public final class AdministrationPanel implements AppPanel
                 tab("Preferences", settings),
                 tab("Database Transfer", transfers),
                 tab("Company Admin", companies),
-                companySetupTab,
+                openingReviewTab,
                 tab("Bank Accounts", bankAccounts),
                 tab("User Admin", users),
                 tab("Company Ownership Diagnostics", ownershipDiagnostics),
@@ -88,7 +88,7 @@ public final class AdministrationPanel implements AppPanel
         tabs.getSelectionModel().selectedItemProperty().addListener(
                 (observable, oldTab, newTab) ->
                 {
-                    if (newTab != null && newTab.getUserData() instanceof CompanySetupWizard wizard) wizard.onPanelShown();
+                    if (newTab == openingReviewTab) openingReview.onPanelShown();
                     notifyCommandCapabilitiesChanged();
                 });
         root.setCenter(tabs);
@@ -171,9 +171,9 @@ public final class AdministrationPanel implements AppPanel
     @Override
     public void setCommandResultListener(java.util.function.Consumer<RunCommandResult> listener)
     {
-        companySetup.setCommandResultListener(result ->
+        openingReview.setCommandResultListener(result ->
         {
-            if (selectedPanel() == companySetup) listener.accept(result);
+            if (selectedPanel() == openingReview) listener.accept(result);
         });
     }
 
@@ -201,26 +201,10 @@ public final class AdministrationPanel implements AppPanel
     public void onPanelShown()
     {
         String context = DrillThroughCoordinator.consumeContext(AppPanelId.SETTINGS);
-        String prefix = "company-setup:";
-        if ("company-setup:return".equals(context)) tabs.getSelectionModel().select(companySetupTab);
-        else if ("ownership-diagnostics".equals(context))
+        if ("ownership-diagnostics".equals(context))
         {
             tabs.getTabs().stream().filter(tab -> tab.getUserData() == ownershipDiagnostics)
                     .findFirst().ifPresent(tabs.getSelectionModel()::select);
-        }
-        else if ("company-setup:cancel".equals(context))
-        {
-            tabs.getTabs().stream().filter(tab -> tab.getUserData() == companies)
-                    .findFirst().ifPresent(tabs.getSelectionModel()::select);
-        }
-        else if (context.startsWith(prefix))
-        {
-            String code = context.substring(prefix.length());
-            if (code.equalsIgnoreCase(CoaJsonReviewPane.Scope.current().company()))
-            {
-                companySetup.complete(code);
-                tabs.getSelectionModel().select(companySetupTab);
-            }
         }
         AppPanel selected = selectedPanel();
         if (selected != null)
@@ -237,8 +221,13 @@ public final class AdministrationPanel implements AppPanel
 
     void openOpeningBalances()
     {
-        tabs.getSelectionModel().select(companySetupTab);
-        companySetup.openOpeningBalances();
+        tabs.getSelectionModel().select(openingReviewTab);
+    }
+
+    private void openOpeningOwner(AppPanelId destination, String context)
+    {
+        openingReview.openSource(destination, context, () -> true,
+                () -> DrillThroughCoordinator.openPanelWithContext(AppPanelId.OPENING_CONVERSION, ""), false);
     }
 
     private void notifyCommandCapabilitiesChanged()
