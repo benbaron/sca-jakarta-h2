@@ -5,8 +5,8 @@ active_slice: P29-C14
 active_status: VERIFYING
 active_branch: codex/P29-C14-contextual-workspace-actions
 active_pull_request: null
-active_head: 311704cddb7885e32bc62d8151c8d3117f74f5ab
-next_action: "Finish local verification and review mouse, keyboard and touch access."
+active_head: d9ec5c15deb3bf424d559f96f60d027480d12cd9
+next_action: "Review native desktop and touchscreen access. On publication authorization, open a PR against main and verify required CI at its head."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -23,10 +23,21 @@ to the surveyed workflows. Row actions cover Journal, Banking, import review,
 Chart of Accounts, Dashboard, Event Accounting, opening-balance checks, assets,
 inventory and Company Admin. Commands use the resolved row identity and the
 existing workflow guards. The Word manual rendered with the new instructions.
-The three focused JavaFX tests passed under Xvfb, including a native secondary
-click, keyboard and visible-menu routes, stale rows and help beside a disabled
-command. The 35 Exchequer import tests also passed under Xvfb. The remaining
-focused and clean Maven tests are running.
+Local `mvn clean verify` passed with 1,451 tests, zero failures or errors and
+240 display-dependent skips. That run used the implementation snapshot before
+the final UI-only guard and layout adjustments. Targeted Xvfb runs covered the
+later UI changes. All 19 contextual action, Banking and overflow tests passed
+together after moving the reconciliation menus below the matching tables and
+keeping the help control in Statement setup. A native JavaFX mouse hover showed
+the explanatory tooltip. Other Xvfb checks covered Exchequer review (35), Chart
+JSON review (12), Company Setup (4), opening-balance source navigation (3),
+production routes (1), chart selection (5), Dashboard (1), theme contrast (4)
+and existing tooltip behavior (5). No failures, errors or skips remained in
+these targeted results. The final source passed 10 Xvfb tests covering
+contextual actions, Banking overflow and Journal payment references.
+
+The implementation is committed locally on the recorded branch. GitHub checks
+and native desktop review, including physical touchscreen input, remain open.
 
 For desktop review, right-click a Journal or Banking row with a different row
 selected. Confirm the open or copy command uses the intended record. Repeat
