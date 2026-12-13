@@ -2,6 +2,7 @@ package org.nonprofitbookkeeping.ui;
 
 import org.nonprofitbookkeeping.service.ApplicationPermission;
 import javafx.animation.PauseTransition;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
@@ -21,9 +22,10 @@ import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
@@ -61,6 +63,8 @@ public class CompanyAdminPanel implements AppPanel
     private final TextField defaultCurrency = new TextField();
     private final CheckBox active = new CheckBox("Active");
     private final Button selectActive = new Button("Select Active");
+    private final Button delete = new Button("Delete Company…");
+    private final SimpleBooleanProperty deleteSelectionUnavailable = new SimpleBooleanProperty(true);
     private final ComboBox<ReportDefinition> defaultReport = new ComboBox<>();
     private final ComboBox<FinancialReportExportFormat> defaultReportExportFormat = new ComboBox<>();
     private final Label reportingDefaultsStatus = new Label(
@@ -122,9 +126,15 @@ public class CompanyAdminPanel implements AppPanel
         refresh.setOnAction(event -> reload(editingCompanyId));
         selectActive.setDisable(true);
         selectActive.setOnAction(event -> selectActiveCompany());
+        delete.setId("companyAdminDelete");
+        delete.disableProperty().bind(deleteSelectionUnavailable.or(
+                UiPermissionGate.deniedProperty(ApplicationPermission.COMPANY_DELETE)));
+        delete.setOnAction(event -> deleteCompany());
+        delete.setTooltip(new Tooltip("An Administrator can delete an unused company. Save or discard profile edits first."));
         activeCompany.setText("Workspace company: " + currentCompanyCode());
 
-        HBox actions = new HBox(8, add, save, selectActive, refresh);
+        FlowPane actions = new FlowPane(8, 6, add, save, selectActive, refresh, delete);
+        status.setWrapText(true);
         root.setTop(new VBox(6, title, actions, activeCompany, status));
 
         configureCompaniesTable();
@@ -261,6 +271,7 @@ public class CompanyAdminPanel implements AppPanel
         {
             if (suppressSelection || newRow == null)
             {
+                if (newRow == null) deleteSelectionUnavailable.set(true);
                 return;
             }
             if (dirty && editingCompanyId != null && !Objects.equals(editingCompanyId, newRow.id()) && !confirmDiscard())
@@ -312,6 +323,7 @@ public class CompanyAdminPanel implements AppPanel
         {
             dirty = true;
             selectActive.setDisable(true);
+            deleteSelectionUnavailable.set(true);
             defaultReport.setDisable(true);
             defaultReportExportFormat.setDisable(true);
             reportingDefaultsStatus.setText(
@@ -337,6 +349,7 @@ public class CompanyAdminPanel implements AppPanel
             active.setSelected(company.active());
             editMode.setText("Editing company ID " + company.id());
             dirty = false;
+            deleteSelectionUnavailable.set(false);
             selectActive.setDisable(!company.active() || company.code().equalsIgnoreCase(currentCompanyCode()));
             status.setText(company.code().equalsIgnoreCase(currentCompanyCode())
                     ? "Editing the current workspace company."
@@ -370,6 +383,7 @@ public class CompanyAdminPanel implements AppPanel
             active.setSelected(true);
             editMode.setText("New company");
             selectActive.setDisable(true);
+            deleteSelectionUnavailable.set(true);
             CompanyReportingDefaults defaults = CompanyReportingDefaults.defaults();
             defaultReport.getSelectionModel().select(defaults.defaultReport());
             defaultReportExportFormat.getSelectionModel().select(defaults.defaultExportFormat());
@@ -428,6 +442,47 @@ public class CompanyAdminPanel implements AppPanel
         if (result.selected())
         {
             activeCompany.setText("Workspace company: " + result.company().code());
+        }
+    }
+
+    private void deleteCompany()
+    {
+        CompanyView selected = companies.getSelectionModel().getSelectedItem();
+        if (selected == null || dirty) return;
+        try
+        {
+            var scope = CoaJsonReviewPane.Scope.current();
+            var review = companyController.reviewDeletion(selected.id());
+            if (!review.blockers().isEmpty())
+            {
+                status.setText(String.join(" ", review.blockers()));
+                return;
+            }
+            var target = review.company();
+            ButtonType deleteAction = new ButtonType("Delete Company", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+            Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
+                    "This permanently deletes the company profile, company access assignments and workspace preferences.",
+                    ButtonType.CANCEL, deleteAction);
+            confirmation.setTitle("Delete Company");
+            confirmation.setHeaderText("Delete " + target.code() + " — " + target.displayName() + "?");
+            if (root.getScene() != null) confirmation.initOwner(root.getScene().getWindow());
+            ((Button) confirmation.getDialogPane().lookupButton(deleteAction)).setDefaultButton(false);
+            ((Button) confirmation.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
+            if (confirmation.showAndWait().filter(deleteAction::equals).isEmpty()) return;
+            if (!scope.currentScope())
+            {
+                status.setText("The database or workspace company changed. Review the company again before deleting.");
+                return;
+            }
+
+            companyController.delete(target);
+            clearForm(false);
+            reload(null);
+            status.setText("Deleted company " + target.code() + ".");
+        }
+        catch (RuntimeException ex)
+        {
+            status.setText("Could not delete company. " + UiErrors.safeMessage(ex));
         }
     }
 

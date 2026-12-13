@@ -91,7 +91,9 @@ EIN is not automatically added to report headings or exports by P19-S3. Any futu
 - A missing or inactive persisted recent selection falls back to an existing active H2 company; it never creates a row.
 - The current company cannot be deactivated. Another active company must be selected first.
 - A save that would leave no active companies is rejected.
-- Companies are deactivated rather than hard-deleted. No Company Admin Delete command is exposed.
+- Administrators can permanently delete an unused company from **Company Admin → Delete Company…**. Select a different active company first. The confirmation identifies the company by code and name.
+- Saved setup records and accounting history block deletion. Company Admin lists the records it found. Clear **Active** and save to keep those records while removing the company from active selection.
+- Deleting an unused company removes its profile, company-role assignments, tax profile and workspace preferences. Security audit records retain the deleted company ID and code. The deletion is recorded with the authenticated Administrator as actor.
 - Editing the current company's code preserves its stable ID, EIN, and other company-owned relationships and updates the active session selection to the new code.
 
 ## Workspace switching

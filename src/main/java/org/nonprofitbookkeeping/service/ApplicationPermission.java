@@ -5,6 +5,7 @@ public enum ApplicationPermission
 {
     BOOKKEEPING_WRITE,
     COMPANY_ADMIN,
+    COMPANY_DELETE,
     SECURITY_ADMIN,
     DATABASE_ADMIN,
     EXPORT,

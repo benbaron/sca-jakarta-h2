@@ -325,9 +325,11 @@ interchange references; otherwise deactivate the event.
 ## Administration: company profiles, charts and reporting defaults
 
 Create/edit company profiles and informational EINs. Clear Active and Save to
-deactivate a non-current company; the current company and last active company
-are protected. Companies are not hard-deleted. Select Active Company explicitly
-to change the workspace company. Bank accounts are maintained in Banking.
+deactivate a non-current company while keeping its records. An Administrator can
+choose **Delete Company…** for an unused company after switching to another
+active company. If the company has setup records or accounting history, the
+status above the list explains what prevents deletion. Select **Select Active**
+to change the workspace company. Maintain bank accounts in Banking.
 
 The active Chart of Accounts controls new account maintenance and chart-targeted
 imports. Selecting a draft chart promotes it to active. Existing charts, accounts,

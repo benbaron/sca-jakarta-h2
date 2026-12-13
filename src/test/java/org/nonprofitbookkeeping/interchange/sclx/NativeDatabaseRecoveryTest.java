@@ -309,18 +309,29 @@ class NativeDatabaseRecoveryTest
                     if (table.equals("txn")) migratedColumns.addAll(List.of("transfer_or_check_reference", "source_statement_date", "incoming_check_transfer_date"));
                     if (table.equals("bank_reconciliation_session")) migratedColumns.addAll(List.of("opening_amount", "opening_source_session_id"));
                     if (table.equals("bank_reconciliation_match")) migratedColumns.addAll(List.of("prior_cleared", "prior_cleared_on"));
-                    assertEquals(migratedColumns, columns, table + " original columns plus governed V93/V94/V95 additions");
+                    if (table.equals("security_event")) migratedColumns.addAll(List.of("deleted_company_id", "deleted_company_code"));
+                    assertEquals(migratedColumns, columns, table + " original columns plus governed V93–V96 additions");
                     java.util.Set<String> chartUuids = new java.util.HashSet<>();
                     int newMigrationRows = 0;
                     while (rs.next())
                     {
-                        if (table.equals("flyway_schema_history") && ("93".equals(rs.getString("version")) || "94".equals(rs.getString("version")) || "95".equals(rs.getString("version"))))
+                        if (table.equals("flyway_schema_history"))
                         {
-                            assertEquals("93".equals(rs.getString("version")) ? "V93__chart_portable_identity.sql"
-                                    : "94".equals(rs.getString("version")) ? "V94__journal_information.sql" : "V95__reconciliation_opening_provenance.sql", rs.getString("script"));
-                            assertTrue(rs.getBoolean("success"));
-                            newMigrationRows++;
-                            continue;
+                            String script = switch (java.util.Objects.toString(rs.getString("version"), ""))
+                            {
+                                case "93" -> "V93__chart_portable_identity.sql";
+                                case "94" -> "V94__journal_information.sql";
+                                case "95" -> "V95__reconciliation_opening_provenance.sql";
+                                case "96" -> "V96__deleted_company_security_provenance.sql";
+                                default -> null;
+                            };
+                            if (script != null)
+                            {
+                                assertEquals(script, rs.getString("script"));
+                                assertTrue(rs.getBoolean("success"));
+                                newMigrationRows++;
+                                continue;
+                            }
                         }
                         var row = new StringBuilder();
                         for (int i = 1; i <= originalColumns.size(); i++)
@@ -350,11 +361,16 @@ class NativeDatabaseRecoveryTest
                             assertNull(rs.getObject("prior_cleared"), "V95 must not invent prior clearing flags");
                             assertNull(rs.getDate("prior_cleared_on"), "V95 must not invent prior clearing dates");
                         }
+                        if (table.equals("security_event"))
+                        {
+                            assertNull(rs.getObject("deleted_company_id"));
+                            assertNull(rs.getString("deleted_company_code"));
+                        }
                         encoded.add(row.toString());
                     }
                     if (table.equals("flyway_schema_history"))
                     {
-                        assertEquals(3, newMigrationRows, "Exactly the governed V93, V94 and V95 migrations were appended");
+                        assertEquals(4, newMigrationRows, "Exactly the governed V93–V96 migrations were appended");
                     }
                 }
                 Collections.sort(encoded);

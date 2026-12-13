@@ -11,7 +11,9 @@ import org.nonprofitbookkeeping.model.CompanyBankAccount;
 import org.nonprofitbookkeeping.persistence.Jpa;
 
 import java.time.DateTimeException;
+import java.time.Instant;
 import java.time.MonthDay;
+import java.util.ArrayList;
 import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
@@ -21,6 +23,33 @@ import java.util.Optional;
 @ApplicationScoped
 public class CompanyAdminService
 {
+    private record CompanyDependency(String table, String label) { }
+
+    private static final List<CompanyDependency> COMPANY_DEPENDENCIES = List.of(
+            new CompanyDependency("txn", "Journal entries"),
+            new CompanyDependency("bank_import_batch", "bank statement imports"),
+            new CompanyDependency("bank_statement_line", "bank statement entries"),
+            new CompanyDependency("bank_reconciliation_session", "bank reconciliations"),
+            new CompanyDependency("accounting_period", "accounting periods"),
+            new CompanyDependency("period_close_range", "period close ranges"),
+            new CompanyDependency("period_close_event", "period close history"),
+            new CompanyDependency("audit_event", "accounting audit history"),
+            new CompanyDependency("interchange_identity", "interchange history"),
+            new CompanyDependency("chart_of_accounts", "charts of accounts"),
+            new CompanyDependency("fund", "funds"),
+            new CompanyDependency("company_bank_account", "configured bank accounts"),
+            new CompanyDependency("bank", "banks"),
+            new CompanyDependency("bank_csv_mapping_profile", "bank CSV mapping profiles"),
+            new CompanyDependency("budget_category", "budget categories"),
+            new CompanyDependency("budget_plan", "budget plans"),
+            new CompanyDependency("activity", "events or activities"),
+            new CompanyDependency("counterparty", "payees or counterparties"),
+            new CompanyDependency("merchant", "merchants"),
+            new CompanyDependency("fixed_asset", "fixed assets"),
+            new CompanyDependency("inventory_item", "inventory"),
+            new CompanyDependency("property_custody_event", "property custody"),
+            new CompanyDependency("nmr_policy_version", "NMR policies"));
+
     @Inject
     Jpa jpa;
 
@@ -251,6 +280,120 @@ public class CompanyAdminService
                 null);
     }
 
+    public record DeletionReview(CompanyView company, List<String> blockers)
+    {
+        public DeletionReview
+        {
+            blockers = List.copyOf(blockers);
+        }
+    }
+
+    public DeletionReview reviewDeletion(long companyId)
+    {
+        AuthenticatedUserSession actor = requireCompanyDeletionPermission();
+        try (EntityManager em = jpa.em())
+        {
+            Company target = requireDeletionTarget(em, companyId);
+            return new DeletionReview(toView(target), deletionBlockers(em, target, actor.companyCode()));
+        }
+    }
+
+    /** Permanently removes a reviewed, unused company and its administrative data in one transaction. */
+    public void deleteCompany(CompanyView reviewed)
+    {
+        AuthenticatedUserSession actor = requireCompanyDeletionPermission();
+        Objects.requireNonNull(reviewed, "reviewed company");
+        try (EntityManager em = jpa.em())
+        {
+            em.getTransaction().begin();
+            try
+            {
+                AccountingWriteGuard.lock(em);
+                Company target = requireDeletionTarget(em, reviewed.id());
+                if (!toView(target).equals(reviewed))
+                {
+                    throw new IllegalStateException("The company profile changed. Review it again before deleting.");
+                }
+                var blockers = deletionBlockers(em, target, actor.companyCode());
+                if (!blockers.isEmpty()) throw new IllegalStateException(String.join(" ", blockers));
+
+                for (String table : List.of("company_ui_preference", "company_ui_state"))
+                {
+                    em.createNativeQuery("delete from " + table + " where upper(company_code) = :code")
+                            .setParameter("code", target.getCode().toUpperCase(Locale.ROOT)).executeUpdate();
+                }
+                for (String table : List.of("user_company_role", "company_tax_profile"))
+                {
+                    em.createNativeQuery("delete from " + table + " where company_id = :id")
+                            .setParameter("id", target.getId()).executeUpdate();
+                }
+                SecurityRepository.event(em, actor.userId(), target.getId(), "COMPANY_DELETED", actor.username(),
+                        "Deleted company " + target.getCode() + " (ID " + target.getId() + ").",
+                        target.getDisplayName(), Instant.now());
+                em.createNativeQuery("""
+                        update security_event set deleted_company_id = company_id,
+                            deleted_company_code = :code, company_id = null where company_id = :id
+                        """).setParameter("code", target.getCode()).setParameter("id", target.getId()).executeUpdate();
+                em.remove(target);
+                em.getTransaction().commit();
+            }
+            catch (RuntimeException ex)
+            {
+                if (em.getTransaction().isActive()) em.getTransaction().rollback();
+                throw ex;
+            }
+        }
+    }
+
+    private AuthenticatedUserSession requireCompanyDeletionPermission()
+    {
+        if (authorizationGuard == null)
+        {
+            throw new AuthorizationException(ApplicationPermission.COMPANY_DELETE,
+                    "An authenticated Administrator is required to delete a company.");
+        }
+        return authorizationGuard.require(ApplicationPermission.COMPANY_DELETE, "delete a company");
+    }
+
+    private static Company requireDeletionTarget(EntityManager em, long companyId)
+    {
+        var company = em.find(Company.class, companyId);
+        if (company == null) throw new IllegalArgumentException("Company no longer exists. Refresh the company list.");
+        return company;
+    }
+
+    private static List<String> deletionBlockers(EntityManager em, Company target, String currentCode)
+    {
+        var blockers = new ArrayList<String>();
+        if (target.getCode().equalsIgnoreCase(currentCode))
+        {
+            blockers.add("Select another active company before deleting the current company.");
+        }
+        if (em.createQuery("select c.id from Company c where c.active = true and c.id <> :id", Long.class)
+                .setParameter("id", target.getId()).setMaxResults(1).getResultList().isEmpty())
+        {
+            blockers.add("At least one other company must remain active for sign-in.");
+        }
+        var dependencies = new ArrayList<String>();
+        for (var dependency : COMPANY_DEPENDENCIES)
+        {
+            String scope = switch (dependency.table())
+            {
+                case "period_close_range", "period_close_event" -> " where company_id = :id or upper(company_code) = :code";
+                default -> " where company_id = :id";
+            };
+            var query = em.createNativeQuery("select 1 from " + dependency.table() + scope)
+                    .setParameter("id", target.getId()).setMaxResults(1);
+            if (scope.contains(":code")) query.setParameter("code", target.getCode().toUpperCase(Locale.ROOT));
+            if (!query.getResultList().isEmpty()) dependencies.add(dependency.label());
+        }
+        if (!dependencies.isEmpty())
+        {
+            blockers.add("This company has " + String.join(", ", dependencies) + ". Use Active to deactivate it and retain its records.");
+        }
+        return blockers;
+    }
+
     /** Creates a company in a caller-owned setup transaction. */
     public Company createForSetup(EntityManager em, CompanyCommand command, String activeCompanyCode)
     {
@@ -290,6 +433,7 @@ public class CompanyAdminService
             try
             {
                 boolean creating = clean.id() == null;
+                if (!clean.active()) AccountingWriteGuard.lock(em);
                 Company company;
                 if (creating)
                 {
