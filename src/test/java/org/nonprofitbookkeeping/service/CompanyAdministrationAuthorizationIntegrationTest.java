@@ -17,17 +17,113 @@ import org.nonprofitbookkeeping.repository.JdbcCompanyUiPreferenceRepository;
 
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CompanyAdministrationAuthorizationIntegrationTest
 {
+    @Test
+    void onlyAdministratorCanDeleteAnUnusedCompanyAndSecurityHistoryKeepsItsIdentity(@TempDir Path tempDir)
+    {
+        try (Jpa jpa = new Jpa(tempDir.resolve("company-delete")))
+        {
+            var authentication = new AuthenticationService(jpa);
+            authentication.initializeSecurityIfUnambiguous();
+            var setup = new CompanyAdminService(jpa);
+            CompanyView target = setup.createCompany("REMOVE-ME", "Temporary company");
+            var current = new AtomicReference<Optional<AuthenticatedUserSession>>(Optional.empty());
+            var companies = guardedCompanies(jpa, current::get);
+            assertThrows(AuthorizationException.class, () -> setup.deleteCompany(target));
+            assertThrows(AuthorizationException.class, () -> companies.deleteCompany(target));
+            for (String username : List.of("MANAGER", "ACCOUNTANT", "VIEWER"))
+            {
+                current.set(Optional.of(signIn(authentication, "DEFAULT", username)));
+                assertThrows(AuthorizationException.class, () -> companies.reviewDeletion(target.id()));
+                assertThrows(AuthorizationException.class, () -> companies.deleteCompany(target));
+            }
+            assertEquals(target, setup.findCompany(target.code()).orElseThrow());
+
+            var targetSession = signIn(authentication, target.code(), "ADMIN");
+            current.set(Optional.of(targetSession));
+            assertTrue(companies.reviewDeletion(target.id()).blockers().get(0).contains("current company"));
+            assertThrows(IllegalStateException.class, () -> companies.deleteCompany(target));
+            authentication.logout(targetSession, "Test company sign-out");
+            current.set(Optional.of(signIn(authentication, "DEFAULT", "ADMIN")));
+            try (EntityManager em = jpa.em())
+            {
+                em.getTransaction().begin();
+                em.createNativeQuery("insert into company_ui_state (company_code, state_key, state_value) values ('REMOVE-ME', 'test', 'value')")
+                        .executeUpdate();
+                em.getTransaction().commit();
+            }
+            var review = companies.reviewDeletion(target.id());
+            assertTrue(review.blockers().isEmpty(), review.blockers()::toString);
+            companies.deleteCompany(review.company());
+
+            assertTrue(companies.findCompany(target.code()).isEmpty());
+            assertEquals(1, companies.listActiveCompanyViews().size());
+            assertFalse(authentication.loginAccounts("DEFAULT").isEmpty());
+            try (EntityManager em = jpa.em())
+            {
+                assertEquals(0L, ((Number) em.createNativeQuery("select count(*) from user_company_role where company_id = :id")
+                        .setParameter("id", target.id()).getSingleResult()).longValue());
+                assertEquals(0L, ((Number) em.createNativeQuery("select count(*) from company_ui_state where company_code = 'REMOVE-ME'")
+                        .getSingleResult()).longValue());
+                List<?> actions = em.createNativeQuery("""
+                        select action_type from security_event where company_id is null
+                        and deleted_company_id = :id and deleted_company_code = 'REMOVE-ME'
+                        """).setParameter("id", target.id()).getResultList();
+                assertTrue(actions.contains("SECURITY_COMPANY_DEFAULT_ASSIGNMENTS_CREATED"));
+                assertTrue(actions.contains("COMPANY_DELETED"));
+                assertTrue(actions.size() >= 4, actions::toString);
+            }
+        }
+    }
+
+    @Test
+    void companyDeleteRechecksBusinessReferencesAndTheReviewedProfile(@TempDir Path tempDir)
+    {
+        try (Jpa jpa = new Jpa(tempDir.resolve("company-delete-retention")))
+        {
+            var authentication = new AuthenticationService(jpa);
+            authentication.initializeSecurityIfUnambiguous();
+            var admin = signIn(authentication, "DEFAULT", "ADMIN");
+            var companies = guardedCompanies(jpa, () -> Optional.of(admin));
+            CompanyView target = companies.createCompany("RETAIN", "Setup company");
+            assertTrue(companies.reviewDeletion(target.id()).blockers().isEmpty());
+            try (EntityManager em = jpa.em())
+            {
+                em.getTransaction().begin();
+                em.createNativeQuery("update company set display_name = 'Renamed' where id = :id")
+                        .setParameter("id", target.id()).executeUpdate();
+                em.getTransaction().commit();
+            }
+            assertTrue(assertThrows(IllegalStateException.class, () -> companies.deleteCompany(target))
+                    .getMessage().contains("profile changed"));
+            CompanyView reviewed = companies.reviewDeletion(target.id()).company();
+            seedOwnedCharts(jpa, target.id());
+            assertTrue(assertThrows(IllegalStateException.class, () -> companies.deleteCompany(reviewed))
+                    .getMessage().contains("charts of accounts"));
+            assertEquals(reviewed, companies.findCompany(target.code()).orElseThrow());
+            assertEquals(2, companies.listCompanyCharts(target.id()).size());
+        }
+    }
+
+    private static AuthenticatedUserSession signIn(AuthenticationService authentication, String company, String username)
+    {
+        long id = authentication.loginAccounts(company).stream().filter(account -> account.username().equals(username))
+                .findFirst().orElseThrow().userId();
+        return authentication.authenticate(company, id, new char[0]);
+    }
+
     @Test
     void viewerAndAccountantCannotMutateCompanyAdministration(@TempDir Path tempDir)
     {

@@ -139,6 +139,20 @@ final class CompanySessionController
         return service().listCompanyViews();
     }
 
+    CompanyAdminService.DeletionReview reviewDeletion(long id)
+    {
+        return service().reviewDeletion(id);
+    }
+
+    void delete(CompanyView reviewed)
+    {
+        service().deleteCompany(reviewed);
+        var state = sessionState.multiCompany();
+        var remaining = state.recentCompanyCodes().stream()
+                .filter(code -> !reviewed.code().equalsIgnoreCase(code)).toList();
+        sessionState.setMultiCompany(new MultiCompanyState(state.activeCompanyCode(), remaining));
+    }
+
     List<CompanyView> listActiveCompanies()
     {
         return service().listActiveCompanyViews();

@@ -1,17 +1,49 @@
 ---
-plan_version: 578
-active_phase: P27
-active_slice: P27-C37
+plan_version: 579
+active_phase: P19
+active_slice: P19-C2
 active_status: VERIFYING
-active_branch: codex/P27-C37-company-setup-login
+active_branch: codex/P19-C2-company-delete
 active_pull_request: null
-active_head: 22c4f25a9a2f2b2107de2b4c32260814c43bed98
-next_action: "Review the sign-in wizard on desktop. GitHub publication and CI remain pending."
+active_head: 7567cced3aba2f5b78cf11cd8ef63e60a25f93da
+next_action: "Review Company Admin deletion on a desktop and publish upon owner authorization."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C37 Company Setup on the sign-in screen
+### P19-C2 Administrator-only company deletion
+
+Start at current main `b1b80efe`, including merged #465. Add physical deletion
+for unused companies, with a server-side Administrator permission and a
+confirmation in Company Admin. Protect the current company, an active company
+for sign-in, setup records and accounting history. Preserve security event
+provenance when removing a company profile, its role links and UI preferences.
+Reviewed the company lifecycle, authorization, UI and operation rules and
+inspected company ownership, migrations, Company Admin and authorization
+tests. Baseline compilation passed. V96 adds nullable provenance fields to
+security events. The delete transaction records the actor, transfers each
+affected security event's company ID and code into those fields, and removes
+only the selected company's profile and administrative rows. Existing company
+lifecycle components and the shared accounting write guard own the operation.
+
+All 20 focused tests passed under Xvfb with zero failures, errors or skips.
+They include confirmation and cancellation in the production Company Admin
+panel, rejection for lower roles and unauthenticated service calls, stale
+review and dependency protection, retained security history, and restoration
+of the unchanged legacy database fields after V96. The Word manual rendered
+successfully. Local `mvn clean verify` reported 1,449 tests with zero failures
+or errors and 238 headless skips. Commit `7567cced` contains the tested change.
+
+For desktop review, sign in as Administrator and select an unused company in
+**Administration → Company Admin**. Use **Delete Company…**, cancel once,
+then confirm removal of the same test company. Check that Manager cannot delete,
+the current company is protected, and a company with a chart lists that chart
+dependency. No user data was removed during development.
+
+### P27-C37 Company Setup on the sign-in screen — done in #465
+
+PR #465 merged in `b1b80efe` after its
+[GitHub checks](https://github.com/benbaron/sca-jakarta-h2/actions/runs/48469897703) passed.
 
 Current main `9f6779b4` includes the merged first-month Dashboard checklist.
 The sign-in panel opens the creation and clone wizard in the application

@@ -14,6 +14,7 @@ P20-S3 uses a small application-owned permission vocabulary rather than editable
 |---|---|
 | `BOOKKEEPING_WRITE` | Create or mutate accounting/operational bookkeeping facts. |
 | `COMPANY_ADMIN` | Maintain non-security company configuration and durable company master data. |
+| `COMPANY_DELETE` | Permanently delete an unused company after reviewing its identity and dependencies. |
 | `SECURITY_ADMIN` | Maintain users, roles, assignments, credentials, and security configuration. |
 | `DATABASE_ADMIN` | Perform post-login database administration, diagnostic ownership repair, and sample-data administration. |
 | `EXPORT` | Produce non-mutating reports or exports from data the account may read. |
@@ -25,12 +26,12 @@ Custom/non-reserved roles confer no runtime permission in P20. There is no edita
 
 Permissions are the union of the authenticated account's active reserved roles for the active company.
 
-| Role | Bookkeeping write | Company admin | Security admin | Database admin | Export | UI preference write |
-|---|---:|---:|---:|---:|---:|---:|
-| ADMIN | yes | yes | yes | yes | yes | yes |
-| MANAGER | yes | yes | no | no | yes | yes |
-| ACCOUNTANT | yes | no | no | no | yes | yes |
-| VIEWER | no | no | no | no | yes | yes |
+| Role | Bookkeeping write | Company admin | Company delete | Security admin | Database admin | Export | UI preference write |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ADMIN | yes | yes | yes | yes | yes | yes | yes |
+| MANAGER | yes | yes | no | no | no | yes | yes |
+| ACCOUNTANT | yes | no | no | no | no | yes | yes |
+| VIEWER | no | no | no | no | no | yes | yes |
 
 The singleton ADMIN rule from P20-S1/P20-S2 remains authoritative. No role hierarchy is inferred from mutable role labels; the table above is fixed application policy.
 

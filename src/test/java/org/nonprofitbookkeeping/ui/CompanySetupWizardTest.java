@@ -5,11 +5,15 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
+import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -21,6 +25,7 @@ import org.nonprofitbookkeeping.model.MultiCompanyState;
 import org.nonprofitbookkeeping.persistence.Jpa;
 import org.nonprofitbookkeeping.service.AuthenticatedUserSession;
 import org.nonprofitbookkeeping.service.AuthenticationService;
+import org.nonprofitbookkeeping.service.CompanyView;
 import org.nonprofitbookkeeping.service.LoginAccountView;
 import org.nonprofitbookkeeping.service.ReservedSecurityRole;
 import org.nonprofitbookkeeping.service.SecurityAdminService;
@@ -315,6 +320,7 @@ class CompanySetupWizardTest
                     host.layout();
                     assertNotNull(host.activeRoot().lookup("#companyOpeningBalanceReview"));
                     assertNull(host.activeRoot().lookup("#companySetupMode"));
+                    verifyDeleteCompanyAction(host, session);
                     return null;
                 }
                 finally
@@ -335,6 +341,54 @@ class CompanySetupWizardTest
             });
             UiServiceRegistry.reconnectToDatabase(Path.of(oldDatabase.activeDatabasePath()));
         }
+    }
+
+    private static void verifyDeleteCompanyAction(PanelHost host, UiSessionState session)
+    {
+        var companies = UiServiceRegistry.companyAdmin();
+        CompanyView temporary = companies.createCompany("TEMPORARY", "Temporary company");
+        var administration = (TabPane) host.activeRoot().lookup("#administrationTabs");
+        var companyTab = administration.getTabs().stream()
+                .filter(tab -> tab.getText().equals("Company Admin")).findFirst().orElseThrow();
+        administration.getSelectionModel().select(companyTab);
+        ((AppPanel) companyTab.getUserData()).onPanelShown();
+        host.applyCss();
+        host.layout();
+        @SuppressWarnings("unchecked")
+        var table = (TableView<CompanyView>) host.activeRoot().lookup("#companyAdminTable");
+        assertTrue(table.getItems().contains(temporary));
+        table.getSelectionModel().select(temporary);
+        var delete = (Button) host.activeRoot().lookup("#companyAdminDelete");
+        assertTrue(delete.isDisabled(), "Manager can create but cannot delete companies");
+
+        var auth = UiServiceRegistry.authentication();
+        long adminId = auth.loginAccounts("WIZARD").stream().filter(account -> account.username().equals("ADMIN"))
+                .findFirst().orElseThrow().userId();
+        session.setAuthenticatedUser(auth.authenticate("WIZARD", adminId, new char[0]));
+        assertFalse(delete.isDisabled());
+        chooseDeleteConfirmation("Cancel");
+        delete.fire();
+        assertTrue(companies.findCompany("TEMPORARY").isPresent());
+        chooseDeleteConfirmation("Delete Company");
+        delete.fire();
+        assertTrue(companies.findCompany("TEMPORARY").isEmpty());
+        assertFalse(table.getItems().contains(temporary));
+        assertEquals("WIZARD", session.multiCompany().activeCompanyCode());
+    }
+
+    private static void chooseDeleteConfirmation(String text)
+    {
+        Platform.runLater(() ->
+        {
+            for (Window window : List.copyOf(Window.getWindows()))
+            {
+                if (window.getScene() == null || !(window.getScene().getRoot() instanceof DialogPane dialog)) continue;
+                for (var type : dialog.getButtonTypes())
+                {
+                    if (type.getText().equals(text)) ((Button) dialog.lookupButton(type)).fire();
+                }
+            }
+        });
     }
 
     private static void selectLoginAccount(javafx.scene.Node root, String username)
