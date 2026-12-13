@@ -216,6 +216,8 @@ public final class FundTransfersPanel implements AppPanel
         Button button = new Button(label);
         button.setId(id);
         button.setOnAction(event -> operation.run());
+        if ("fundTransfersReverse".equals(id))
+            ControlHelp.tip(button, "Record a dated offsetting transfer and retain the original in history.");
         if (write)
         {
             UiPermissionGate.gate(button, ApplicationPermission.BOOKKEEPING_WRITE, label);

@@ -135,18 +135,11 @@ final class ExchequerImportReviewPane extends BorderPane
             };
             row.setOnMouseClicked(event ->
             {
-                if (event.getClickCount() == 2 && !row.isEmpty())
+                if (event.getButton() == javafx.scene.input.MouseButton.PRIMARY && event.getClickCount() == 2 && !row.isEmpty())
                 {
                     pages.getSelectionModel().select(1);
                 }
             });
-            MenuItem item = new MenuItem("Edit proposed entry");
-            item.setOnAction(event ->
-            {
-                entries.getSelectionModel().select(row.getItem());
-                pages.getSelectionModel().select(1);
-            });
-            row.setContextMenu(new ContextMenu(item));
             return row;
         });
         entries.setOnKeyPressed(event ->
@@ -164,7 +157,8 @@ final class ExchequerImportReviewPane extends BorderPane
         lines.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> selectLine(b));
         Button showSplits = button("Show Splits 1–4", "showExchequerSplits", () -> entries.getColumns().stream()
                 .filter(column -> "split-1".equals(column.getId())).findFirst().ifPresent(entries::scrollToColumn));
-        VBox list = new VBox(6, new FlowPane(8, 6, edit, deleteEntries, showSplits), entries);
+        var rowActions = RowActions.install(entries, this::proposalActions);
+        VBox list = new VBox(6, new FlowPane(8, 6, edit, deleteEntries, showSplits, rowActions), entries);
         VBox.setVgrow(entries, Priority.ALWAYS);
         pages.addPane("Proposed Entries", list);
         pages.addPane("Edit Entry", buildEditor());
@@ -688,22 +682,51 @@ final class ExchequerImportReviewPane extends BorderPane
                 .anyMatch(line -> (isAccount ? line.account : line.fund).value() == null);
     }
 
+    private List<RowActions.Action> proposalActions(EntryDraft entry)
+    {
+        if (tasks.busyProperty().get() || accepted || !scopeMatches.getAsBoolean()) return List.of();
+        var actions = new ArrayList<RowActions.Action>();
+        actions.add(new RowActions.Action("Edit Proposed Entry", () -> openProposal(entry)));
+        if (!entry.imported && entry.lines.stream().anyMatch(line -> line.account.value() == null))
+        {
+            actions.add(new RowActions.Action("Fix Account", () -> fixLookup(entry, true)));
+        }
+        if (!entry.imported && entry.lines.stream().anyMatch(line -> line.fund.value() == null))
+        {
+            actions.add(new RowActions.Action("Fix Fund", () -> fixLookup(entry, false)));
+        }
+        String message = validation(entry);
+        if (!message.equals("Ready for review")) actions.add(RowActions.copy("Copy Validation Message", message));
+        return actions;
+    }
+
+    private void openProposal(EntryDraft entry)
+    {
+        entries.getSelectionModel().select(entry);
+        entries.scrollTo(entry);
+        pages.getSelectionModel().select(1);
+    }
+
+    private boolean fixLookup(EntryDraft entry, boolean isAccount)
+    {
+        if (entry.imported) return false;
+        for (var line : entry.lines)
+        {
+            if ((isAccount ? line.account : line.fund).value() != null) continue;
+            openProposal(entry);
+            lines.getSelectionModel().select(line);
+            lines.scrollTo(line);
+            (isAccount ? account : fund).requestFocus();
+            return true;
+        }
+        return false;
+    }
+
     private void fixLookup(boolean isAccount)
     {
         for (var entry : entries.getItems())
         {
-            if (entry.imported) continue;
-            for (var line : entry.lines)
-            {
-                if ((isAccount ? line.account : line.fund).value() != null) continue;
-                entries.getSelectionModel().clearAndSelect(entries.getItems().indexOf(entry));
-                entries.scrollTo(entry);
-                lines.getSelectionModel().select(line);
-                lines.scrollTo(line);
-                pages.getSelectionModel().select(1);
-                (isAccount ? account : fund).requestFocus();
-                return;
-            }
+            if (fixLookup(entry, isAccount)) return;
         }
     }
 

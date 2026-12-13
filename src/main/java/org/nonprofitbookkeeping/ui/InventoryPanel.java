@@ -197,6 +197,7 @@ public class InventoryPanel implements AppPanel
         issue.setId("inventoryIssue");
         issue.setOnAction(e -> recordMovement(InventoryMovement.MovementType.ISSUE));
         Button adjust = new Button("Adjust Count To Quantity");
+        ControlHelp.tip(adjust, "Enter the total physical count. The movement is the difference from the recorded quantity.");
         adjust.setOnAction(e -> recordMovement(InventoryMovement.MovementType.ADJUSTMENT));
         Button reverse = new Button("Reverse Selected Movement");
         reverse.setOnAction(e -> reverseSelectedMovement());
@@ -290,7 +291,9 @@ public class InventoryPanel implements AppPanel
         movementEvent.setTooltip(new javafx.scene.control.Tooltip("Event and Budget classify the offset line; both lines keep the item Fund."));
 
         VBox items = new VBox(6, new Label("Inventory Items"), itemTable);
-        VBox movements = new VBox(6, new Label("Movement History"), movementTable);
+        var movementRowActions = RowActions.install(movementTable, row -> RowActions.journal(row.transactionId()));
+        VBox movements = new VBox(6, new javafx.scene.layout.FlowPane(8, 6,
+                new Label("Movement History"), movementRowActions), movementTable);
         VBox.setVgrow(itemTable, Priority.ALWAYS);
         VBox.setVgrow(movementTable, Priority.ALWAYS);
         movementInputs.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);

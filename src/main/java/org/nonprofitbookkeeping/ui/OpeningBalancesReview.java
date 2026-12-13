@@ -14,6 +14,7 @@ import org.nonprofitbookkeeping.service.OpeningConversionService;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -75,6 +76,7 @@ final class OpeningBalancesReview implements AppPanel
         root.setPadding(new javafx.geometry.Insets(8));
         root.setMinSize(0, 0);
         date.setId("openingBalancesCutover");
+        ControlHelp.tip(date, "Enter the date through which the prior books should agree with these balances and outstanding items.");
         format.install(date);
         previewButton.setId("openingBalancesPreview");
         previewButton.setOnAction(event -> preview());
@@ -88,7 +90,7 @@ final class OpeningBalancesReview implements AppPanel
         VBox.setVgrow(tabs, Priority.ALWAYS);
         tabs.setPrefHeight(245);
         root.getChildren().addAll(Wizard.label(instructions()), new FlowPane(8, 6,
-                new Label("Cutover date"), date, previewButton), status);
+                new Label("Cutover date"), ControlHelp.withButton(date, "the cutover date"), previewButton), status);
         if (area == Area.SETUP)
         {
             FlowPane destinations = new FlowPane(8, 6);
@@ -113,6 +115,7 @@ final class OpeningBalancesReview implements AppPanel
             checks.setPrefHeight(230);
             VBox.setVgrow(checks, Priority.ALWAYS);
             save.setId("openingBalancesSignOff");
+            ControlHelp.tip(save, "Record your sign-off for this cutover date. Make balance corrections in the source workspaces.");
             attested.setId("openingBalancesAttested");
             attested.setWrapText(true);
             note.setId("openingBalancesNote");
@@ -124,7 +127,7 @@ final class OpeningBalancesReview implements AppPanel
             save.setOnAction(event -> recordAcceptance());
             save.disableProperty().bind(busy.or(signOffReady.not()).or(attested.selectedProperty().not())
                     .or(UiPermissionGate.deniedProperty(ApplicationPermission.BOOKKEEPING_WRITE)));
-            root.getChildren().addAll(attested, note, save);
+            root.getChildren().addAll(attested, note, ControlHelp.withButton(save, "opening-balance sign-off"));
         }
         else
         {
@@ -451,19 +454,16 @@ final class OpeningBalancesReview implements AppPanel
         {
             case ACCOUNTS -> {
                 accounts.setId("openingBalancesAccountRows");
-                accounts.setRowFactory(table -> repairRow("Open Account", row ->
-                        openRecord(AppPanelId.CHART_OF_ACCOUNTS, "chart:account=" + row.accountId())));
                 column(accounts, "Code", 100, OpeningConversionService.AccountOpening::accountCode);
                 column(accounts, "Account", 220, OpeningConversionService.AccountOpening::accountName);
                 column(accounts, "Debit", 105, row -> money(row.debit()));
                 column(accounts, "Credit", 105, row -> money(row.credit()));
-                tabs.getTabs().add(tab("Account Openings", accounts));
+                tabs.getTabs().add(sourceTab("Account Openings", accounts, "Open Account", row ->
+                        openRecord(AppPanelId.CHART_OF_ACCOUNTS, "chart:account=" + row.accountId())));
             }
             case BANK -> {
                 banks.setId("openingBalancesBankRows");
                 outstanding.setId("openingBalancesOutstandingItems");
-                banks.setRowFactory(table -> repairRow("Review Bank Account", row ->
-                        openRecord(AppPanelId.BANKING, "banking:review-account=" + row.bankAccountId())));
                 column(banks, "Bank account", 175, OpeningConversionService.BankOpening::bankAccountName);
                 column(banks, "Ledger code", 110, OpeningConversionService.BankOpening::accountCode);
                 column(banks, "Opening date", 110, row -> format.formatDate(row.openingDate()));
@@ -476,7 +476,10 @@ final class OpeningBalancesReview implements AppPanel
                 column(outstanding, "Amount", 100, row -> money(row.amount()));
                 column(outstanding, "Reference", 220, OpeningConversionService.BankOutstandingItem::reference);
                 column(outstanding, "Transaction", 110, row -> Long.toString(row.transactionId()));
-                tabs.getTabs().addAll(tab("Bank Openings", banks), tab("Outstanding Bank Items", outstanding));
+                tabs.getTabs().addAll(sourceTab("Bank Openings", banks, "Review Bank Account", row ->
+                        openRecord(AppPanelId.BANKING, "banking:review-account=" + row.bankAccountId())),
+                        sourceTab("Outstanding Bank Items", outstanding, "Open Journal Entry", row ->
+                                openRecord(AppPanelId.JOURNAL_PANE, "Edit transaction Txn #" + row.transactionId())));
             }
             case JOURNAL -> {
                 openItems.setId("openingBalancesOpenItems");
@@ -485,31 +488,28 @@ final class OpeningBalancesReview implements AppPanel
                 column(openItems, "Open items", 100, row -> Long.toString(row.openCount()));
                 column(openItems, "Open amount", 120, row -> money(row.openAmount()));
                 column(openItems, "Difference", 110, row -> money(row.difference()));
-                gaps.setRowFactory(table -> repairRow("Open Journal Entry", row ->
-                        openRecord(AppPanelId.JOURNAL_PANE, "Edit transaction Txn #" + row.transactionId())));
                 column(gaps, "Schedule", 175, row -> row.kind().displayName());
                 column(gaps, "Date", 105, row -> format.formatDate(row.date()));
                 column(gaps, "Transaction", 105, row -> Long.toString(row.transactionId()));
                 column(gaps, "Account", 100, OpeningConversionService.OpenItemGap::accountCode);
                 column(gaps, "Unmatched", 110, row -> money(row.unmatched()));
                 column(gaps, "Repair", 380, OpeningConversionService.OpenItemGap::repair);
-                tabs.getTabs().addAll(tab("Open Items", openItems), tab("Allocation Gaps", gaps));
+                tabs.getTabs().addAll(tab("Open Items", openItems), sourceTab("Allocation Gaps", gaps,
+                        "Open Journal Entry", row -> openRecord(AppPanelId.JOURNAL_PANE, "Edit transaction Txn #" + row.transactionId())));
             }
             default -> { }
         }
         if (area != Area.JOURNAL)
         {
             orphans.setId("openingBalancesUnmatchedControls");
-            if (area == Area.ACCOUNTS)
-            {
-                orphans.setRowFactory(table -> repairRow("Open Account", row ->
-                        openRecord(AppPanelId.CHART_OF_ACCOUNTS, "chart:account=" + row.accountId())));
-            }
             column(orphans, "Code", 100, OpeningConversionService.OrphanControl::accountCode);
             column(orphans, "Control account", 200, OpeningConversionService.OrphanControl::accountName);
             column(orphans, "Balance", 110, row -> money(row.balance()));
             column(orphans, "Repair", 380, OpeningConversionService.OrphanControl::repair);
-            tabs.getTabs().add(tab("Unmatched Control Accounts", orphans));
+            tabs.getTabs().add(area == Area.ACCOUNTS
+                    ? sourceTab("Unmatched Control Accounts", orphans, "Open Account", row ->
+                            openRecord(AppPanelId.CHART_OF_ACCOUNTS, "chart:account=" + row.accountId()))
+                    : tab("Unmatched Control Accounts", orphans));
         }
     }
 
@@ -521,17 +521,21 @@ final class OpeningBalancesReview implements AppPanel
         }
     }
 
-    private static <T> TableRow<T> repairRow(String label, Consumer<T> action)
+    private <T> Tab sourceTab(String title, TableView<T> table, String label, Consumer<T> action)
     {
-        var row = new TableRow<T>();
-        var open = new MenuItem(label);
-        open.setOnAction(event ->
+        RowActions.installContextMenu(table, row -> scope != null && scope.currentScope() && !busy.get()
+                ? List.of(new RowActions.Action(label, () -> action.accept(row))) : List.of());
+        var source = new Button("Open Source Record");
+        source.setId(table.getId() + "OpenSource");
+        source.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull().or(busy));
+        source.setOnAction(event ->
         {
-            if (!row.isEmpty()) action.accept(row.getItem());
+            T selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) action.accept(selected);
         });
-        row.contextMenuProperty().bind(Bindings.when(row.emptyProperty())
-                .then((ContextMenu) null).otherwise(new ContextMenu(open)));
-        return row;
+        VBox body = new VBox(6, source, table);
+        VBox.setVgrow(table, Priority.ALWAYS);
+        return tab(title, body);
     }
 
     private String money(BigDecimal amount) { return format.formatMoney(amount); }

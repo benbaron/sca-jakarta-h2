@@ -1,6 +1,7 @@
 package org.nonprofitbookkeeping.ui;
 
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
@@ -40,6 +41,7 @@ final class CompanySetupWizard extends Wizard
     private final TextField fiscalDay = new TextField("1");
     private final TextField currency = new TextField("USD");
     private final EnumMap<Part, CheckBox> choices = new EnumMap<>(Part.class);
+    private final Node reconciliationHistoryChoice;
     private final OpeningBalancesReview openingReview =
             new OpeningBalancesReview(OpeningBalancesReview.Area.SETUP, this::openOpeningOwner);
     private record SetupPage(String name, AppPanelId panel, String instructions) {}
@@ -96,10 +98,16 @@ final class CompanySetupWizard extends Wizard
         {
             CheckBox choice = new CheckBox(part.toString());
             choice.setId("companySetupCopy" + part.name());
+            if (part == Part.STATEMENTS)
+                ControlHelp.tip(choice, "Bank statement history also includes bank setup and linked Journal history.");
+            if (part == Part.RECONCILIATION)
+                ControlHelp.tip(choice, "Reconciliation history also includes bank statements, bank setup and linked Journal history.");
             choice.setSelected(part.ordinal() <= Part.BANKS.ordinal());
             choice.selectedProperty().addListener((o, a, b) -> markDraft());
             choices.put(part, choice);
         }
+        reconciliationHistoryChoice = ControlHelp.withButton(choices.get(Part.RECONCILIATION),
+                "reconciliation history dependencies");
         for (TextField field : new TextField[]{code, name, legalName, fiscalMonth, fiscalDay, currency})
         {
             field.textProperty().addListener((o, a, b) -> markDraft());
@@ -170,7 +178,8 @@ final class CompanySetupWizard extends Wizard
             {
                 stepTitle.setText("3. Choose what to copy");
                 page.getChildren().add(label("Choose setup records and history separately. Review shows any required dependencies."));
-                page.getChildren().addAll(choices.values());
+                choices.forEach((part, choice) -> page.getChildren().add(part == Part.RECONCILIATION
+                        ? reconciliationHistoryChoice : choice));
             }
             case 3 ->
             {

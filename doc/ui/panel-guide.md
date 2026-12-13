@@ -19,6 +19,13 @@ File/toolbar Save applies to the active function; explicit action buttons identi
 operations with a different scope. A disabled command may require a selection,
 a valid preview, or a permission available to another role.
 
+Hover over a control to read its help. Where an information button appears,
+select it by mouse, touch or keyboard to show that same explanation. For
+supported tables, right-click a populated row or use the keyboard context-menu
+command. You can also select a row and open **Row actions** or **Open Source
+Record**. Row actions open or copy information about that record. Use the
+visible workflow commands to post, match, close or delete records.
+
 ## Dashboard
 
 Review the selected company's cash, open items, budget comparison and recent

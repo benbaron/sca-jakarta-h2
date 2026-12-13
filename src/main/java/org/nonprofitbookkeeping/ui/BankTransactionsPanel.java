@@ -182,6 +182,7 @@ public class BankTransactionsPanel implements AppPanel
         Button drill = new Button("Drill to Journal");
         drill.setOnAction(event -> drillReviewSelectionToJournal());
         acceptReviewedRow.setId("bankTransactionsAcceptReviewedRowButton");
+        ControlHelp.tip(acceptReviewedRow, "Review and save a Journal entry when the selected statement row has no corresponding entry.");
         acceptReviewedRow.setDisable(true);
         acceptReviewedRow.setOnAction(event -> acceptSelectedReviewedRow());
         UiPermissionGate.gate(acceptReviewedRow, ApplicationPermission.BOOKKEEPING_WRITE, "Create a transaction from a reviewed bank row");

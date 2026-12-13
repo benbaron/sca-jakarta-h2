@@ -181,10 +181,15 @@ public class AssetsRegisterPanel implements AppPanel
         configureLifecycleTable();
         configureChoices();
         dirtyState = new FormDirtyTracker(this::formSnapshot);
-        VBox tableRegion = new VBox(6, new Label("Fixed assets"), table);
+        var acquisitionActions = RowActions.install(table,
+                asset -> RowActions.journal(asset.acquisition() == null ? null : asset.acquisition().transactionId()));
+        VBox tableRegion = new VBox(6, new FlowPane(8, 6, new Label("Fixed assets"), acquisitionActions), table);
         tableRegion.setMinHeight(0.0);
         VBox.setVgrow(table, Priority.ALWAYS);
-        VBox lifecycleRegion = new VBox(6, new Label("Lifecycle History"), lifecycleTable);
+        var lifecycleActions = RowActions.install(lifecycleTable, event -> RowActions.journal(
+                event.reversalTransactionId() == null ? event.transactionId() : event.reversalTransactionId()));
+        VBox lifecycleRegion = new VBox(6,
+                new FlowPane(8, 6, new Label("Lifecycle History"), lifecycleActions), lifecycleTable);
         lifecycleRegion.setMinHeight(0.0);
         VBox.setVgrow(lifecycleTable, Priority.ALWAYS);
         ScrollPane editorScroll = new ScrollPane(buildForm());

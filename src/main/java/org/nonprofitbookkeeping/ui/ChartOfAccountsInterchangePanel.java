@@ -104,6 +104,8 @@ public final class ChartOfAccountsInterchangePanel implements AppPanel
         editChart.setId("coaEditChart");
         saveChart.setId("coaSaveChart");
         saveChartAndReturn.setId("coaSaveChartAndReturn");
+        ControlHelp.tip(saveChart, "Save the viewed chart and any pending account edits together.");
+        ControlHelp.tip(saveChartAndReturn, "Save the chart and pending account edits before returning to the originating workspace.");
         saveChartAndReturn.textProperty().bind(javafx.beans.binding.Bindings.createStringBinding(
                 () -> "Save Chart and " + delegate.returnLabel().getValue(), delegate.returnLabel()));
         saveChart.setOnAction(event -> saveViewedChart(false));
@@ -111,6 +113,7 @@ public final class ChartOfAccountsInterchangePanel implements AppPanel
         saveChart.managedProperty().bind(saveChart.visibleProperty());
         saveChartAndReturn.managedProperty().bind(saveChartAndReturn.visibleProperty());
         cloneChart.setId("coaCloneChart");
+        ControlHelp.tip(cloneChart, "Copy the account definitions and hierarchy into a draft with zero opening balances.");
         deleteChart.setId("coaDeleteDraftChart");
         deleteChart.setOnAction(event -> requestChartDeletion());
         newChart.setOnAction(event -> requestChart(NativeChartEditorPane.Mode.NEW));

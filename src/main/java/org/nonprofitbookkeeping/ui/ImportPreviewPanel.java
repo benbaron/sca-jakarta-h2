@@ -1259,6 +1259,7 @@ public class ImportPreviewPanel implements AppPanel
 			
 		bankCsvProfile.setId("bankCsvMappingProfile");
 		bankCsvProfile.setPromptText("Select saved profile");
+		ControlHelp.tip(bankCsvProfile, "Choose the saved column and parsing rules for this configured bank account.");
 		bankCsvProfile.setConverter(new javafx.util.StringConverter<>()
 		{
 			@Override

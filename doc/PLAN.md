@@ -1,17 +1,40 @@
 ---
-plan_version: 579
-active_phase: P19
-active_slice: P19-C2
+plan_version: 580
+active_phase: P29
+active_slice: P29-C14
 active_status: VERIFYING
-active_branch: codex/P19-C2-company-delete
+active_branch: codex/P29-C14-contextual-workspace-actions
 active_pull_request: null
-active_head: 7567cced3aba2f5b78cf11cd8ef63e60a25f93da
-next_action: "Review Company Admin deletion on a desktop and publish upon owner authorization."
+active_head: 311704cddb7885e32bc62d8151c8d3117f74f5ab
+next_action: "Finish local verification and review mouse, keyboard and touch access."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P19-C2 Administrator-only company deletion
+### P29-C14 Contextual workspace actions
+
+Implement the hover tooltip and right-click surveys on main `311704cd`, which
+includes PR #466. Reuse workflow commands, navigation, tooltip formatting and
+permission gates. Provide visible access for touch and keyboard. Keep current
+blockers, validations and confirmations visible. Baseline compilation passed.
+
+The implementation adds explanatory tooltips and explicit information buttons
+to the surveyed workflows. Row actions cover Journal, Banking, import review,
+Chart of Accounts, Dashboard, Event Accounting, opening-balance checks, assets,
+inventory and Company Admin. Commands use the resolved row identity and the
+existing workflow guards. The Word manual rendered with the new instructions.
+The three focused JavaFX tests passed under Xvfb, including a native secondary
+click, keyboard and visible-menu routes, stale rows and help beside a disabled
+command. The 35 Exchequer import tests also passed under Xvfb. The remaining
+focused and clean Maven tests are running.
+
+For desktop review, right-click a Journal or Banking row with a different row
+selected. Confirm the open or copy command uses the intended record. Repeat
+with the keyboard context-menu command and the visible **Row actions** menu.
+On a touchscreen, tap **Row actions** and an information button beside a
+disabled workflow control. Check that blockers remain readable in the panel.
+
+### P19-C2 Administrator-only company deletion — done in #466
 
 Start at current main `b1b80efe`, including merged #465. Add physical deletion
 for unused companies, with a server-side Administrator permission and a

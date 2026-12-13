@@ -141,9 +141,32 @@ class OpeningConversionPanelTest
                 assertEquals(TableView.UNCONSTRAINED_RESIZE_POLICY, checkTable.getColumnResizePolicy());
                 if (area == Area.BANK)
                 {
-                    var banks = (TableView<?>) tabs.getTabs().get(1).getContent();
+                    tabs.getSelectionModel().select(1);
+                    tabs.applyCss();
+                    tabs.layout();
+                    var banks = (TableView<?>) tabs.lookup("#openingBalancesBankRows");
                     assertEquals(1, banks.getItems().size());
-                    assertEquals("Operating", ((OpeningConversionService.BankOpening) banks.getItems().get(0)).bankAccountName());
+                    var bank = (OpeningConversionService.BankOpening) banks.getItems().get(0);
+                    assertEquals("Operating", bank.bankAccountName());
+                    var openSource = (Button) tabs.lookup("#openingBalancesBankRowsOpenSource");
+                    assertTrue(openSource.isDisabled());
+                    banks.getSelectionModel().selectFirst();
+                    assertFalse(openSource.isDisabled());
+                    var request = new java.util.concurrent.atomic.AtomicReference<String>();
+                    DrillThroughCoordinator.configureOpener(destination ->
+                    {
+                        assertEquals(AppPanelId.BANKING, destination);
+                        request.set(DrillThroughCoordinator.consumeContext(destination));
+                    });
+                    try
+                    {
+                        openSource.fire();
+                        assertEquals("banking:review-account=" + bank.bankAccountId(), request.get());
+                    }
+                    finally
+                    {
+                        DrillThroughCoordinator.configureOpener(null);
+                    }
                 }
                 return null;
             });

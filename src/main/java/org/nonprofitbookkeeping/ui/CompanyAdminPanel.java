@@ -4,6 +4,8 @@ import org.nonprofitbookkeeping.service.ApplicationPermission;
 import javafx.animation.PauseTransition;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.value.ChangeListener;
+import javafx.beans.value.WeakChangeListener;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Insets;
@@ -22,7 +24,6 @@ import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
-import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
@@ -64,7 +65,9 @@ public class CompanyAdminPanel implements AppPanel
     private final CheckBox active = new CheckBox("Active");
     private final Button selectActive = new Button("Select Active");
     private final Button delete = new Button("Delete Company…");
+    private final Label deleteHint = new Label();
     private final SimpleBooleanProperty deleteSelectionUnavailable = new SimpleBooleanProperty(true);
+    private final ChangeListener<Boolean> deletePermissionChanged = (observable, previous, current) -> updateDeleteHelp();
     private final ComboBox<ReportDefinition> defaultReport = new ComboBox<>();
     private final ComboBox<FinancialReportExportFormat> defaultReportExportFormat = new ComboBox<>();
     private final Label reportingDefaultsStatus = new Label(
@@ -130,12 +133,22 @@ public class CompanyAdminPanel implements AppPanel
         delete.disableProperty().bind(deleteSelectionUnavailable.or(
                 UiPermissionGate.deniedProperty(ApplicationPermission.COMPANY_DELETE)));
         delete.setOnAction(event -> deleteCompany());
-        delete.setTooltip(new Tooltip("An Administrator can delete an unused company. Save or discard profile edits first."));
+        deleteHint.setWrapText(true);
+        deleteHint.visibleProperty().bind(deleteHint.textProperty().isNotEmpty());
+        deleteHint.managedProperty().bind(deleteHint.visibleProperty());
+        UiPermissionGate.deniedProperty(ApplicationPermission.COMPANY_DELETE)
+                .addListener(new WeakChangeListener<>(deletePermissionChanged));
+        delete.disableProperty().addListener((observable, previous, current) -> updateDeleteHelp());
+        companies.getSelectionModel().selectedItemProperty().addListener((observable, previous, current) -> updateDeleteHelp());
+        updateDeleteHelp();
         activeCompany.setText("Workspace company: " + currentCompanyCode());
 
-        FlowPane actions = new FlowPane(8, 6, add, save, selectActive, refresh, delete);
+        var rowActions = RowActions.install(companies,
+                company -> List.of(RowActions.copy("Copy Company Code", company.code())));
+        FlowPane actions = new FlowPane(8, 6, add, save, selectActive, refresh, rowActions,
+                ControlHelp.withButton(delete, "deleting a company"));
         status.setWrapText(true);
-        root.setTop(new VBox(6, title, actions, activeCompany, status));
+        root.setTop(new VBox(6, title, actions, activeCompany, deleteHint, status));
 
         configureCompaniesTable();
         VBox tableRegion = new VBox(6, new Label("Companies in this database"), companies);
@@ -324,11 +337,24 @@ public class CompanyAdminPanel implements AppPanel
             dirty = true;
             selectActive.setDisable(true);
             deleteSelectionUnavailable.set(true);
+            updateDeleteHelp();
             defaultReport.setDisable(true);
             defaultReportExportFormat.setDisable(true);
             reportingDefaultsStatus.setText(
                     "Save or discard company profile edits before changing reporting defaults.");
         }
+    }
+
+    private void updateDeleteHelp()
+    {
+        boolean selected = companies.getSelectionModel().getSelectedItem() != null;
+        String reason = !UiPermissionGate.allows(ApplicationPermission.COMPANY_DELETE)
+                ? "Delete Company requires Administrator access."
+                : dirty ? "Save or discard company profile edits first." : "";
+        deleteHint.setText(selected ? reason : "");
+        ControlHelp.tip(delete, !reason.isEmpty() ? reason : selected
+                ? "Review and permanently delete an unused company."
+                : "Select an unused company to review it for permanent deletion.");
     }
 
     private void populate(CompanyView company)

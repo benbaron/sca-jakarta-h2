@@ -146,6 +146,7 @@ public class SettingsPanel implements AppPanel
         grid.add(correctionMethod, 1, row++);
 
         periodCloseEnabled.setId("settingsPeriodCloseEnabled");
+        ControlHelp.tip(periodCloseEnabled, "Show Period Close in the workspace. Enable it here, then open Period Close to manage close ranges.");
         grid.add(periodCloseEnabled, 0, row++, 2, 1);
 
         grid.add(new Label("Closed-period policy"), 0, row);
@@ -159,7 +160,7 @@ public class SettingsPanel implements AppPanel
         activePeriod.setId("settingsActivePeriod");
         Button setPeriod = new Button("Set Active Period");
         setPeriod.setId("settingsSetActivePeriod");
-        setPeriod.setTooltip(new javafx.scene.control.Tooltip("Set the shared accounting month for Journal and reports."));
+        ControlHelp.tip(setPeriod, "Use this month as the shared default for accounting screens. Close dates separately in Period Close.");
         setPeriod.disableProperty().bind(activePeriod.valueProperty().isNull());
         setPeriod.setOnAction(event ->
         {
