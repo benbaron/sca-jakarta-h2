@@ -201,6 +201,7 @@ public final class BankingWorkspacePanel implements AppPanel
         {
             UiPermissionGate.gate(input,ApplicationPermission.COMPANY_ADMIN,"Edit configured bank account");
         }
+        ControlHelp.tip(statementEnding, "Enter the ending balance printed on the chosen bank statement.");
         for (Control input : List.of(reference,statementEnd,statementEnding,firstDate,firstAmount,reviewed,manualDate,manualDescription,manualReference,manualAmount))
         {
             UiPermissionGate.gate(input,ApplicationPermission.BOOKKEEPING_WRITE,"Edit banking or statement details");
@@ -344,9 +345,9 @@ public final class BankingWorkspacePanel implements AppPanel
         add(fields, 3, "Statement ending date", statementEnd);
         add(fields, 4, "Statement ending balance", statementEnding);
         add(fields, 5, "Saved reconciliation for this account", history);
+        fields.add(ControlHelp.button(saveProgress, "starting or saving reconciliation"), 2, 4);
         ControlHelp.tip(openingAmount, "Uses your confirmed first opening or the preceding completed reconciliation for this account.");
         ControlHelp.tip(openingBook, "Uses Journal activity before the statement period.");
-        ControlHelp.tip(statementEnding, "Enter the ending balance printed on the chosen bank statement.");
         var first = new GridPane();
         first.setHgap(12);
         first.setVgap(7);
@@ -363,10 +364,16 @@ public final class BankingWorkspacePanel implements AppPanel
                                            new CheckExceptionsPane()), null)), manualEntryEditor());
         var statementActions = RowActions.install(statements, this::statementRowActions);
         var journalActions = RowActions.install(candidates, this::bankJournalActions);
+        statementActions.setText("Statement row actions");
+        journalActions.setText("Journal row actions");
         statementActions.setAccessibleText("Actions for the selected bank statement entry");
         journalActions.setAccessibleText("Actions for the selected bank journal entry");
-        var split = new SplitPane(titled("Bank statement entries", statements, statementActions),
-                                  titled("Banking journal entries — selected account only", candidates, journalActions));
+        statementActions.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(statements.getItems()));
+        journalActions.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(candidates.getItems()));
+        statementActions.managedProperty().bind(statementActions.visibleProperty());
+        journalActions.managedProperty().bind(journalActions.visibleProperty());
+        var split = new SplitPane(titled("Bank statement entries", statements),
+                                  titled("Banking journal entries — selected account only", candidates));
         split.setId("bankingWorkspaceMatchingSplit");
         split.setMinSize(0, 0);
         CompanySplitPaneStateBinder.bind(split, "banking-workspace-match", .5);
@@ -383,10 +390,9 @@ public final class BankingWorkspacePanel implements AppPanel
         }, null);
         body.setBottom(new VBox(7, pairDifference, flow(openStatementSetup, match, unmatch, removeManual),
                                 label("Reconciliation history and imported sources cannot be deleted. Remove an unlinked manual entry after unmatching; correct ledger entries in Journal."),
-                                flow(reviewUnmatchedStatement, reviewCandidate)));
+                                flow(reviewUnmatchedStatement, reviewCandidate, statementActions, journalActions)));
         reconciliationPages.addPane("Statement setup", header).addPane("Match entries", body);
-        VBox pane = new VBox(6, result, balanceSummary,
-                flow(ControlHelp.withButton(saveProgress, "starting or saving reconciliation"), complete), reconciliationPages);
+        VBox pane = new VBox(6, result, balanceSummary, flow(saveProgress, complete), reconciliationPages);
         pane.setMinSize(0, 0);
         VBox.setVgrow(reconciliationPages, Priority.ALWAYS);
         return pane;
@@ -1477,9 +1483,9 @@ public final class BankingWorkspacePanel implements AppPanel
         grid.add(value, 1, row);
         GridPane.setHgrow(value, Priority.ALWAYS);
     }
-    private static Node titled(String title, Node node, Node actions)
+    private static Node titled(String title, Node node)
     {
-        VBox box = new VBox(6, flow(label(title), actions), node);
+        VBox box = new VBox(6, label(title), node);
         box.setMinSize(0, 0);
         VBox.setVgrow(node, Priority.ALWAYS);
         return box;

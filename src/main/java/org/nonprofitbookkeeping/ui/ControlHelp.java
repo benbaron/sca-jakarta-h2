@@ -19,6 +19,15 @@ final class ControlHelp
 
     static HBox withButton(Control control, String name)
     {
+        var pair = new HBox(4, control, button(control, name));
+        pair.setAlignment(Pos.CENTER_LEFT);
+        pair.visibleProperty().bind(control.visibleProperty());
+        pair.managedProperty().bind(control.managedProperty());
+        return pair;
+    }
+
+    static Button button(Control control, String name)
+    {
         var button = new Button("ⓘ");
         button.setAccessibleText("Help for " + name);
         var hover = tooltip("");
@@ -48,11 +57,7 @@ final class ControlHelp
             }
         });
         button.sceneProperty().addListener((observable, previous, current) -> { if (current == null) popup.hide(); });
-        var pair = new HBox(4, control, button);
-        pair.setAlignment(Pos.CENTER_LEFT);
-        pair.visibleProperty().bind(control.visibleProperty());
-        pair.managedProperty().bind(control.managedProperty());
-        return pair;
+        return button;
     }
 
     private static Tooltip tooltip(String text)
