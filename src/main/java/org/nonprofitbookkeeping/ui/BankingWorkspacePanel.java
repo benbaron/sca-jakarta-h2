@@ -201,6 +201,7 @@ public final class BankingWorkspacePanel implements AppPanel
         {
             UiPermissionGate.gate(input,ApplicationPermission.COMPANY_ADMIN,"Edit configured bank account");
         }
+        ControlHelp.tip(statementEnding, "Enter the ending balance printed on the chosen bank statement.");
         for (Control input : List.of(reference,statementEnd,statementEnding,firstDate,firstAmount,reviewed,manualDate,manualDescription,manualReference,manualAmount))
         {
             UiPermissionGate.gate(input,ApplicationPermission.BOOKKEEPING_WRITE,"Edit banking or statement details");
@@ -324,9 +325,11 @@ public final class BankingWorkspacePanel implements AppPanel
         add(details, 2, "Journal transaction date", entryDate);
         details.add(cleared, 1, 3);
         add(details, 4, "Cleared date", clearedDate);
+        var rowActions = RowActions.install(journal, this::bankJournalActions);
         var editor = new VBox(8, entryTitle, details, flow(saveReference,
                               openJournalButton,
-                              action("Reconcile selected account", "bankingWorkspaceGoReconcile", ()->pages.getSelectionModel().select(2), null)),
+                              action("Reconcile selected account", "bankingWorkspaceGoReconcile", ()->pages.getSelectionModel().select(2), null),
+                              rowActions),
                               label("Banking is derived from this configured ledger account. Transfers clear separately per bank. Use Open complete journal entry for ledger corrections or deletion."));
         return vertical(journal, editor, "banking-workspace-journal", .62);
     }
@@ -342,6 +345,9 @@ public final class BankingWorkspacePanel implements AppPanel
         add(fields, 3, "Statement ending date", statementEnd);
         add(fields, 4, "Statement ending balance", statementEnding);
         add(fields, 5, "Saved reconciliation for this account", history);
+        fields.add(ControlHelp.button(saveProgress, "starting or saving reconciliation"), 2, 4);
+        ControlHelp.tip(openingAmount, "Uses your confirmed first opening or the preceding completed reconciliation for this account.");
+        ControlHelp.tip(openingBook, "Uses Journal activity before the statement period.");
         var first = new GridPane();
         first.setHgap(12);
         first.setVgap(7);
@@ -356,6 +362,16 @@ public final class BankingWorkspacePanel implements AppPanel
                                            statementTools.get()), null),
                                    action("Checks / exceptions…", "bankingWorkspaceChecks", ()->secondary("Checks / exceptions",
                                            new CheckExceptionsPane()), null)), manualEntryEditor());
+        var statementActions = RowActions.install(statements, this::statementRowActions);
+        var journalActions = RowActions.install(candidates, this::bankJournalActions);
+        statementActions.setText("Statement row actions");
+        journalActions.setText("Journal row actions");
+        statementActions.setAccessibleText("Actions for the selected bank statement entry");
+        journalActions.setAccessibleText("Actions for the selected bank journal entry");
+        statementActions.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(statements.getItems()));
+        journalActions.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(candidates.getItems()));
+        statementActions.managedProperty().bind(statementActions.visibleProperty());
+        journalActions.managedProperty().bind(journalActions.visibleProperty());
         var split = new SplitPane(titled("Bank statement entries", statements),
                                   titled("Banking journal entries — selected account only", candidates));
         split.setId("bankingWorkspaceMatchingSplit");
@@ -365,10 +381,7 @@ public final class BankingWorkspacePanel implements AppPanel
         reviewUnmatchedStatement = action("Review unmatched statement entry", "bankingReviewUnmatchedStatement", () ->
         {
             var statement = statements.getSelectionModel().getSelectedItem();
-            if (statement == null || statement.manual() || statement.matchedLedgerSplitId() != null) return;
-            AppPanel tools = statementTools.get();
-            if (tools instanceof BankTransactionsPanel transactions) transactions.selectStatementLine(statement.statementLineId());
-            secondary("Reviewed statement acceptance", tools);
+            reviewStatement(statement);
         }, ApplicationPermission.BOOKKEEPING_WRITE);
         reviewCandidate = action("Open selected journal entry", "bankingReviewCandidate", () ->
         {
@@ -377,12 +390,41 @@ public final class BankingWorkspacePanel implements AppPanel
         }, null);
         body.setBottom(new VBox(7, pairDifference, flow(openStatementSetup, match, unmatch, removeManual),
                                 label("Reconciliation history and imported sources cannot be deleted. Remove an unlinked manual entry after unmatching; correct ledger entries in Journal."),
-                                flow(reviewUnmatchedStatement, reviewCandidate)));
+                                flow(reviewUnmatchedStatement, reviewCandidate, statementActions, journalActions)));
         reconciliationPages.addPane("Statement setup", header).addPane("Match entries", body);
         VBox pane = new VBox(6, result, balanceSummary, flow(saveProgress, complete), reconciliationPages);
         pane.setMinSize(0, 0);
         VBox.setVgrow(reconciliationPages, Priority.ALWAYS);
         return pane;
+    }
+
+    private List<RowActions.Action> bankJournalActions(BankItem row)
+    {
+        var actions = new ArrayList<>(RowActions.journal(row.transactionId()));
+        if (RowActions.hasText(row.reference())) actions.add(RowActions.copy("Copy Check / Deposit Reference", row.reference()));
+        return actions;
+    }
+
+    private List<RowActions.Action> statementRowActions(StatementEntryView row)
+    {
+        var actions = new ArrayList<RowActions.Action>();
+        if (canReviewStatement(row)) actions.add(new RowActions.Action("Review Statement Entry", () -> reviewStatement(row)));
+        if (RowActions.hasText(row.reference())) actions.add(RowActions.copy("Copy Statement Reference", row.reference()));
+        return actions;
+    }
+
+    private boolean canReviewStatement(StatementEntryView row)
+    {
+        return row != null && !busy && !row.manual() && row.statementLineId() != null && row.matchedLedgerSplitId() == null
+                && UiPermissionGate.allows(ApplicationPermission.BOOKKEEPING_WRITE);
+    }
+
+    private void reviewStatement(StatementEntryView row)
+    {
+        if (!canReviewStatement(row)) return;
+        AppPanel tools = statementTools.get();
+        if (tools instanceof BankTransactionsPanel transactions) transactions.selectStatementLine(row.statementLineId());
+        secondary("Reviewed statement acceptance", tools);
     }
 
     private void configureTables()
@@ -1385,6 +1427,20 @@ public final class BankingWorkspacePanel implements AppPanel
             status.setText(UiErrors.safeMessage(ex));
         }
                                    });
+        switch (id)
+        {
+            case "bankingWorkspaceMatch" -> ControlHelp.tip(button, "Link equal-amount entries and record clearing for this bank account.");
+            case "bankingWorkspaceUnmatch" -> ControlHelp.tip(button, "Remove the link and restore the prior clearing details.");
+            case "bankingWorkspaceSaveProgress" ->
+            {
+                ControlHelp.tip(button, "Open a reconciliation using the statement end date and ending balance.");
+                button.getTooltip().textProperty().bind(javafx.beans.binding.Bindings.when(
+                        button.textProperty().isEqualTo("Start reconciliation"))
+                        .then("Open a reconciliation using the statement end date and ending balance.")
+                        .otherwise("Save the current statement header and keep this reconciliation open."));
+            }
+            default -> { }
+        }
         if (permission != null)
         {
             writeButtons.add(button);

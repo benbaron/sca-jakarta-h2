@@ -1,17 +1,54 @@
 ---
-plan_version: 579
-active_phase: P19
-active_slice: P19-C2
+plan_version: 580
+active_phase: P29
+active_slice: P29-C14
 active_status: VERIFYING
-active_branch: codex/P19-C2-company-delete
-active_pull_request: null
-active_head: 7567cced3aba2f5b78cf11cd8ef63e60a25f93da
-next_action: "Review Company Admin deletion on a desktop and publish upon owner authorization."
+active_branch: codex/P29-C14-contextual-workspace-actions
+active_pull_request: 467
+active_head: 56da54614ad167f0175ab12f987a1eff8994e8bc
+next_action: "Verify the required CI for PR #467 and review native desktop and touchscreen access."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P19-C2 Administrator-only company deletion
+### P29-C14 Contextual workspace actions
+
+Implement the hover tooltip and right-click surveys on main `311704cd`, which
+includes PR #466. Reuse workflow commands, navigation, tooltip formatting and
+permission gates. Provide visible access for touch and keyboard. Keep current
+blockers, validations and confirmations visible. Baseline compilation passed.
+
+The implementation adds explanatory tooltips and explicit information buttons
+to the surveyed workflows. Row actions cover Journal, Banking, import review,
+Chart of Accounts, Dashboard, Event Accounting, opening-balance checks, assets,
+inventory and Company Admin. Commands use the resolved row identity and the
+existing workflow guards. The Word manual rendered with the new instructions.
+Local `mvn clean verify` passed with 1,451 tests, zero failures or errors and
+240 display-dependent skips. That run used the implementation snapshot before
+the final UI-only guard and layout adjustments. Targeted Xvfb runs covered the
+later UI changes. All 19 contextual action, Banking and overflow tests passed
+together after moving the reconciliation menus below the matching tables and
+keeping the help control in Statement setup. A native JavaFX mouse hover showed
+the explanatory tooltip. Other Xvfb checks covered Exchequer review (35), Chart
+JSON review (12), Company Setup (4), opening-balance source navigation (3),
+production routes (1), chart selection (5), Dashboard (1), theme contrast (4)
+and existing tooltip behavior (5). No failures, errors or skips remained in
+these targeted results. The final source passed 10 Xvfb tests covering
+contextual actions, Banking overflow and Journal payment references.
+
+Published the recorded branch and opened [PR #467](https://github.com/benbaron/sca-jakarta-h2/pull/467)
+against `main`. The fetched initial PR commit and tree match the local commit
+`56da5461`. This publication entry changes only the plan. Check GitHub Actions
+on the final PR commit. Native desktop review, including physical touchscreen
+input, remains open.
+
+For desktop review, right-click a Journal or Banking row with a different row
+selected. Confirm the open or copy command uses the intended record. Repeat
+with the keyboard context-menu command and the visible **Row actions** menu.
+On a touchscreen, tap **Row actions** and an information button beside a
+disabled workflow control. Check that blockers remain readable in the panel.
+
+### P19-C2 Administrator-only company deletion — done in #466
 
 Start at current main `b1b80efe`, including merged #465. Add physical deletion
 for unused companies, with a server-side Administrator permission and a

@@ -213,7 +213,11 @@ public final class JournalWorkspacePanel implements AppPanel
         filters.setAlignment(Pos.CENTER_LEFT);
 
         deleteButton.setText(deleteActionLabel());
-        javafx.scene.layout.FlowPane actions = new javafx.scene.layout.FlowPane(8, 6, newButton, editButton, saveButton, deleteButton, refreshButton);
+        var rowActions = RowActions.install(journalTable, row -> List.of(
+                new RowActions.Action("Open Journal Entry", () -> loadTransactionIntoEditor(row.transactionId(), true)),
+                RowActions.copy("Copy Transaction #", row.transactionId())));
+        javafx.scene.layout.FlowPane actions = new javafx.scene.layout.FlowPane(8, 6,
+                newButton, editButton, saveButton, deleteButton, refreshButton, rowActions);
         actions.setAlignment(Pos.CENTER_LEFT);
 
         applyFilters.setOnAction(event -> reloadJournal());
@@ -278,7 +282,12 @@ public final class JournalWorkspacePanel implements AppPanel
         journalTable.getColumns().add(multilineJournalColumn("Account Title and Description", "accounts", 340, JournalTransactionRow::accounts));
         journalTable.getColumns().add(multilineJournalColumn("Fund", "funds", 180, JournalTransactionRow::funds));
         journalTable.getColumns().add(multilineJournalColumn("Event / Activity", "events", 210, JournalTransactionRow::events));
-        journalTable.getColumns().add(journalColumn("Cleared", "cleared", 120, JournalTransactionRow::cleared));
+        var clearedColumn = journalColumn("Cleared", "cleared", 120, JournalTransactionRow::cleared);
+        var clearedHeading = new Label("ⓘ");
+        clearedHeading.setAccessibleText("Help for bank clearing");
+        ControlHelp.tip(clearedHeading, "Shows the reconciliation state of the bank lines. Use Banking to match and clear them.");
+        clearedColumn.setGraphic(clearedHeading);
+        journalTable.getColumns().add(clearedColumn);
         journalTable.getColumns().add(multilineJournalColumn("Debit", "debits", 120, JournalTransactionRow::debits));
         journalTable.getColumns().add(multilineJournalColumn("Credit", "credits", 120, JournalTransactionRow::credits));
         journalTable.getColumns().add(journalColumn("Transaction ID", "transactionId", 110, row -> String.valueOf(row.transactionId())));
@@ -548,8 +557,12 @@ public final class JournalWorkspacePanel implements AppPanel
                 () -> referenceData.activities()));
         lineTable.getColumns().add(readOnlyTextColumn("Bank state", "bankState", 115,
                 EditorLine::bankStateProperty));
-        lineTable.getColumns().add(readOnlyTextColumn("Cleared on", "clearedOn", 120,
-                EditorLine::clearedOnProperty));
+        var clearedOn = readOnlyTextColumn("Cleared on", "clearedOn", 120, EditorLine::clearedOnProperty);
+        var clearingDateHelp = new Label("ⓘ");
+        clearingDateHelp.setAccessibleText("Help for clearing date");
+        ControlHelp.tip(clearingDateHelp, "The bank clearing date recorded in reconciliation. Use Banking to match and clear this bank line.");
+        clearedOn.setGraphic(clearingDateHelp);
+        lineTable.getColumns().add(clearedOn);
         lineTable.getColumns().add(optionColumn("Budget", "budget", 170,
                 EditorLine::budgetProperty,
                 () -> referenceData.budgetCategories()));

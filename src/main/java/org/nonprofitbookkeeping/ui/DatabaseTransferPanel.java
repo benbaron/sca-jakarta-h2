@@ -66,6 +66,7 @@ public final class DatabaseTransferPanel implements AppPanel
         backupButton.setOnAction(event -> actions.requestBackup());
         restoreButton.setOnAction(event -> actions.requestRestore());
         switchButton.setOnAction(event -> actions.requestSwitchToValidatedCopy());
+        ControlHelp.tip(switchButton, "Make the validated restored copy the database this workspace opens.");
         backupButton.disableProperty().bind(
                 actions.busyProperty().or(UiPermissionGate.deniedProperty(ApplicationPermission.DATABASE_ADMIN)));
         restoreButton.disableProperty().bind(

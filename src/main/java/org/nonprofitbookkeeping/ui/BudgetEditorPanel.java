@@ -82,6 +82,9 @@ public class BudgetEditorPanel implements AppPanel
         newDraft.setId("budgetEditorNewDraftButton");
         newDraft.setOnAction(e -> createDraft());
         UiPermissionGate.gate(newDraft, ApplicationPermission.BOOKKEEPING_WRITE, "Create a budget draft");
+        ControlHelp.tip(createRevisionButton, "Copy the active budget version to an editable draft.");
+        ControlHelp.tip(activateButton, "Use the selected draft for budget comparisons.");
+        ControlHelp.tip(archiveButton, "Keep this draft as read-only budget history.");
         UiPermissionGate.gate(saveTargetButton, ApplicationPermission.BOOKKEEPING_WRITE, "Save a budget draft amount");
         UiPermissionGate.gate(createRevisionButton, ApplicationPermission.BOOKKEEPING_WRITE, "Create a budget revision");
         UiPermissionGate.gate(activateButton, ApplicationPermission.BOOKKEEPING_WRITE, "Activate a budget version");

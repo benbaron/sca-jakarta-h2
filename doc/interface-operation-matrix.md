@@ -130,6 +130,12 @@ There is no production `UiWorkspaceDataStore` generic job list and no generic Im
 
 ## Durable-record lifecycle rule
 
+Row context menus and the visible **Row actions** or **Open Source Record**
+controls reuse the selected record's existing open, edit or draft-review
+route. Clipboard actions copy only the named record value. Showing a row
+menu leaves the current selection and drafts in place. Posting, matching,
+completion and deletion use their existing confirmation and service paths.
+
 Every production durable-record maintenance surface exposes either a real governed lifecycle/correction operation or visible explanatory copy describing why physical deletion is unavailable. A disabled placeholder Delete is not acceptable.
 
 Current examples:

@@ -149,6 +149,7 @@ public class ChartOfAccountsPanel implements AppPanel
         delete.setOnAction(e -> deleteAccount());
         add.setText("New Account"); add.setId("chartOfAccountsNewAccount");
         save.setText("Save Account"); save.setId("chartOfAccountsSaveAccount");
+        ControlHelp.tip(save, "Save the current account in the viewed chart.");
         cancel.setId("chartOfAccountsCancelAccount");
         cancel.setOnAction(e ->
         {
@@ -177,15 +178,25 @@ public class ChartOfAccountsPanel implements AppPanel
             Wizard.show(childRemedies, false);
             Wizard.show(referenceRemedies, false);
         });
-        FlowPane actions = new FlowPane(8, 6, add, save, cancel, delete, refresh, showAll,
+        var rowActions = RowActions.install(table, account -> List.of(
+                new RowActions.Action(UiPermissionGate.allows(ApplicationPermission.BOOKKEEPING_WRITE)
+                        ? "Edit Account" : "Open Account", () ->
+                {
+                    table.getSelectionModel().select(account);
+                    if (table.getSelectionModel().getSelectedItem() == account) codeField.requestFocus();
+                }),
+                RowActions.copy("Copy Account Code", account.getCode())));
+        FlowPane actions = new FlowPane(8, 6, add, save, cancel, delete, refresh, showAll, rowActions,
                 childRemedies, referenceRemedies, returnAction.button());
         chartSelection.setId("chartOfAccountsSelection");
         chartSelection.setPromptText("Select a Chart of Accounts");
+        ControlHelp.tip(chartSelection, "Browse or edit a chart. Use Make Active Chart to select it for new Journal entries and chart-targeted imports.");
         chartSelection.setMaxWidth(Double.MAX_VALUE);
         chartSelection.setMinWidth(0);
         chartSelection.valueProperty().addListener((obs, prior, selected) -> selectChart(prior, selected));
         makeActiveChart.setId("makeActiveChart");
         makeActiveChart.setOnAction(event -> activateChart());
+        ControlHelp.tip(makeActiveChart, "Use this chart for new Journal entries and chart-targeted imports. Existing entries keep their accounts.");
         UiPermissionGate.gate(makeActiveChart, ApplicationPermission.COMPANY_ADMIN, "Change the active Chart of Accounts");
         UiPermissionGate.deniedProperty(ApplicationPermission.COMPANY_ADMIN).addListener(
                 new javafx.beans.value.WeakChangeListener<>(permissionChanged));
@@ -195,7 +206,7 @@ public class ChartOfAccountsPanel implements AppPanel
         status.setId("chartOfAccountsStatus");
         status.setWrapText(true);
         VBox chartActionsBar = new VBox(6, new Label("View chart"), chartSelection,
-                new FlowPane(8, 6, makeActiveChart));
+                new FlowPane(8, 6, ControlHelp.withButton(makeActiveChart, "making a chart active")));
         Node editorForm = buildEditorForm();
         accountEditor = editorForm;
         VBox header = new VBox(6, title, actions, status, chartActionsBar, chartStatus, lifecycle, listFeedback.summary(), importPrefill.notice(), new Separator());
@@ -394,6 +405,7 @@ public class ChartOfAccountsPanel implements AppPanel
         format.install(effectiveFrom); format.install(effectiveTo);
         description.setWrapText(true); description.setPrefRowCount(3);
         form.addRow(row++, new Label("Effective from"), effectiveFrom, new Label("Effective to"), effectiveTo);
+        ControlHelp.tip(openingBalance, "Save this amount on the account record. Enter opening Journal entries separately.");
         form.addRow(row++, new Label("Opening balance field"), openingBalance);
         form.addRow(row++, new Label("Description"), description);
         GridPane.setColumnSpan(description,3);

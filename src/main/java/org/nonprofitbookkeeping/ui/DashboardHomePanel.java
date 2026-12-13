@@ -388,9 +388,10 @@ public final class DashboardHomePanel implements AppPanel
     {
         configureRecentTransactions();
         Label showing = muted("Showing up to " + RECENT_TRANSACTION_LIMIT + " transactions");
+        var rowActions = RowActions.install(recentTransactions, row -> RowActions.journal(row.transactionId()));
         Hyperlink viewJournal = link("View Journal  →", AppPanelId.JOURNAL_PANE);
         return card("Recent Transactions",
-                tableAndFooter(recentTransactions, footer(showing, viewJournal)),
+                tableAndFooter(recentTransactions, footer(new javafx.scene.layout.FlowPane(8, 6, showing, rowActions), viewJournal)),
                 null);
     }
 
@@ -523,7 +524,7 @@ public final class DashboardHomePanel implements AppPanel
             TableRow<DashboardSnapshot.RecentTransaction> row = new TableRow<>();
             row.setOnMouseClicked(event ->
             {
-                if (event.getClickCount() == 2 && !row.isEmpty())
+                if (event.getButton() == javafx.scene.input.MouseButton.PRIMARY && event.getClickCount() == 2 && !row.isEmpty())
                 {
                     DrillThroughCoordinator.openLedgerWithContext(
                             "Dashboard transaction id: " + row.getItem().transactionId());

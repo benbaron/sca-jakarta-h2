@@ -227,7 +227,8 @@ public final class EventAccountingPanel implements AppPanel
         Label heading = new Label("Activity-tagged Journal splits");
         heading.getStyleClass().add("section-title");
 
-        VBox box = new VBox(5, heading, linkedTable);
+        var rowActions = RowActions.install(linkedTable, row -> RowActions.journal(row.transactionId()));
+        VBox box = new VBox(5, new FlowPane(8, 6, heading, rowActions), linkedTable);
         box.setMinSize(0, 0);
         VBox.setVgrow(linkedTable, Priority.ALWAYS);
         return box;
@@ -238,7 +239,8 @@ public final class EventAccountingPanel implements AppPanel
         Label heading = new Label("Related configured-bank movement");
         heading.getStyleClass().add("section-title");
 
-        VBox box = new VBox(5, heading, bankTable);
+        var rowActions = RowActions.install(bankTable, row -> RowActions.journal(row.transactionId()));
+        VBox box = new VBox(5, new FlowPane(8, 6, heading, rowActions), bankTable);
         box.setMinSize(0, 0);
         VBox.setVgrow(bankTable, Priority.ALWAYS);
         return box;

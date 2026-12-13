@@ -66,6 +66,8 @@ public class DepreciationRunsPanel implements AppPanel
 
         refresh.setOnAction(e -> reload(null));
         run.setOnAction(e -> runPeriodDepreciation());
+        ControlHelp.tip(refresh, "Calculate proposed depreciation for the active period.");
+        ControlHelp.tip(run, "Post depreciation for the eligible assets in the reviewed preview.");
         UiPermissionGate.gate(run, ApplicationPermission.BOOKKEEPING_WRITE, "Run depreciation");
         openReport.setOnAction(e -> openDepreciationReport());
         ActivePeriodContext.activeDateProperty().addListener((obs, oldValue, newValue) -> {

@@ -100,6 +100,7 @@ public class PeriodCloseRunsPanel implements AppPanel
         endDate.setId("periodCloseEndDate");
 
         Button useActiveMonth = new Button("Use Active Period");
+        ControlHelp.tip(useActiveMonth, "Copy the selected accounting period into the close-range dates.");
         useActiveMonth.setId("periodCloseUseActivePeriod");
         useActiveMonth.setOnAction(event -> setCalculatedMonth());
         close.setId("periodCloseSaveClosedRange");

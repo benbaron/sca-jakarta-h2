@@ -94,6 +94,7 @@ public final class NmrPoliciesPanel implements AppPanel
         });
         UiPermissionGate.gate(add, ApplicationPermission.COMPANY_ADMIN, "Create NMR policy configuration");
         UiPermissionGate.gate(save, ApplicationPermission.COMPANY_ADMIN, "Save NMR policy configuration");
+        ControlHelp.tip(end, "Set the last effective date for this version and retain its prior terms.");
         UiPermissionGate.gate(end, ApplicationPermission.COMPANY_ADMIN, "End an NMR policy version");
         VBox header = new VBox(6, title, new FlowPane(8, 6, add, save, end, refresh), status, retained);
         ScrollPane headerScroll = scroll(header, "nmrPolicyHeaderScroll", true);

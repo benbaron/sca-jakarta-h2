@@ -59,6 +59,8 @@ final class CloseReviewEvidencePane implements AppPanel
         fresh.disableProperty().bind(busy);
         refresh.disableProperty().bind(busy.or(UiPermissionGate.deniedProperty(ApplicationPermission.EXPORT)));
         preview.disableProperty().bind(busy.or(saved).or(UiPermissionGate.deniedProperty(ApplicationPermission.EXPORT)));
+        ControlHelp.tip(preview, "Capture the findings for the exact dates selected in Period Close.");
+        ControlHelp.tip(save, "Record the evidence and attestation for this snapshot. Use Save Closed Range to close the dates.");
         UiPermissionGate.gate(save, ApplicationPermission.BOOKKEEPING_WRITE, "Record factual review evidence");
         preview.setOnAction(event -> preview()); save.setOnAction(event -> onSave());
         Label explanation = new Label("Saved reviews cannot be edited or deleted; start a new review to correct one.");

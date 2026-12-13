@@ -189,6 +189,8 @@ final class CoaJsonReviewPane extends Wizard
     private Node setup()
     {
         mode.setId("coaJsonImportMode");
+        ControlHelp.tip(mode, "Create a chart from the reviewed accounts or merge into the selected existing chart by account code.");
+        ControlHelp.tip(finish, "Import the reviewed account proposals into the selected chart.");
         mode.setValue(CoaImportMode.MERGE_BY_CODE);
         mode.setConverter(new javafx.util.StringConverter<CoaImportMode>()
         {
@@ -220,7 +222,7 @@ final class CoaJsonReviewPane extends Wizard
         GridPane grid = setupForm;
         grid.setHgap(8);
         grid.setVgap(8);
-        grid.addRow(0,new Label("Import mode"),mode);
+        grid.addRow(0,new Label("Import mode"),ControlHelp.withButton(mode, "chart import mode"));
         grid.addRow(1,targetChartLabel,targetChart);
         grid.addRow(2,new Label("New chart name"),chartName);
         grid.addRow(3,new Label("New chart version"),chartVersion);
@@ -340,7 +342,7 @@ final class CoaJsonReviewPane extends Wizard
         accounts.getSelectionModel().selectedItemProperty().addListener((o,a,b) -> availability());
         accounts.setOnMouseClicked(e ->
         {
-            if (e.getClickCount() == 2) editSelected();
+            if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY && e.getClickCount() == 2) editSelected();
         });
         edit.setId("coaReviewEdit");
         edit.setOnAction(e -> editSelected());
@@ -348,7 +350,8 @@ final class CoaJsonReviewPane extends Wizard
         copy.setOnAction(e -> copySelected());
         delete.setId("coaReviewDelete");
         delete.setOnAction(e -> deleteSelected());
-        VBox body = new VBox(6,new FlowPane(8,6,copy,edit,delete),accounts);
+        var rowActions = RowActions.install(accounts, this::proposalActions);
+        VBox body = new VBox(6,new FlowPane(8,6,copy,edit,delete,rowActions),accounts);
         VBox.setVgrow(accounts,Priority.ALWAYS);
         body.setMinSize(0,0);
         return body;
@@ -647,7 +650,26 @@ final class CoaJsonReviewPane extends Wizard
 
     private void editSelected()
     {
-        Row selected = accounts.getSelectionModel().getSelectedItem();
+        editProposal(accounts.getSelectionModel().getSelectedItem());
+    }
+
+    private List<RowActions.Action> proposalActions(Row selected)
+    {
+        var actions = new java.util.ArrayList<RowActions.Action>();
+        if (!busy && !committed && scope.currentScope())
+        {
+            actions.add(new RowActions.Action("Edit Proposal", () -> editProposal(selected)));
+            if (canEdit() && !editorDirty)
+            {
+                actions.add(new RowActions.Action("Duplicate Proposal", () -> copyProposal(selected)));
+            }
+            if (RowActions.hasText(selected.validation())) actions.add(RowActions.copy("Copy Validation Message", selected.validation()));
+        }
+        return actions;
+    }
+
+    private void editProposal(Row selected)
+    {
         if (selected == null || busy || committed) return;
         if (editorDirty)
         {
@@ -661,7 +683,11 @@ final class CoaJsonReviewPane extends Wizard
 
     private void copySelected()
     {
-        Row selected = accounts.getSelectionModel().getSelectedItem();
+        copyProposal(accounts.getSelectionModel().getSelectedItem());
+    }
+
+    private void copyProposal(Row selected)
+    {
         if (!canEdit() || editorDirty || selected == null) return;
         pendingCopy = CoaImportReviewDraft.copyDefinition(draft.account(selected.sourceRow()));
         editingRow = null;

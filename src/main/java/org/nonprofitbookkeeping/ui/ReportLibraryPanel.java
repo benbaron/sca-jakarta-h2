@@ -132,6 +132,8 @@ public class ReportLibraryPanel implements AppPanel
         Button run = new Button("Run");
         run.setId("reportLibraryRun");
         Button export = new Button("Export");
+        ControlHelp.tip(run, "Refresh the preview using the current report filters.");
+        ControlHelp.tip(export, "Generate the report with the current filters and save it in the selected file format.");
         UiPermissionGate.gate(export, ApplicationPermission.EXPORT, "Export a financial report");
         Button drillLedger = new Button("Drill to Journal");
         exportFormat.getItems().setAll(FinancialReportExportFormat.values());

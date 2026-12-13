@@ -108,6 +108,13 @@ Where a durable record has no Delete action, retain a brief visible explanation
 of its supported correction/deactivation action. Tooltips supplement meaningful
 labels and do not hide information required to understand the current result.
 
+Where a consequential control needs more explanation, a focusable information
+button can show the same help on tap or keyboard activation, including when
+the command is disabled. Row context menus use the record under the pointer or
+the focused row on a keyboard menu request. Provide the same actions through
+a visible row menu or source-record action. Preserve native text editor menus
+and existing validation, permissions, confirmations and selection scope.
+
 ## Tables
 
 Every production table must support the following column behavior:
