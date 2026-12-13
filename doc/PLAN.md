@@ -5,8 +5,8 @@ active_slice: P19-C2
 active_status: VERIFYING
 active_branch: codex/P19-C2-company-delete
 active_pull_request: null
-active_head: b1b80efe13348db1716417ab0969369645c612ae
-next_action: "Finish clean Maven verification of the Administrator-only company delete action."
+active_head: 7567cced3aba2f5b78cf11cd8ef63e60a25f93da
+next_action: "Review Company Admin deletion on a desktop and publish upon owner authorization."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -31,7 +31,8 @@ They include confirmation and cancellation in the production Company Admin
 panel, rejection for lower roles and unauthenticated service calls, stale
 review and dependency protection, retained security history, and restoration
 of the unchanged legacy database fields after V96. The Word manual rendered
-successfully. The full clean Maven run is in progress.
+successfully. Local `mvn clean verify` reported 1,449 tests with zero failures
+or errors and 238 headless skips. Commit `7567cced` contains the tested change.
 
 For desktop review, sign in as Administrator and select an unused company in
 **Administration → Company Admin**. Use **Delete Company…**, cancel once,
