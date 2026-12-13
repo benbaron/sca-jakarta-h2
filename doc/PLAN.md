@@ -4,9 +4,9 @@ active_phase: P29
 active_slice: P29-C14
 active_status: VERIFYING
 active_branch: codex/P29-C14-contextual-workspace-actions
-active_pull_request: null
-active_head: d9ec5c15deb3bf424d559f96f60d027480d12cd9
-next_action: "Review native desktop and touchscreen access. On publication authorization, open a PR against main and verify required CI at its head."
+active_pull_request: 467
+active_head: 56da54614ad167f0175ab12f987a1eff8994e8bc
+next_action: "Verify the required CI for PR #467 and review native desktop and touchscreen access."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -36,8 +36,11 @@ and existing tooltip behavior (5). No failures, errors or skips remained in
 these targeted results. The final source passed 10 Xvfb tests covering
 contextual actions, Banking overflow and Journal payment references.
 
-The implementation is committed locally on the recorded branch. GitHub checks
-and native desktop review, including physical touchscreen input, remain open.
+Published the recorded branch and opened [PR #467](https://github.com/benbaron/sca-jakarta-h2/pull/467)
+against `main`. The fetched initial PR commit and tree match the local commit
+`56da5461`. This publication entry changes only the plan. Check GitHub Actions
+on the final PR commit. Native desktop review, including physical touchscreen
+input, remains open.
 
 For desktop review, right-click a Journal or Banking row with a different row
 selected. Confirm the open or copy command uses the intended record. Repeat
