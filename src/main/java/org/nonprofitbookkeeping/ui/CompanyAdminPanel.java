@@ -133,13 +133,12 @@ public class CompanyAdminPanel implements AppPanel
         delete.disableProperty().bind(deleteSelectionUnavailable.or(
                 UiPermissionGate.deniedProperty(ApplicationPermission.COMPANY_DELETE)));
         delete.setOnAction(event -> deleteCompany());
+        deleteHint.setId("companyAdminDeleteFeedback");
         deleteHint.setWrapText(true);
         deleteHint.visibleProperty().bind(deleteHint.textProperty().isNotEmpty());
         deleteHint.managedProperty().bind(deleteHint.visibleProperty());
         UiPermissionGate.deniedProperty(ApplicationPermission.COMPANY_DELETE)
                 .addListener(new WeakChangeListener<>(deletePermissionChanged));
-        delete.disableProperty().addListener((observable, previous, current) -> updateDeleteHelp());
-        companies.getSelectionModel().selectedItemProperty().addListener((observable, previous, current) -> updateDeleteHelp());
         updateDeleteHelp();
         activeCompany.setText("Workspace company: " + currentCompanyCode());
 
@@ -148,7 +147,7 @@ public class CompanyAdminPanel implements AppPanel
         FlowPane actions = new FlowPane(8, 6, add, save, selectActive, refresh, rowActions,
                 ControlHelp.withButton(delete, "deleting a company"));
         status.setWrapText(true);
-        root.setTop(new VBox(6, title, actions, activeCompany, deleteHint, status));
+        root.setTop(new VBox(6, title, actions, deleteHint, activeCompany, status));
 
         configureCompaniesTable();
         VBox tableRegion = new VBox(6, new Label("Companies in this database"), companies);
@@ -284,7 +283,11 @@ public class CompanyAdminPanel implements AppPanel
         {
             if (suppressSelection || newRow == null)
             {
-                if (newRow == null) deleteSelectionUnavailable.set(true);
+                if (newRow == null)
+                {
+                    deleteSelectionUnavailable.set(true);
+                    updateDeleteHelp();
+                }
                 return;
             }
             if (dirty && editingCompanyId != null && !Objects.equals(editingCompanyId, newRow.id()) && !confirmDiscard())
@@ -349,12 +352,11 @@ public class CompanyAdminPanel implements AppPanel
     {
         boolean selected = companies.getSelectionModel().getSelectedItem() != null;
         String reason = !UiPermissionGate.allows(ApplicationPermission.COMPANY_DELETE)
-                ? "Delete Company requires Administrator access."
-                : dirty ? "Save or discard company profile edits first." : "";
-        deleteHint.setText(selected ? reason : "");
-        ControlHelp.tip(delete, !reason.isEmpty() ? reason : selected
-                ? "Review and permanently delete an unused company."
-                : "Select an unused company to review it for permanent deletion.");
+                ? "Delete Company requires the ADMIN role for the current workspace company."
+                : dirty ? "Save or discard company profile edits before deleting a company."
+                : !selected ? "Select a company in the list before deleting." : "";
+        deleteHint.setText(reason);
+        ControlHelp.tip(delete, reason.isEmpty() ? "Review and permanently delete an unused company." : reason);
     }
 
     private void populate(CompanyView company)
@@ -376,6 +378,7 @@ public class CompanyAdminPanel implements AppPanel
             editMode.setText("Editing company ID " + company.id());
             dirty = false;
             deleteSelectionUnavailable.set(false);
+            updateDeleteHelp();
             selectActive.setDisable(!company.active() || company.code().equalsIgnoreCase(currentCompanyCode()));
             status.setText(company.code().equalsIgnoreCase(currentCompanyCode())
                     ? "Editing the current workspace company."
@@ -417,6 +420,7 @@ public class CompanyAdminPanel implements AppPanel
             defaultReportExportFormat.setDisable(true);
             reportingDefaultsStatus.setText("Save the company before choosing Report Library defaults.");
             dirty = false;
+            updateDeleteHelp();
             if (announce)
             {
                 status.setText("New company: enter the persisted profile fields and choose Save.");
@@ -481,7 +485,7 @@ public class CompanyAdminPanel implements AppPanel
             var review = companyController.reviewDeletion(selected.id());
             if (!review.blockers().isEmpty())
             {
-                status.setText(String.join(" ", review.blockers()));
+                deleteHint.setText("Cannot delete " + selected.code() + ". " + String.join(" ", review.blockers()));
                 return;
             }
             var target = review.company();
@@ -494,21 +498,25 @@ public class CompanyAdminPanel implements AppPanel
             if (root.getScene() != null) confirmation.initOwner(root.getScene().getWindow());
             ((Button) confirmation.getDialogPane().lookupButton(deleteAction)).setDefaultButton(false);
             ((Button) confirmation.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
-            if (confirmation.showAndWait().filter(deleteAction::equals).isEmpty()) return;
+            if (confirmation.showAndWait().filter(deleteAction::equals).isEmpty())
+            {
+                deleteHint.setText("Deletion cancelled for " + target.code() + ".");
+                return;
+            }
             if (!scope.currentScope())
             {
-                status.setText("The database or workspace company changed. Review the company again before deleting.");
+                deleteHint.setText("The database or workspace company changed. Select the company again before deleting.");
                 return;
             }
 
             companyController.delete(target);
             clearForm(false);
             reload(null);
-            status.setText("Deleted company " + target.code() + ".");
+            deleteHint.setText("Deleted company " + target.code() + ".");
         }
         catch (RuntimeException ex)
         {
-            status.setText("Could not delete company. " + UiErrors.safeMessage(ex));
+            deleteHint.setText("Could not delete " + selected.code() + ". " + UiErrors.safeMessage(ex));
         }
     }
 
