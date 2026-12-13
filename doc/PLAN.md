@@ -1,17 +1,31 @@
 ---
-plan_version: 580
-active_phase: P29
-active_slice: P29-C14
+plan_version: 581
+active_phase: P19
+active_slice: P19-C3
 active_status: VERIFYING
-active_branch: codex/P29-C14-contextual-workspace-actions
-active_pull_request: 467
-active_head: 56da54614ad167f0175ab12f987a1eff8994e8bc
-next_action: "Verify the required CI for PR #467 and review native desktop and touchscreen access."
+active_branch: codex/P19-C3-company-delete-feedback
+active_pull_request: null
+active_head: d97ee16ae5fe32c6849ae9cb485ec7565befa96c
+next_action: "Publish the local feedback fix on authorization and verify full Maven and GitHub checks."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P29-C14 Contextual workspace actions
+### P19-C3 Company deletion feedback
+
+Company Admin now presents the role requirement, deletion blockers,
+cancellation and completion directly below **Delete Company…**. The role
+requirement names **ADMIN** for the current workspace company. Profile edits
+continue to use company administration permission. The existing deletion
+review, confirmation and H2 checks govern permanent deletion.
+
+Implemented on current main `c4561470`. Baseline compilation passed. All
+10 targeted Company Setup and company-authorization tests passed under Xvfb,
+with zero failures, errors or skips. The production panel test checks the
+visible role requirement for Manager, the current-company blocker, cancellation,
+and successful deletion of an unused test company.
+
+### P29-C14 Contextual workspace actions — done in #467
 
 Implement the hover tooltip and right-click surveys on main `311704cd`, which
 includes PR #466. Reuse workflow commands, navigation, tooltip formatting and
@@ -36,11 +50,10 @@ and existing tooltip behavior (5). No failures, errors or skips remained in
 these targeted results. The final source passed 10 Xvfb tests covering
 contextual actions, Banking overflow and Journal payment references.
 
-Published the recorded branch and opened [PR #467](https://github.com/benbaron/sca-jakarta-h2/pull/467)
-against `main`. The fetched initial PR commit and tree match the local commit
-`56da5461`. This publication entry changes only the plan. Check GitHub Actions
-on the final PR commit. Native desktop review, including physical touchscreen
-input, remains open.
+[PR #467](https://github.com/benbaron/sca-jakarta-h2/pull/467) merged in
+`c4561470`. [GitHub Actions](https://github.com/benbaron/sca-jakarta-h2/actions/runs/49175791562)
+passed the Linux and Windows jobs at PR head `83d29a35`. The physical
+touchscreen check remains available for native desktop review.
 
 For desktop review, right-click a Journal or Banking row with a different row
 selected. Confirm the open or copy command uses the intended record. Repeat
