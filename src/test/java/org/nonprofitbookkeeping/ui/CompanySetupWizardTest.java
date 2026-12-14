@@ -363,6 +363,7 @@ class CompanySetupWizardTest
         assertTrue(delete.isDisabled(), "Manager can create but cannot delete companies");
         assertTrue(feedback.isVisible());
         assertTrue(feedback.getText().contains("ADMIN role"), feedback::getText);
+        assertTrue(feedback.getPseudoClassStates().contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
 
         var auth = UiServiceRegistry.authentication();
         long adminId = auth.loginAccounts("WIZARD").stream().filter(account -> account.username().equals("ADMIN"))
@@ -378,6 +379,7 @@ class CompanySetupWizardTest
         assertTrue(feedback.isVisible());
         assertTrue(feedback.getText().startsWith("Cannot delete WIZARD."), feedback::getText);
         assertTrue(feedback.getText().contains("Select another active company"), feedback::getText);
+        assertTrue(feedback.getPseudoClassStates().contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
         assertTrue(companies.findCompany("WIZARD").isPresent());
 
         table.getSelectionModel().select(temporary);
@@ -386,11 +388,13 @@ class CompanySetupWizardTest
         delete.fire();
         assertTrue(companies.findCompany("TEMPORARY").isPresent());
         assertEquals("Deletion cancelled for TEMPORARY.", feedback.getText());
+        assertFalse(feedback.getPseudoClassStates().contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
         chooseDeleteConfirmation("Delete Company");
         delete.fire();
         assertTrue(companies.findCompany("TEMPORARY").isEmpty());
         assertFalse(table.getItems().contains(temporary));
         assertEquals("Deleted company TEMPORARY.", feedback.getText());
+        assertFalse(feedback.getPseudoClassStates().contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
         assertEquals("WIZARD", session.multiCompany().activeCompanyCode());
     }
 

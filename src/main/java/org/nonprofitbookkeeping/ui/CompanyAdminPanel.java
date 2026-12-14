@@ -343,20 +343,27 @@ public class CompanyAdminPanel implements AppPanel
             updateDeleteHelp();
             defaultReport.setDisable(true);
             defaultReportExportFormat.setDisable(true);
-            reportingDefaultsStatus.setText(
-                    "Save or discard company profile edits before changing reporting defaults.");
+            setFeedback(reportingDefaultsStatus,
+                    "Save or discard company profile edits before changing reporting defaults.", false);
         }
     }
 
     private void updateDeleteHelp()
     {
         boolean selected = companies.getSelectionModel().getSelectedItem() != null;
-        String reason = !UiPermissionGate.allows(ApplicationPermission.COMPANY_DELETE)
+        boolean denied = !UiPermissionGate.allows(ApplicationPermission.COMPANY_DELETE);
+        String reason = denied
                 ? "Delete Company requires the ADMIN role for the current workspace company."
                 : dirty ? "Save or discard company profile edits before deleting a company."
                 : !selected ? "Select a company in the list before deleting." : "";
-        deleteHint.setText(reason);
+        setFeedback(deleteHint, reason, denied || dirty);
         ControlHelp.tip(delete, reason.isEmpty() ? "Review and permanently delete an unused company." : reason);
+    }
+
+    private static void setFeedback(Label label, String message, boolean error)
+    {
+        label.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, error);
+        label.setText(message);
     }
 
     private void populate(CompanyView company)
@@ -380,9 +387,9 @@ public class CompanyAdminPanel implements AppPanel
             deleteSelectionUnavailable.set(false);
             updateDeleteHelp();
             selectActive.setDisable(!company.active() || company.code().equalsIgnoreCase(currentCompanyCode()));
-            status.setText(company.code().equalsIgnoreCase(currentCompanyCode())
+            setFeedback(status, company.code().equalsIgnoreCase(currentCompanyCode())
                     ? "Editing the current workspace company."
-                    : "Editing company " + company.code() + ".");
+                    : "Editing company " + company.code() + ".", false);
             loadCompanyReportingDefaults(company);
         }
         finally
@@ -418,12 +425,12 @@ public class CompanyAdminPanel implements AppPanel
             defaultReportExportFormat.getSelectionModel().select(defaults.defaultExportFormat());
             defaultReport.setDisable(true);
             defaultReportExportFormat.setDisable(true);
-            reportingDefaultsStatus.setText("Save the company before choosing Report Library defaults.");
+            setFeedback(reportingDefaultsStatus, "Save the company before choosing Report Library defaults.", false);
             dirty = false;
             updateDeleteHelp();
             if (announce)
             {
-                status.setText("New company: enter the persisted profile fields and choose Save.");
+                setFeedback(status, "New company: enter the persisted profile fields and choose Save.", false);
             }
         }
         finally
@@ -450,12 +457,12 @@ public class CompanyAdminPanel implements AppPanel
                     defaultCurrency.getText()));
             editingCompanyId = saved.id();
             dirty = false;
-            status.setText("Saved company " + saved.code() + " in H2.");
+            setFeedback(status, "Saved company " + saved.code() + " in H2.", false);
             reload(saved.id());
         }
         catch (RuntimeException ex)
         {
-            status.setText("Could not save company: " + UiErrors.safeMessage(ex));
+            setFeedback(status, "Could not save company: " + UiErrors.safeMessage(ex), true);
         }
     }
 
@@ -464,11 +471,11 @@ public class CompanyAdminPanel implements AppPanel
         CompanyView selected = companies.getSelectionModel().getSelectedItem();
         if (selected == null)
         {
-            status.setText("Select an existing active company first.");
+            setFeedback(status, "Select an existing active company first.", true);
             return;
         }
         CompanySessionController.SelectionResult result = companyController.select(selected.code());
-        status.setText(result.message());
+        setFeedback(status, result.message(), !result.selected());
         if (result.selected())
         {
             activeCompany.setText("Workspace company: " + result.company().code());
@@ -485,7 +492,7 @@ public class CompanyAdminPanel implements AppPanel
             var review = companyController.reviewDeletion(selected.id());
             if (!review.blockers().isEmpty())
             {
-                deleteHint.setText("Cannot delete " + selected.code() + ". " + String.join(" ", review.blockers()));
+                setFeedback(deleteHint, "Cannot delete " + selected.code() + ". " + String.join(" ", review.blockers()), true);
                 return;
             }
             var target = review.company();
@@ -500,23 +507,23 @@ public class CompanyAdminPanel implements AppPanel
             ((Button) confirmation.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
             if (confirmation.showAndWait().filter(deleteAction::equals).isEmpty())
             {
-                deleteHint.setText("Deletion cancelled for " + target.code() + ".");
+                setFeedback(deleteHint, "Deletion cancelled for " + target.code() + ".", false);
                 return;
             }
             if (!scope.currentScope())
             {
-                deleteHint.setText("The database or workspace company changed. Select the company again before deleting.");
+                setFeedback(deleteHint, "The database or workspace company changed. Select the company again before deleting.", true);
                 return;
             }
 
             companyController.delete(target);
             clearForm(false);
             reload(null);
-            deleteHint.setText("Deleted company " + target.code() + ".");
+            setFeedback(deleteHint, "Deleted company " + target.code() + ".", false);
         }
         catch (RuntimeException ex)
         {
-            deleteHint.setText("Could not delete " + selected.code() + ". " + UiErrors.safeMessage(ex));
+            setFeedback(deleteHint, "Could not delete " + selected.code() + ". " + UiErrors.safeMessage(ex), true);
         }
     }
 
@@ -530,10 +537,10 @@ public class CompanyAdminPanel implements AppPanel
             defaultReportExportFormat.getSelectionModel().select(defaults.defaultExportFormat());
             defaultReport.setDisable(false);
             defaultReportExportFormat.setDisable(false);
-            reportingDefaultsStatus.setText(
+            setFeedback(reportingDefaultsStatus,
                     "New Report Library windows for " + company.code()
                             + " open with " + defaults.defaultReport().displayName()
-                            + " and " + defaults.defaultExportFormat().label() + ".");
+                            + " and " + defaults.defaultExportFormat().label() + ".", false);
         }
         catch (RuntimeException ex)
         {
@@ -542,8 +549,8 @@ public class CompanyAdminPanel implements AppPanel
             defaultReportExportFormat.getSelectionModel().select(defaults.defaultExportFormat());
             defaultReport.setDisable(true);
             defaultReportExportFormat.setDisable(true);
-            reportingDefaultsStatus.setText(
-                    "Could not load reporting defaults: " + UiErrors.safeMessage(ex));
+            setFeedback(reportingDefaultsStatus,
+                    "Could not load reporting defaults: " + UiErrors.safeMessage(ex), true);
         }
     }
 
@@ -555,8 +562,8 @@ public class CompanyAdminPanel implements AppPanel
         }
         if (dirty)
         {
-            reportingDefaultsStatus.setText(
-                    "Save or discard company profile edits before changing reporting defaults.");
+            setFeedback(reportingDefaultsStatus,
+                    "Save or discard company profile edits before changing reporting defaults.", false);
             return;
         }
         CompanyView company = companies.getSelectionModel().getSelectedItem();
@@ -572,14 +579,14 @@ public class CompanyAdminPanel implements AppPanel
                     defaultReport.getValue(),
                     defaultReportExportFormat.getValue());
             preferencesService.saveReportingDefaults(company.code(), defaults);
-            reportingDefaultsStatus.setText(
+            setFeedback(reportingDefaultsStatus,
                     "Saved reporting defaults for " + company.code()
-                            + ". They apply the next time Report Library is opened.");
+                            + ". They apply the next time Report Library is opened.", false);
         }
         catch (RuntimeException ex)
         {
-            reportingDefaultsStatus.setText(
-                    "Could not save reporting defaults: " + UiErrors.safeMessage(ex));
+            setFeedback(reportingDefaultsStatus,
+                    "Could not save reporting defaults: " + UiErrors.safeMessage(ex), true);
         }
     }
 
@@ -601,11 +608,11 @@ public class CompanyAdminPanel implements AppPanel
             {
                 companies.getSelectionModel().select(selected);
             }
-            status.setText("Loaded " + rows.size() + " authoritative company row(s).");
+            setFeedback(status, "Loaded " + rows.size() + " authoritative company row(s).", false);
         }
         catch (RuntimeException ex)
         {
-            status.setText("Could not load companies: " + UiErrors.safeMessage(ex));
+            setFeedback(status, "Could not load companies: " + UiErrors.safeMessage(ex), true);
         }
     }
 
@@ -788,7 +795,7 @@ public class CompanyAdminPanel implements AppPanel
         }
         else
         {
-            status.setText("New company cancelled; unsaved changes remain.");
+            setFeedback(status, "New company cancelled; unsaved changes remain.", false);
         }
     }
 

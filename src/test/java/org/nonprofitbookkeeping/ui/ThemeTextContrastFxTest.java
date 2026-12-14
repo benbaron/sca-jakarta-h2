@@ -19,6 +19,7 @@ import org.nonprofitbookkeeping.model.UiThemePreference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ThemeTextContrastFxTest
 {
@@ -49,7 +50,7 @@ class ThemeTextContrastFxTest
     }
 
     @Test
-    void semanticImportGreySurvivesPaintedTextAndReusedBoundSkinAcrossThemes()
+    void semanticTextColorsSurvivePaintedTextAndReusedBoundSkinAcrossThemes()
     {
         FxTestSupport.onFx(() ->
         {
@@ -57,8 +58,9 @@ class ThemeTextContrastFxTest
             Label hint = new Label("Unmapped CSV value");
             hint.styleProperty().bind(new javafx.beans.property.SimpleStringProperty("-fx-font-size: 13px;"));
             Label rowText = new Label("Needs attention");
+            Label error = new Label("Cannot delete the selected company.");
             VBox reusedRow = new VBox(rowText);
-            VBox workspace = new VBox(hint, reusedRow);
+            VBox workspace = new VBox(hint, reusedRow, error);
             workspace.getStyleClass().add("production-workspace");
             WorkspaceTextContrastEnforcer.install(workspace);
             Scene scene = new Scene(workspace, 400, 200);
@@ -83,6 +85,7 @@ class ThemeTextContrastFxTest
                             hint.getStyleClass().add("import-source-suggestion");
                             reusedRow.getStyleClass().add("import-entry-invalid");
                         }
+                        error.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, unresolved);
                         settle(workspace);
                         for (Label label : new Label[] {hint, rowText})
                         {
@@ -101,6 +104,20 @@ class ThemeTextContrastFxTest
                             assertEquals(label.getTextFill(), painted.getFill(), theme + " painted semantic foreground");
                             SurfaceContrastAssertions.assertReadable(label);
                         }
+                        Color errorColor = (Color) error.getTextFill();
+                        if (unresolved)
+                        {
+                            assertTrue(errorColor.getRed() > errorColor.getGreen()
+                                    && errorColor.getRed() > errorColor.getBlue(), theme + " error text is red");
+                        }
+                        else
+                        {
+                            assertEquals(dark ? Color.WHITE : Color.BLACK, errorColor, theme + " ordinary status text");
+                        }
+                        Text paintedError = (Text) error.lookup(".text");
+                        assertNotNull(paintedError);
+                        assertEquals(errorColor, paintedError.getFill(), theme + " painted error foreground");
+                        SurfaceContrastAssertions.assertReadable(error);
                     }
                 }
             }

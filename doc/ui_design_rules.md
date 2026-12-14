@@ -69,6 +69,11 @@ and light grey on dark surfaces, adapting to selection backgrounds to maintain
 at least 4.5:1 body-text contrast. Resolved/reused cells return to ordinary text;
 valid Updated rows retain bold until Refresh. See [C16](P27-C16-import-review.md).
 
+Company Admin errors and deletion blockers use red after the production
+contrast pass, including the text painted by the JavaFX skin. The chosen red
+maintains at least 4.5:1 contrast against the effective surface. Cancellation
+and completion messages use the ordinary foreground.
+
 ## Windows rendering compatibility
 
 The desktop launcher selects JavaFX software rendering (`prism.order=sw`) on Windows before starting the toolkit. Owner testing confirmed that software rendering restores controls when the accelerated pipeline produces a blank client area without an exception. This is a process startup default, not a saved theme or accounting preference. An explicit `-Dprism.order` is preserved; Linux and macOS keep their platform defaults. Software rendering can use more CPU. For deliberate hardware testing in Git Bash use `JAVA_TOOL_OPTIONS='-Dprism.order=d3d,sw' mvn -Pui clean compile javafx:run`.

@@ -338,6 +338,7 @@ delete an unused company, switch to another active company where you have the
 **Delete Company…**. Managers with company administration access can edit
 profiles. The message directly below **Delete Company…** gives the role
 requirement, any reason deletion is blocked, or the result after confirmation.
+Company Admin shows errors and deletion blockers in red.
 Select **Select Active** to change the workspace company. Maintain bank
 accounts in Banking.
 
