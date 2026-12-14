@@ -3,7 +3,6 @@ package org.nonprofitbookkeeping.ui;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.DialogPane;
@@ -26,6 +25,7 @@ import org.nonprofitbookkeeping.model.MultiCompanyState;
 import org.nonprofitbookkeeping.persistence.Jpa;
 import org.nonprofitbookkeeping.service.AuthenticatedUserSession;
 import org.nonprofitbookkeeping.service.AuthenticationService;
+import org.nonprofitbookkeeping.service.CompanyAdminService;
 import org.nonprofitbookkeeping.service.CompanyView;
 import org.nonprofitbookkeeping.service.LoginAccountView;
 import org.nonprofitbookkeeping.service.ReservedSecurityRole;
@@ -56,12 +56,20 @@ class CompanySetupWizardTest
             long admin = accounts.stream().filter(item -> "ADMIN".equals(item.username())).findFirst().orElseThrow().userId();
             long manager = accounts.stream().filter(item -> "MANAGER".equals(item.username())).findFirst().orElseThrow().userId();
             String testPassword = "Sample-setup-password";
-            new SecurityAdminService(jpa).setPassword(admin, "DEFAULT", manager, testPassword.toCharArray());
+            String adminPassword = "Sample-admin-password";
+            var security = new SecurityAdminService(jpa);
+            security.setPassword(admin, "DEFAULT", manager, testPassword.toCharArray());
+            security.setPassword(admin, "DEFAULT", admin, adminPassword.toCharArray());
             FxTestSupport.onFx(() ->
             {
                 var loginSession = new UiSessionState();
                 var setupSession = new AtomicReference<AuthenticatedUserSession>();
-                var login = new AuthenticationPane(loginSession, () -> authentication, () -> {}, setupSession::set);
+                var managementSession = new AtomicReference<AuthenticatedUserSession>();
+                var controller = new CompanySessionController(loginSession,
+                        new FileAppStateStore(directory.resolve("login-state.json")),
+                        () -> new CompanyAdminService(jpa), () -> authentication);
+                var login = new AuthenticationPane(loginSession, () -> authentication, controller,
+                        () -> {}, setupSession::set, managementSession::set);
                 var root = login.root();
                 var help = (Label) root.lookup("#authenticationCompanySetupHelp");
                 assertTrue(help.getText().contains("(ADMIN, MANAGER)"), help::getText);
@@ -91,6 +99,18 @@ class CompanySetupWizardTest
                 var signedIn = loginSession.authenticatedUser().orElseThrow();
                 assertEquals("DEFAULT", signedIn.companyCode());
                 assertTrue(signedIn.effectiveRoles().contains(ReservedSecurityRole.MANAGER));
+                loginSession.clearAuthenticatedUser();
+                var manage = (Button) root.lookup("#authenticationManageCompaniesButton");
+                assertTrue(manage.isDisabled());
+                selectLoginAccount(root, "ADMIN");
+                assertFalse(manage.isDisabled());
+                password.setText("Incorrect admin password");
+                manage.fire();
+                assertNull(managementSession.get());
+                assertFalse(loginSession.isAuthenticated());
+                password.setText(adminPassword);
+                manage.fire();
+                assertTrue(managementSession.get().effectiveRoles().contains(ReservedSecurityRole.ADMIN));
                 return null;
             });
         }
@@ -321,7 +341,7 @@ class CompanySetupWizardTest
                     host.layout();
                     assertNotNull(host.activeRoot().lookup("#companyOpeningBalanceReview"));
                     assertNull(host.activeRoot().lookup("#companySetupMode"));
-                    verifyDeleteCompanyAction(host, session);
+                    verifyCompanyAdministration(root, host, session);
                     return null;
                 }
                 finally
@@ -344,7 +364,7 @@ class CompanySetupWizardTest
         }
     }
 
-    private static void verifyDeleteCompanyAction(PanelHost host, UiSessionState session)
+    private static void verifyCompanyAdministration(AuthenticatedWorkspaceRoot root, PanelHost host, UiSessionState session)
     {
         var companies = UiServiceRegistry.companyAdmin();
         CompanyView temporary = companies.createCompany("TEMPORARY", "Temporary company");
@@ -352,76 +372,86 @@ class CompanySetupWizardTest
         var companyTab = administration.getTabs().stream()
                 .filter(tab -> tab.getText().equals("Company Admin")).findFirst().orElseThrow();
         administration.getSelectionModel().select(companyTab);
-        ((AppPanel) companyTab.getUserData()).onPanelShown();
         host.applyCss();
         host.layout();
+        assertNull(companyTab.getContent().lookup("#companyManagementTable"));
+        assertNull(companyTab.getContent().lookup("#companyManagementDelete"));
+        var displayName = (TextField) companyTab.getContent().lookup("#companyAdminDisplayName");
+        var ein = (TextField) companyTab.getContent().lookup("#companyAdminEin");
+        ein.setText("12-3456789");
+        displayName.setText("Renamed wizard company");
+        ((Button) companyTab.getContent().lookup("#companyAdminSave")).fire();
+        assertEquals("Renamed wizard company", companies.findCompany("WIZARD").orElseThrow().displayName());
+        assertEquals("12-3456789", companies.findCompany("WIZARD").orElseThrow().ein());
+
+        root.logout();
+        root.applyCss();
+        selectLoginAccount(root, "MANAGER");
+        var manage = (Button) root.lookup("#authenticationManageCompaniesButton");
+        assertTrue(manage.isDisabled(), "Manager can create companies through Setup");
+        manage.fire();
+        assertFalse(session.isAuthenticated());
+        selectLoginAccount(root, "ADMIN");
+        assertFalse(manage.isDisabled());
+        manage.fire();
+        root.applyCss();
+        root.layout();
+        assertNull(root.lookup("#productionPanelHost"));
+        assertEquals("companyManagement", root.getCenter().getId());
+        assertFalse(root.executeCommand(AppCommand.SAVE_ACTIVE).handled());
+
         @SuppressWarnings("unchecked")
-        var table = (TableView<CompanyView>) host.activeRoot().lookup("#companyAdminTable");
-        assertTrue(table.getItems().contains(temporary));
+        var table = (TableView<CompanyView>) root.lookup("#companyManagementTable");
+        var change = (Button) root.lookup("#companyManagementChangeActive");
+        var delete = (Button) root.lookup("#companyManagementDelete");
+        var status = (Label) root.lookup("#companyManagementStatus");
+        var current = table.getItems().stream().filter(row -> row.code().equals("WIZARD")).findFirst().orElseThrow();
+        table.getSelectionModel().select(current);
+        assertTrue(change.isDisabled());
+        assertTrue(delete.isDisabled());
+        assertTrue(status.getText().contains("Return to sign-in and choose another active company"));
         table.getSelectionModel().select(temporary);
-        var delete = (Button) host.activeRoot().lookup("#companyAdminDelete");
-        var feedback = (Label) host.activeRoot().lookup("#companyAdminDeleteFeedback");
-        var active = (CheckBox) host.activeRoot().lookup("#companyAdminActive");
-        var save = (Button) host.activeRoot().lookup("#companyAdminSave");
-        var discard = (Button) host.activeRoot().lookup("#companyAdminDiscard");
-        var companyStatus = (Label) host.activeRoot().lookup("#companyAdminStatus");
-        assertTrue(delete.isDisabled(), "Manager can create but cannot delete companies");
-        assertTrue(active.isDisabled(), "Manager cannot change another company’s active status");
-        assertTrue(feedback.isVisible());
-        assertTrue(feedback.getText().contains("ADMIN role"), feedback::getText);
-        assertTrue(feedback.getPseudoClassStates().contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
-
-        var auth = UiServiceRegistry.authentication();
-        long adminId = auth.loginAccounts("WIZARD").stream().filter(account -> account.username().equals("ADMIN"))
-                .findFirst().orElseThrow().userId();
-        session.setAuthenticatedUser(auth.authenticate("WIZARD", adminId, new char[0]));
-        assertFalse(delete.isDisabled());
-        assertFalse(feedback.isVisible());
-        assertFalse(active.isDisabled());
-
-        var currentCompany = table.getItems().stream().filter(row -> row.code().equals("WIZARD"))
-                .findFirst().orElseThrow();
-        table.getSelectionModel().select(currentCompany);
-        assertTrue(active.isDisabled(), "The workspace company is protected");
-        delete.fire();
-        assertTrue(feedback.isVisible());
-        assertTrue(feedback.getText().startsWith("Cannot delete WIZARD."), feedback::getText);
-        assertTrue(feedback.getText().contains("Select another active company"), feedback::getText);
-        assertTrue(feedback.getPseudoClassStates().contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
-        assertTrue(companies.findCompany("WIZARD").isPresent());
-
-        table.getSelectionModel().select(temporary);
-        assertFalse(feedback.isVisible());
-        active.fire();
-        assertTrue(delete.isDisabled(), "The pending Active edit prevents deletion review");
-        discard.fire();
-        assertTrue(active.isSelected(), "Discard restores the saved Active value");
-        assertFalse(delete.isDisabled());
-
-        active.fire();
-        save.fire();
-        assertEquals("Deactivated TEMPORARY.", companyStatus.getText());
+        assertFalse(change.isDisabled());
+        change.fire();
+        assertEquals("Deactivated TEMPORARY.", status.getText());
         assertFalse(companies.findCompany("TEMPORARY").orElseThrow().active());
         assertFalse(table.getSelectionModel().getSelectedItem().active());
         assertFalse(session.multiCompany().recentCompanyCodes().contains("TEMPORARY"));
-        active.fire();
-        save.fire();
-        assertEquals("Reactivated TEMPORARY.", companyStatus.getText());
-        assertTrue(table.getSelectionModel().getSelectedItem().active());
-        assertTrue(session.multiCompany().recentCompanyCodes().contains("TEMPORARY"));
 
+        ((Button) root.lookup("#authenticationLogoutButton")).fire();
+        root.applyCss();
+        assertFalse(session.isAuthenticated());
+        assertNull(root.lookup("#companyManagementTable"));
+        @SuppressWarnings("unchecked")
+        var companySelector = (ComboBox<CompanyView>) root.lookup("#authenticationCompanySelector");
+        assertFalse(companySelector.getItems().stream().anyMatch(item -> item.code().equals("TEMPORARY")));
+        companySelector.setValue(companySelector.getItems().stream().filter(item -> item.code().equals("DEFAULT"))
+                .findFirst().orElseThrow());
+        assertEquals("DEFAULT", session.multiCompany().activeCompanyCode());
+        selectLoginAccount(root, "ADMIN");
+        ((Button) root.lookup("#authenticationManageCompaniesButton")).fire();
+        root.applyCss();
+        root.layout();
+        @SuppressWarnings("unchecked")
+        var reopened = (TableView<CompanyView>) root.lookup("#companyManagementTable");
+        reopened.getSelectionModel().select(companies.findCompany("TEMPORARY").orElseThrow());
+        ((Button) root.lookup("#companyManagementChangeActive")).fire();
+        var reopenedStatus = (Label) root.lookup("#companyManagementStatus");
+        assertEquals("Reactivated TEMPORARY.", reopenedStatus.getText());
+        assertTrue(reopened.getSelectionModel().getSelectedItem().active());
+
+        var reopenedDelete = (Button) root.lookup("#companyManagementDelete");
         chooseDeleteConfirmation("Cancel");
-        delete.fire();
+        reopenedDelete.fire();
         assertTrue(companies.findCompany("TEMPORARY").isPresent());
-        assertEquals("Deletion cancelled for TEMPORARY.", feedback.getText());
-        assertFalse(feedback.getPseudoClassStates().contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
+        assertEquals("Deletion cancelled for TEMPORARY.", reopenedStatus.getText());
         chooseDeleteConfirmation("Delete Company");
-        delete.fire();
+        reopenedDelete.fire();
         assertTrue(companies.findCompany("TEMPORARY").isEmpty());
-        assertFalse(table.getItems().contains(temporary));
-        assertEquals("Deleted company TEMPORARY.", feedback.getText());
-        assertFalse(feedback.getPseudoClassStates().contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
-        assertEquals("WIZARD", session.multiCompany().activeCompanyCode());
+        assertFalse(reopened.getItems().contains(temporary));
+        assertEquals("Deleted company TEMPORARY.", reopenedStatus.getText());
+        ((Button) root.lookup("#authenticationLogoutButton")).fire();
+        assertFalse(session.isAuthenticated());
     }
 
     private static void chooseDeleteConfirmation(String text)

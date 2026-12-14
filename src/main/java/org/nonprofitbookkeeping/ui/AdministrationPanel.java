@@ -89,6 +89,7 @@ public final class AdministrationPanel implements AppPanel
                 (observable, oldTab, newTab) ->
                 {
                     if (newTab == openingReviewTab) openingReview.onPanelShown();
+                    if (newTab != null && newTab.getUserData() == companies) companies.onPanelShown();
                     notifyCommandCapabilitiesChanged();
                 });
         root.setCenter(tabs);

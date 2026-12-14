@@ -139,6 +139,11 @@ final class CompanySessionController
         return service().listCompanyViews();
     }
 
+    CompanyView currentCompany()
+    {
+        return service().requireActiveCompany(sessionState.multiCompany().activeCompanyCode());
+    }
+
     CompanyView setCompanyActive(CompanyView reviewed, boolean active)
     {
         CompanyView company = service().setCompanyActive(reviewed, active);
