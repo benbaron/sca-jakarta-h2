@@ -4,9 +4,9 @@ active_phase: P19
 active_slice: P19-C5
 active_status: VERIFYING
 active_branch: codex/P19-C5-company-management-at-sign-in
-active_pull_request: null
-active_head: 80e57f8d5255e635276161a683676d75f40aa3f1
-next_action: "On publication authorization, open the pull request, verify CI, and check the sign-in and Company Admin panels in the native desktop build."
+active_pull_request: 469
+active_head: c5bdd67e54f9b5ac5d2ab612ae001ea3a22b7388
+next_action: "Verify Maven PR Tests for PR #469 and check the sign-in and Company Admin panels in the native desktop build."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -26,9 +26,15 @@ password validation for Manage Companies, protection of the sign-in company,
 deactivation, reactivation, deletion cancellation and completion, and signed-in
 profile editing by a Manager. Updated the primary Word manual, panel guide and
 operation matrix. Java 17 `mvn clean verify` succeeded with 1,453 tests reported,
-zero failures or errors, and 241 headless skips. The branch is local. Native
-acceptance covers sign-in layout, the Return to Sign In action, and Company
-Admin profile and reporting controls.
+zero failures or errors, and 241 headless skips. Native acceptance covers
+sign-in layout, the Return to Sign In action, and Company Admin profile and
+reporting controls.
+
+Opened [PR #469](https://github.com/benbaron/sca-jakarta-h2/pull/469) against
+`main`. GitHub reports the PR as mergeable. The published branch and PR both
+point to `c5bdd67e54f9b5ac5d2ab612ae001ea3a22b7388`. The Maven PR Tests
+[run 49206305903](https://github.com/benbaron/sca-jakarta-h2/actions/runs/49206305903)
+was queued when checked. This local record preserves the published head for CI.
 
 ### P19-C4 Company activation workflow
 
