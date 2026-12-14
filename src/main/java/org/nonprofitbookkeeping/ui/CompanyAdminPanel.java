@@ -16,6 +16,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Control;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Spinner;
@@ -63,11 +64,14 @@ public class CompanyAdminPanel implements AppPanel
     private final Spinner<Integer> fiscalDay = new Spinner<>();
     private final TextField defaultCurrency = new TextField();
     private final CheckBox active = new CheckBox("Active");
+    private final Label lifecycle = new Label();
+    private final Button discard = new Button("Discard Changes");
     private final Button selectActive = new Button("Select Active");
     private final Button delete = new Button("Delete Company…");
     private final Label deleteHint = new Label();
     private final SimpleBooleanProperty deleteSelectionUnavailable = new SimpleBooleanProperty(true);
     private final ChangeListener<Boolean> deletePermissionChanged = (observable, previous, current) -> updateDeleteHelp();
+    private final ChangeListener<Boolean> editorPermissionChanged = (observable, previous, current) -> updateEditorAccess();
     private final ComboBox<ReportDefinition> defaultReport = new ComboBox<>();
     private final ComboBox<FinancialReportExportFormat> defaultReportExportFormat = new ComboBox<>();
     private final Label reportingDefaultsStatus = new Label(
@@ -119,7 +123,11 @@ public class CompanyAdminPanel implements AppPanel
         Button add = new Button("New");
         add.setOnAction(event -> onNew());
         Button save = new Button("Save");
+        save.setId("companyAdminSave");
         save.setOnAction(event -> saveCompany());
+        discard.setId("companyAdminDiscard");
+        discard.setDisable(true);
+        discard.setOnAction(event -> discardChanges());
         UiPermissionGate.gate(add, ApplicationPermission.COMPANY_ADMIN, "Create a company");
         UiPermissionGate.gate(save, ApplicationPermission.COMPANY_ADMIN, "Save company administration changes");
         defaultReport.setTooltip(new javafx.scene.control.Tooltip("Applies when a new Report Library opens; current report filters stay as selected."));
@@ -139,13 +147,18 @@ public class CompanyAdminPanel implements AppPanel
         deleteHint.managedProperty().bind(deleteHint.visibleProperty());
         UiPermissionGate.deniedProperty(ApplicationPermission.COMPANY_DELETE)
                 .addListener(new WeakChangeListener<>(deletePermissionChanged));
+        for (var permission : List.of(ApplicationPermission.COMPANY_ADMIN, ApplicationPermission.COMPANY_LIFECYCLE))
+        {
+            UiPermissionGate.deniedProperty(permission).addListener(new WeakChangeListener<>(editorPermissionChanged));
+        }
         updateDeleteHelp();
         activeCompany.setText("Workspace company: " + currentCompanyCode());
 
         var rowActions = RowActions.install(companies,
                 company -> List.of(RowActions.copy("Copy Company Code", company.code())));
-        FlowPane actions = new FlowPane(8, 6, add, save, selectActive, refresh, rowActions,
+        FlowPane actions = new FlowPane(8, 6, add, save, discard, selectActive, refresh, rowActions,
                 ControlHelp.withButton(delete, "deleting a company"));
+        status.setId("companyAdminStatus");
         status.setWrapText(true);
         root.setTop(new VBox(6, title, actions, deleteHint, activeCompany, status));
 
@@ -196,13 +209,13 @@ public class CompanyAdminPanel implements AppPanel
         form.addRow(row++, new Label("Fiscal-year start month"), fiscalMonth);
         form.addRow(row++, new Label("Fiscal-year start day"), fiscalDay);
         form.addRow(row++, new Label("Default currency"), defaultCurrency);
+        active.setId("companyAdminActive");
         form.add(active, 1, row);
-        for (Node field : List.of(code, displayName, legalName, branchType, parentOrganization, ein, fiscalMonth, fiscalDay, defaultCurrency))
+        for (Control field : profileFields())
         {
             GridPane.setHgrow(field, Priority.ALWAYS);
         }
 
-        Label lifecycle = new Label("Inactive companies remain in this list and retain their records.");
         lifecycle.setWrapText(true);
 
         GridPane reportingGrid = new GridPane();
@@ -338,6 +351,7 @@ public class CompanyAdminPanel implements AppPanel
         if (!populating)
         {
             dirty = true;
+            discard.setDisable(false);
             selectActive.setDisable(true);
             deleteSelectionUnavailable.set(true);
             updateDeleteHelp();
@@ -366,6 +380,51 @@ public class CompanyAdminPanel implements AppPanel
         label.setText(message);
     }
 
+    private List<Control> profileFields()
+    {
+        return List.of(code, displayName, legalName, branchType, parentOrganization, ein, fiscalMonth, fiscalDay, defaultCurrency);
+    }
+
+    private CompanyView companyBeingEdited()
+    {
+        CompanyView selected = companies.getSelectionModel().getSelectedItem();
+        return selected != null && Objects.equals(selected.id(), editingCompanyId) ? selected : null;
+    }
+
+    private boolean canEditProfile(CompanyView company)
+    {
+        return UiPermissionGate.allows(ApplicationPermission.COMPANY_ADMIN)
+                && (editingCompanyId == null || company != null && company.code().equalsIgnoreCase(currentCompanyCode()));
+    }
+
+    private void updateEditorAccess()
+    {
+        CompanyView company = companyBeingEdited();
+        boolean profileEditable = canEditProfile(company);
+        profileFields().forEach(field -> field.setDisable(!profileEditable));
+        boolean differentCompany = company != null && !company.code().equalsIgnoreCase(currentCompanyCode());
+        boolean canChangeActive = differentCompany && UiPermissionGate.allows(ApplicationPermission.COMPANY_LIFECYCLE);
+        active.setDisable(editingCompanyId == null ? !profileEditable : !canChangeActive);
+        if (editingCompanyId == null || company == null)
+        {
+            lifecycle.setText("Inactive companies remain in this list and retain their records.");
+        }
+        else if (!differentCompany)
+        {
+            lifecycle.setText("To deactivate this company, switch to another active company first.");
+        }
+        else if (canChangeActive)
+        {
+            lifecycle.setText(company.active()
+                    ? "Clear Active and choose Save to deactivate this company. Its profile and records will be retained."
+                    : "Check Active and choose Save to return this company to the sign-in and workspace lists.");
+        }
+        else
+        {
+            lifecycle.setText("An Administrator can change this company’s active status. Switch to this company to edit its profile.");
+        }
+    }
+
     private void populate(CompanyView company)
     {
         populating = true;
@@ -384,8 +443,10 @@ public class CompanyAdminPanel implements AppPanel
             active.setSelected(company.active());
             editMode.setText("Editing company ID " + company.id());
             dirty = false;
+            discard.setDisable(true);
             deleteSelectionUnavailable.set(false);
             updateDeleteHelp();
+            updateEditorAccess();
             selectActive.setDisable(!company.active() || company.code().equalsIgnoreCase(currentCompanyCode()));
             setFeedback(status, company.code().equalsIgnoreCase(currentCompanyCode())
                     ? "Editing the current workspace company."
@@ -427,7 +488,9 @@ public class CompanyAdminPanel implements AppPanel
             defaultReportExportFormat.setDisable(true);
             setFeedback(reportingDefaultsStatus, "Save the company before choosing Report Library defaults.", false);
             dirty = false;
+            discard.setDisable(true);
             updateDeleteHelp();
+            updateEditorAccess();
             if (announce)
             {
                 setFeedback(status, "New company: enter the persisted profile fields and choose Save.", false);
@@ -443,6 +506,27 @@ public class CompanyAdminPanel implements AppPanel
     {
         try
         {
+            CompanyView selected = companyBeingEdited();
+            if (selected != null && !selected.code().equalsIgnoreCase(currentCompanyCode()))
+            {
+                if (active.isSelected() == selected.active())
+                {
+                    setFeedback(status, selected.active()
+                            ? "Switch to " + selected.code() + " to edit its profile."
+                            : "An Administrator can check Active and save to reactivate " + selected.code() + ".", true);
+                    return;
+                }
+                if (!UiPermissionGate.allows(ApplicationPermission.COMPANY_LIFECYCLE))
+                {
+                    setFeedback(status, "An Administrator must save changes to this company’s active status.", true);
+                    return;
+                }
+                CompanyView updated = companyController.setCompanyActive(selected, active.isSelected());
+                dirty = false;
+                reload(updated.id());
+                setFeedback(status, (updated.active() ? "Reactivated " : "Deactivated ") + updated.code() + ".", false);
+                return;
+            }
             CompanyView saved = companyController.save(new CompanyCommand(
                     editingCompanyId,
                     code.getText(),
@@ -457,13 +541,21 @@ public class CompanyAdminPanel implements AppPanel
                     defaultCurrency.getText()));
             editingCompanyId = saved.id();
             dirty = false;
-            setFeedback(status, "Saved company " + saved.code() + " in H2.", false);
             reload(saved.id());
+            setFeedback(status, "Saved company " + saved.code() + " in H2.", false);
         }
         catch (RuntimeException ex)
         {
             setFeedback(status, "Could not save company: " + UiErrors.safeMessage(ex), true);
         }
+    }
+
+    private void discardChanges()
+    {
+        CompanyView company = companyBeingEdited();
+        if (company == null) clearForm(false);
+        else populate(company);
+        setFeedback(status, "Discarded unsaved company profile changes.", false);
     }
 
     private void selectActiveCompany()
@@ -535,8 +627,8 @@ public class CompanyAdminPanel implements AppPanel
             CompanyReportingDefaults defaults = preferencesService.loadReportingDefaults(company.code());
             defaultReport.getSelectionModel().select(defaults.defaultReport());
             defaultReportExportFormat.getSelectionModel().select(defaults.defaultExportFormat());
-            defaultReport.setDisable(false);
-            defaultReportExportFormat.setDisable(false);
+            defaultReport.setDisable(!canEditProfile(company));
+            defaultReportExportFormat.setDisable(!canEditProfile(company));
             setFeedback(reportingDefaultsStatus,
                     "New Report Library windows for " + company.code()
                             + " open with " + defaults.defaultReport().displayName()
@@ -567,7 +659,7 @@ public class CompanyAdminPanel implements AppPanel
             return;
         }
         CompanyView company = companies.getSelectionModel().getSelectedItem();
-        if (company == null || !Objects.equals(company.id(), editingCompanyId)
+        if (company == null || !Objects.equals(company.id(), editingCompanyId) || !canEditProfile(company)
                 || defaultReport.getValue() == null
                 || defaultReportExportFormat.getValue() == null)
         {

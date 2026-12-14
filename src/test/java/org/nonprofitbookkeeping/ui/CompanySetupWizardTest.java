@@ -3,6 +3,7 @@ package org.nonprofitbookkeeping.ui;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.DialogPane;
@@ -360,7 +361,12 @@ class CompanySetupWizardTest
         table.getSelectionModel().select(temporary);
         var delete = (Button) host.activeRoot().lookup("#companyAdminDelete");
         var feedback = (Label) host.activeRoot().lookup("#companyAdminDeleteFeedback");
+        var active = (CheckBox) host.activeRoot().lookup("#companyAdminActive");
+        var save = (Button) host.activeRoot().lookup("#companyAdminSave");
+        var discard = (Button) host.activeRoot().lookup("#companyAdminDiscard");
+        var companyStatus = (Label) host.activeRoot().lookup("#companyAdminStatus");
         assertTrue(delete.isDisabled(), "Manager can create but cannot delete companies");
+        assertTrue(active.isDisabled(), "Manager cannot change another company’s active status");
         assertTrue(feedback.isVisible());
         assertTrue(feedback.getText().contains("ADMIN role"), feedback::getText);
         assertTrue(feedback.getPseudoClassStates().contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
@@ -371,10 +377,12 @@ class CompanySetupWizardTest
         session.setAuthenticatedUser(auth.authenticate("WIZARD", adminId, new char[0]));
         assertFalse(delete.isDisabled());
         assertFalse(feedback.isVisible());
+        assertFalse(active.isDisabled());
 
         var currentCompany = table.getItems().stream().filter(row -> row.code().equals("WIZARD"))
                 .findFirst().orElseThrow();
         table.getSelectionModel().select(currentCompany);
+        assertTrue(active.isDisabled(), "The workspace company is protected");
         delete.fire();
         assertTrue(feedback.isVisible());
         assertTrue(feedback.getText().startsWith("Cannot delete WIZARD."), feedback::getText);
@@ -384,6 +392,24 @@ class CompanySetupWizardTest
 
         table.getSelectionModel().select(temporary);
         assertFalse(feedback.isVisible());
+        active.fire();
+        assertTrue(delete.isDisabled(), "The pending Active edit prevents deletion review");
+        discard.fire();
+        assertTrue(active.isSelected(), "Discard restores the saved Active value");
+        assertFalse(delete.isDisabled());
+
+        active.fire();
+        save.fire();
+        assertEquals("Deactivated TEMPORARY.", companyStatus.getText());
+        assertFalse(companies.findCompany("TEMPORARY").orElseThrow().active());
+        assertFalse(table.getSelectionModel().getSelectedItem().active());
+        assertFalse(session.multiCompany().recentCompanyCodes().contains("TEMPORARY"));
+        active.fire();
+        save.fire();
+        assertEquals("Reactivated TEMPORARY.", companyStatus.getText());
+        assertTrue(table.getSelectionModel().getSelectedItem().active());
+        assertTrue(session.multiCompany().recentCompanyCodes().contains("TEMPORARY"));
+
         chooseDeleteConfirmation("Cancel");
         delete.fire();
         assertTrue(companies.findCompany("TEMPORARY").isPresent());

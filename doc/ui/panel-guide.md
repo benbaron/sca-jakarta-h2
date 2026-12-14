@@ -331,8 +331,14 @@ interchange references; otherwise deactivate the event.
 
 ## Administration: company profiles, charts and reporting defaults
 
-Create/edit company profiles and informational EINs. Clear Active and Save to
-deactivate a non-current company while keeping its records. To permanently
+Create and edit company profiles and informational EINs from that company’s
+workspace. To deactivate a company, sign in as **ADMIN** in a different active
+company. Open **Administration → Company Admin**, select the target company,
+clear **Active**, and choose **Save**. The inactive company remains in the
+Company Admin list with its records and leaves the sign-in and workspace
+selectors. Check **Active** and choose **Save** to reactivate it. Use
+**Discard Changes** to restore the saved profile before leaving an unfinished
+edit or reviewing deletion. To permanently
 delete an unused company, switch to another active company where you have the
 **ADMIN** role, select the company to remove in the list, and choose
 **Delete Company…**. Managers with company administration access can edit

@@ -345,6 +345,58 @@ public class CompanyAdminService
         }
     }
 
+    /** Changes sign-in and workspace availability without saving profile fields. */
+    public CompanyView setCompanyActive(CompanyView reviewed, boolean active)
+    {
+        Objects.requireNonNull(reviewed, "reviewed company");
+        String operation = active ? "reactivate a company" : "deactivate a company";
+        if (authorizationGuard == null)
+        {
+            throw new AuthorizationException(ApplicationPermission.COMPANY_LIFECYCLE,
+                    "An authenticated Administrator is required to " + operation + ".");
+        }
+        AuthenticatedUserSession actor = authorizationGuard.require(ApplicationPermission.COMPANY_LIFECYCLE, operation);
+        try (EntityManager em = jpa.em())
+        {
+            em.getTransaction().begin();
+            try
+            {
+                AccountingWriteGuard.lock(em);
+                if (findByCode(em, actor.companyCode()).filter(Company::isActive).isEmpty())
+                {
+                    throw new IllegalStateException("The workspace company is inactive. Sign in to an active company to continue.");
+                }
+                Company company = em.find(Company.class, reviewed.id(), LockModeType.PESSIMISTIC_WRITE);
+                if (company == null)
+                {
+                    throw new IllegalArgumentException("Company no longer exists. Refresh the company list.");
+                }
+                enforceActiveLifecycle(em, company, active, actor.companyCode());
+                CompanyView current = toView(company);
+                if (current.active() != active)
+                {
+                    if (!current.equals(reviewed))
+                    {
+                        throw new IllegalStateException("The company profile changed. Refresh the list before changing Active.");
+                    }
+                    company.setActive(active);
+                    company.touchUpdatedAt();
+                    SecurityRepository.event(em, actor.userId(), company.getId(),
+                            active ? "COMPANY_REACTIVATED" : "COMPANY_DEACTIVATED", actor.username(),
+                            (active ? "Reactivated " : "Deactivated ") + company.getCode() + ".", null, Instant.now());
+                }
+                CompanyView result = toView(company);
+                em.getTransaction().commit();
+                return result;
+            }
+            catch (RuntimeException ex)
+            {
+                if (em.getTransaction().isActive()) em.getTransaction().rollback();
+                throw ex;
+            }
+        }
+    }
+
     private AuthenticatedUserSession requireCompanyDeletionPermission()
     {
         if (authorizationGuard == null)
@@ -421,8 +473,7 @@ public class CompanyAdminService
         String authorizationCompanyCode = command.id() == null
                 ? blankToNull(currentActiveCompanyCode)
                 : companyCodeForAuthorization(command.id());
-        ServiceAuthorization.require(
-                authorizationGuard,
+        AuthenticatedUserSession actor = authorizationGuard == null ? null : authorizationGuard.require(
                 ApplicationPermission.COMPANY_ADMIN,
                 authorizationCompanyCode,
                 command.id() == null ? "create company" : "update company");
@@ -441,7 +492,7 @@ public class CompanyAdminService
                 }
                 else
                 {
-                    company = em.find(Company.class, clean.id());
+                    company = em.find(Company.class, clean.id(), LockModeType.PESSIMISTIC_WRITE);
                     if (company == null)
                     {
                         throw new IllegalArgumentException("Company not found: ID " + clean.id());
@@ -449,7 +500,12 @@ public class CompanyAdminService
                 }
 
                 ensureUniqueCode(em, clean.code(), clean.id());
-                enforceActiveLifecycle(em, company, clean.active(), currentActiveCompanyCode);
+                enforceActiveLifecycle(em, company, clean.active(),
+                        actor == null ? currentActiveCompanyCode : actor.companyCode());
+                if (!creating && actor != null && company.isActive() != clean.active())
+                {
+                    throw new IllegalStateException("The company’s active status changed. Refresh the company list before saving profile edits.");
+                }
 
                 if (company.getId() != null && !company.getCode().equals(clean.code()))
                 {

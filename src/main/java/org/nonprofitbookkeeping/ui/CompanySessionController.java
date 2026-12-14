@@ -139,6 +139,13 @@ final class CompanySessionController
         return service().listCompanyViews();
     }
 
+    CompanyView setCompanyActive(CompanyView reviewed, boolean active)
+    {
+        CompanyView company = service().setCompanyActive(reviewed, active);
+        applySelectionState(sessionState.multiCompany().activeCompanyCode(), null);
+        return company;
+    }
+
     CompanyAdminService.DeletionReview reviewDeletion(long id)
     {
         return service().reviewDeletion(id);

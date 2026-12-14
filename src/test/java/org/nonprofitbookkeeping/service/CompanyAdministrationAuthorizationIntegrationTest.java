@@ -125,6 +125,43 @@ class CompanyAdministrationAuthorizationIntegrationTest
     }
 
     @Test
+    void administratorCanDeactivateAndReactivateAnotherCompanyWithItsRecordsIntact(@TempDir Path tempDir)
+    {
+        try (Jpa jpa = new Jpa(tempDir.resolve("company-activation")))
+        {
+            var authentication = new AuthenticationService(jpa);
+            authentication.initializeSecurityIfUnambiguous();
+            var setup = new CompanyAdminService(jpa);
+            var target = setup.createCompany("WIZARD-1", "Wizard 1");
+            seedOwnedCharts(jpa, target.id());
+            var session = new AtomicReference<Optional<AuthenticatedUserSession>>(Optional.empty());
+            var companies = guardedCompanies(jpa, session::get);
+            assertThrows(AuthorizationException.class, () -> companies.setCompanyActive(target, false));
+            session.set(Optional.of(signIn(authentication, "DEFAULT", "MANAGER")));
+            assertThrows(AuthorizationException.class, () -> companies.setCompanyActive(target, false));
+            session.set(Optional.of(signIn(authentication, "DEFAULT", "ADMIN")));
+
+            assertThrows(IllegalStateException.class,
+                    () -> companies.setCompanyActive(companies.requireActiveCompany("DEFAULT"), false));
+            assertThrows(AuthorizationException.class,
+                    () -> companies.save(profile(target, "Cross-company edit", true), "DEFAULT"));
+            var stale = target;
+            var inactive = companies.setCompanyActive(target, false);
+            assertFalse(inactive.active());
+            assertEquals(inactive, companies.setCompanyActive(stale, false));
+            assertEquals(target.displayName(), inactive.displayName());
+            assertTrue(companies.listCompanyViews().contains(inactive));
+            assertFalse(companies.listActiveCompanyViews().contains(inactive));
+            assertTrue(companies.listCompanyCharts(target.id()).size() > 0);
+            assertTrue(companies.reviewDeletion(target.id()).blockers().stream().anyMatch(text -> text.contains("charts of accounts")));
+
+            assertThrows(IllegalStateException.class, () -> companies.setCompanyActive(stale, true));
+            assertEquals(target, companies.setCompanyActive(inactive, true));
+            assertTrue(companies.listActiveCompanyViews().contains(target));
+        }
+    }
+
+    @Test
     void viewerAndAccountantCannotMutateCompanyAdministration(@TempDir Path tempDir)
     {
         try (Jpa jpa = new Jpa(tempDir.resolve("company-admin-read-only-authorization")))
