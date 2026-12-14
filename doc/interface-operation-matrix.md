@@ -144,7 +144,7 @@ Current examples:
 - budget versions retain archived history;
 - bank/configuration, inventory, and fixed-asset records preserve history through domain lifecycle operations;
 - funds delete only when unused, otherwise deactivate;
-- **Manage Companies** at sign-in authenticates an Administrator. **Delete Company…** requires `COMPANY_DELETE`, confirms the selected company and rechecks setup and accounting references before deleting an unused company. **Deactivate Company** and **Reactivate Company** use `COMPANY_LIFECYCLE`. Company and accounting records stay in the database. In the workspace, **Company Admin** uses company-scoped `COMPANY_ADMIN` for profile and reporting defaults.
+- **Manage Companies** at sign-in authenticates an Administrator. **Delete Company…** requires `COMPANY_DELETE`, confirms the selected company and rechecks setup and accounting references before deleting an unused company. **Deactivate Company** and **Reactivate Company** use `COMPANY_LIFECYCLE`. Deactivation keeps company and accounting records in the database. In the workspace, **Company Admin** uses company-scoped `COMPANY_ADMIN` for profile and reporting defaults.
 - Journal transaction correction follows the configured direct-delete versus reversal policy and service protections.
 
 ## Company UI state and formatting

@@ -1,15 +1,34 @@
 ---
-plan_version: 582
+plan_version: 583
 active_phase: P19
-active_slice: P19-C4
+active_slice: P19-C5
 active_status: VERIFYING
-active_branch: codex/P19-C4-company-activation-flow
+active_branch: codex/P19-C5-company-management-at-sign-in
 active_pull_request: null
-active_head: 0c3595f859773990500d1c66b2b7bf0b19a62c17
-next_action: "Publish the activation workflow on authorization and confirm the scope of the requested sign-in entry."
+active_head: 80e57f8d5255e635276161a683676d75f40aa3f1
+next_action: "On publication authorization, open the pull request, verify CI, and check the sign-in and Company Admin panels in the native desktop build."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
+
+### P19-C5 Company lifecycle at sign-in
+
+Company Setup at sign-in opens the existing create and clone wizard. Manage
+Companies at sign-in authenticates an Administrator for deactivation,
+reactivation and reviewed deletion. The sign-in company selector supplies
+the authentication context without opening accounting workspaces. Signed-in
+Company Admin edits the current company’s profile and reporting defaults.
+Build on the local P19-C4 lifecycle service over main `f546097c`.
+
+All 21 targeted tests passed under Xvfb, with zero failures, errors or skips.
+The production JavaFX tests cover setup and cloning, Administrator login and
+password validation for Manage Companies, protection of the sign-in company,
+deactivation, reactivation, deletion cancellation and completion, and signed-in
+profile editing by a Manager. Updated the primary Word manual, panel guide and
+operation matrix. Java 17 `mvn clean verify` succeeded with 1,453 tests reported,
+zero failures or errors, and 241 headless skips. The branch is local. Native
+acceptance covers sign-in layout, the Return to Sign In action, and Company
+Admin profile and reporting controls.
 
 ### P19-C4 Company activation workflow
 
