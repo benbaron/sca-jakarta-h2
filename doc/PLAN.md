@@ -5,7 +5,7 @@ active_slice: P19-C3
 active_status: VERIFYING
 active_branch: codex/P19-C3-company-delete-feedback
 active_pull_request: null
-active_head: d97ee16ae5fe32c6849ae9cb485ec7565befa96c
+active_head: 3efee45e954c5071edb3b50e2204c1295784d38b
 next_action: "Publish the local feedback fix on authorization and verify full Maven and GitHub checks."
 ---
 
@@ -24,6 +24,15 @@ Implemented on current main `c4561470`. Baseline compilation passed. All
 with zero failures, errors or skips. The production panel test checks the
 visible role requirement for Manager, the current-company blocker, cancellation,
 and successful deletion of an unused test company.
+
+The owner screenshot matches the merged review for a company with accounting
+audit history, interchange history and charts. The editor still carried a
+blanket ban on deletion. The local correction explains that inactive companies
+stay in the list and retain their records. The two targeted JavaFX and H2
+deletion checks passed again. A disposable H2 database reproduced
+the separate deactivation conflict in current main. Saving a different company
+fails the company-scoped `COMPANY_ADMIN` check, and saving the current company
+as inactive fails the lifecycle check.
 
 ### P29-C14 Contextual workspace actions — done in #467
 
