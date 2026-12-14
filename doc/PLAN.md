@@ -4,9 +4,9 @@ active_phase: P19
 active_slice: P19-C3
 active_status: VERIFYING
 active_branch: codex/P19-C3-company-delete-feedback
-active_pull_request: null
-active_head: 3d8a3c729e684a39e823636f47664d14d86f53dd
-next_action: "Open the authorized pull request and verify its GitHub checks."
+active_pull_request: 468
+active_head: 188d4cbc0e4cae1d5cf4aba9e4ce0810cca11447
+next_action: "Verify required GitHub checks on PR #468 and review the Company Admin feedback."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -39,6 +39,11 @@ contrast across light and dark themes. Normal feedback, including cancellation
 and confirmed deletion, uses the ordinary foreground. The final source passed
 16 local tests under Xvfb with zero failures, errors or skips, including the
 painted red text and transitions back to the normal color.
+
+[PR #468](https://github.com/benbaron/sca-jakarta-h2/pull/468) includes the
+accumulated feedback, wording and error color changes. The initial published
+commit and tree matched the local branch. This publication entry changes
+only the plan. Check GitHub Actions on the final PR commit.
 
 ### P29-C14 Contextual workspace actions — done in #467
 
