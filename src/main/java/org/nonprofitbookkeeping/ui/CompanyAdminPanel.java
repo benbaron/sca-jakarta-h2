@@ -202,7 +202,7 @@ public class CompanyAdminPanel implements AppPanel
             GridPane.setHgrow(field, Priority.ALWAYS);
         }
 
-        Label lifecycle = new Label("Companies cannot be deleted; clear Active and Save to deactivate.");
+        Label lifecycle = new Label("Inactive companies remain in this list and retain their records.");
         lifecycle.setWrapText(true);
 
         GridPane reportingGrid = new GridPane();
