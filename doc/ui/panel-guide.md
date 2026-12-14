@@ -332,11 +332,15 @@ interchange references; otherwise deactivate the event.
 ## Administration: company profiles, charts and reporting defaults
 
 Create/edit company profiles and informational EINs. Clear Active and Save to
-deactivate a non-current company while keeping its records. An Administrator can
-choose **Delete Company…** for an unused company after switching to another
-active company. If the company has setup records or accounting history, the
-status above the list explains what prevents deletion. Select **Select Active**
-to change the workspace company. Maintain bank accounts in Banking.
+deactivate a non-current company while keeping its records. To permanently
+delete an unused company, switch to another active company where you have the
+**ADMIN** role, select the company to remove in the list, and choose
+**Delete Company…**. Managers with company administration access can edit
+profiles. The message directly below **Delete Company…** gives the role
+requirement, any reason deletion is blocked, or the result after confirmation.
+Company Admin shows errors and deletion blockers in red.
+Select **Select Active** to change the workspace company. Maintain bank
+accounts in Banking.
 
 The active Chart of Accounts controls new account maintenance and chart-targeted
 imports. Selecting a draft chart promotes it to active. Existing charts, accounts,

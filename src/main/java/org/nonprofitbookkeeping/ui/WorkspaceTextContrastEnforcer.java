@@ -1,6 +1,7 @@
 package org.nonprofitbookkeeping.ui;
 
 import javafx.application.Platform;
+import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -10,14 +11,17 @@ import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Text;
 
-/** Enforces surface contrast after layout, retaining semantic grey for unresolved import text. */
+/** Enforces surface contrast after layout while preserving semantic text colors. */
 final class WorkspaceTextContrastEnforcer
 {
+    static final PseudoClass ERROR_TEXT = PseudoClass.getPseudoClass("workspace-error");
     private static final Object INSTALLED = new Object();
     private static final Object DARK = new Object();
     private static final Object BOUND_PAINT = new Object();
     private static final Color IMPORT_GREY_LIGHT = Color.web("#5f6b7a");
     private static final Color IMPORT_GREY_DARK = Color.web("#b6beca");
+    private static final Color ERROR_RED_LIGHT_SURFACE = Color.web("#b42318");
+    private static final Color ERROR_RED_DARK_SURFACE = Color.web("#ff8c85");
 
     private WorkspaceTextContrastEnforcer()
     {
@@ -66,17 +70,20 @@ final class WorkspaceTextContrastEnforcer
             ancestors.add(parent);
         }
         boolean mutedImport = false;
+        boolean error = false;
         for (int index = ancestors.size() - 1; index >= 0; index--)
         {
             fallback = surface(ancestors.get(index), fallback);
             mutedImport |= hasImportGreyRole(ancestors.get(index));
+            error |= ancestors.get(index).getPseudoClassStates().contains(ERROR_TEXT);
         }
-        refresh(root, fallback, mutedImport);
+        refresh(root, fallback, mutedImport, error);
     }
 
-    private static void refresh(Node node, Color inherited, boolean inheritedImportGrey)
+    private static void refresh(Node node, Color inherited, boolean inheritedImportGrey, boolean inheritedError)
     {
         boolean mutedImport = inheritedImportGrey || hasImportGreyRole(node);
+        boolean error = inheritedError || node.getPseudoClassStates().contains(ERROR_TEXT);
         Color background = surface(node, inherited);
         Color textBackground = background;
         if (node instanceof TextInputControl input)
@@ -93,6 +100,12 @@ final class WorkspaceTextContrastEnforcer
             }
         }
         Color foreground = mutedImport ? mutedText(textBackground) : contrastingText(textBackground);
+        if (error)
+        {
+            Color normal = contrastingText(textBackground);
+            Color red = normal.equals(Color.BLACK) ? ERROR_RED_LIGHT_SURFACE : ERROR_RED_DARK_SURFACE;
+            foreground = ensureContrast(red, normal, textBackground);
+        }
         String color = foreground.equals(Color.BLACK) ? "#000000" : foreground.equals(Color.WHITE) ? "#ffffff"
                 : String.format(java.util.Locale.ROOT, "#%02x%02x%02x",
                 Math.round(foreground.getRed() * 255), Math.round(foreground.getGreen() * 255),
@@ -125,7 +138,7 @@ final class WorkspaceTextContrastEnforcer
             // Snapshot protects traversal from skin changes caused by CSS.
             for (Node child : java.util.List.copyOf(parent.getChildrenUnmodifiable()))
             {
-                refresh(child, background, mutedImport);
+                refresh(child, background, mutedImport, error);
             }
         }
     }
@@ -169,9 +182,14 @@ final class WorkspaceTextContrastEnforcer
     {
         Color normal = contrastingText(background);
         Color grey = normal.equals(Color.BLACK) ? IMPORT_GREY_LIGHT : IMPORT_GREY_DARK;
-        if (contrast(grey, background) >= 4.5)
+        return ensureContrast(grey, normal, background);
+    }
+
+    private static Color ensureContrast(Color preferred, Color normal, Color background)
+    {
+        if (contrast(preferred, background) >= 4.5)
         {
-            return grey;
+            return preferred;
         }
         // Search quantized CSS colors so the painted RGB value also meets the threshold.
         int low = 0;
@@ -179,7 +197,7 @@ final class WorkspaceTextContrastEnforcer
         while (high - low > 1)
         {
             int middle = (low + high) / 2;
-            if (contrast(blend(grey, normal, middle), background) >= 4.5)
+            if (contrast(blend(preferred, normal, middle), background) >= 4.5)
             {
                 high = middle;
             }
@@ -188,12 +206,12 @@ final class WorkspaceTextContrastEnforcer
                 low = middle;
             }
         }
-        return blend(grey, normal, high);
+        return blend(preferred, normal, high);
     }
 
-    private static Color blend(Color grey, Color normal, int fraction)
+    private static Color blend(Color preferred, Color normal, int fraction)
     {
-        Color mixed = grey.interpolate(normal, fraction / 255.0);
+        Color mixed = preferred.interpolate(normal, fraction / 255.0);
         return Color.rgb((int) Math.round(mixed.getRed() * 255), (int) Math.round(mixed.getGreen() * 255),
                 (int) Math.round(mixed.getBlue() * 255));
     }

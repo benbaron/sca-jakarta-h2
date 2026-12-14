@@ -359,20 +359,42 @@ class CompanySetupWizardTest
         assertTrue(table.getItems().contains(temporary));
         table.getSelectionModel().select(temporary);
         var delete = (Button) host.activeRoot().lookup("#companyAdminDelete");
+        var feedback = (Label) host.activeRoot().lookup("#companyAdminDeleteFeedback");
         assertTrue(delete.isDisabled(), "Manager can create but cannot delete companies");
+        assertTrue(feedback.isVisible());
+        assertTrue(feedback.getText().contains("ADMIN role"), feedback::getText);
+        assertTrue(feedback.getPseudoClassStates().contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
 
         var auth = UiServiceRegistry.authentication();
         long adminId = auth.loginAccounts("WIZARD").stream().filter(account -> account.username().equals("ADMIN"))
                 .findFirst().orElseThrow().userId();
         session.setAuthenticatedUser(auth.authenticate("WIZARD", adminId, new char[0]));
         assertFalse(delete.isDisabled());
+        assertFalse(feedback.isVisible());
+
+        var currentCompany = table.getItems().stream().filter(row -> row.code().equals("WIZARD"))
+                .findFirst().orElseThrow();
+        table.getSelectionModel().select(currentCompany);
+        delete.fire();
+        assertTrue(feedback.isVisible());
+        assertTrue(feedback.getText().startsWith("Cannot delete WIZARD."), feedback::getText);
+        assertTrue(feedback.getText().contains("Select another active company"), feedback::getText);
+        assertTrue(feedback.getPseudoClassStates().contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
+        assertTrue(companies.findCompany("WIZARD").isPresent());
+
+        table.getSelectionModel().select(temporary);
+        assertFalse(feedback.isVisible());
         chooseDeleteConfirmation("Cancel");
         delete.fire();
         assertTrue(companies.findCompany("TEMPORARY").isPresent());
+        assertEquals("Deletion cancelled for TEMPORARY.", feedback.getText());
+        assertFalse(feedback.getPseudoClassStates().contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
         chooseDeleteConfirmation("Delete Company");
         delete.fire();
         assertTrue(companies.findCompany("TEMPORARY").isEmpty());
         assertFalse(table.getItems().contains(temporary));
+        assertEquals("Deleted company TEMPORARY.", feedback.getText());
+        assertFalse(feedback.getPseudoClassStates().contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
         assertEquals("WIZARD", session.multiCompany().activeCompanyCode());
     }
 

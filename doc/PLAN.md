@@ -1,17 +1,51 @@
 ---
-plan_version: 580
-active_phase: P29
-active_slice: P29-C14
+plan_version: 581
+active_phase: P19
+active_slice: P19-C3
 active_status: VERIFYING
-active_branch: codex/P29-C14-contextual-workspace-actions
-active_pull_request: 467
-active_head: 56da54614ad167f0175ab12f987a1eff8994e8bc
-next_action: "Verify the required CI for PR #467 and review native desktop and touchscreen access."
+active_branch: codex/P19-C3-company-delete-feedback
+active_pull_request: 468
+active_head: 188d4cbc0e4cae1d5cf4aba9e4ce0810cca11447
+next_action: "Verify required GitHub checks on PR #468 and review the Company Admin feedback."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P29-C14 Contextual workspace actions
+### P19-C3 Company deletion feedback
+
+Company Admin now presents the role requirement, deletion blockers,
+cancellation and completion directly below **Delete Company…**. The role
+requirement names **ADMIN** for the current workspace company. Profile edits
+continue to use company administration permission. The existing deletion
+review, confirmation and H2 checks govern permanent deletion.
+
+Implemented on current main `c4561470`. Baseline compilation passed. All
+10 targeted Company Setup and company-authorization tests passed under Xvfb,
+with zero failures, errors or skips. The production panel test checks the
+visible role requirement for Manager, the current-company blocker, cancellation,
+and successful deletion of an unused test company.
+
+The owner screenshot matches the merged review for a company with accounting
+audit history, interchange history and charts. The editor still carried a
+blanket ban on deletion. The local correction explains that inactive companies
+stay in the list and retain their records. The two targeted JavaFX and H2
+deletion checks passed again. A disposable H2 database reproduced
+the separate deactivation conflict in current main. Saving a different company
+fails the company-scoped `COMPANY_ADMIN` check, and saving the current company
+as inactive fails the lifecycle check.
+
+Company Admin errors and deletion blockers now render in red with body-text
+contrast across light and dark themes. Normal feedback, including cancellation
+and confirmed deletion, uses the ordinary foreground. The final source passed
+16 local tests under Xvfb with zero failures, errors or skips, including the
+painted red text and transitions back to the normal color.
+
+[PR #468](https://github.com/benbaron/sca-jakarta-h2/pull/468) includes the
+accumulated feedback, wording and error color changes. The initial published
+commit and tree matched the local branch. This publication entry changes
+only the plan. Check GitHub Actions on the final PR commit.
+
+### P29-C14 Contextual workspace actions — done in #467
 
 Implement the hover tooltip and right-click surveys on main `311704cd`, which
 includes PR #466. Reuse workflow commands, navigation, tooltip formatting and
@@ -36,11 +70,10 @@ and existing tooltip behavior (5). No failures, errors or skips remained in
 these targeted results. The final source passed 10 Xvfb tests covering
 contextual actions, Banking overflow and Journal payment references.
 
-Published the recorded branch and opened [PR #467](https://github.com/benbaron/sca-jakarta-h2/pull/467)
-against `main`. The fetched initial PR commit and tree match the local commit
-`56da5461`. This publication entry changes only the plan. Check GitHub Actions
-on the final PR commit. Native desktop review, including physical touchscreen
-input, remains open.
+[PR #467](https://github.com/benbaron/sca-jakarta-h2/pull/467) merged in
+`c4561470`. [GitHub Actions](https://github.com/benbaron/sca-jakarta-h2/actions/runs/49175791562)
+passed the Linux and Windows jobs at PR head `83d29a35`. The physical
+touchscreen check remains available for native desktop review.
 
 For desktop review, right-click a Journal or Banking row with a different row
 selected. Confirm the open or copy command uses the intended record. Repeat
