@@ -159,7 +159,7 @@ class AppPanelCommandCapabilityTest
             assertEquals(Set.of(), panel.commandCapabilities());
 
             selectAdministrationTab(panel, "Company Admin");
-            assertEquals(editorCommands(), panel.commandCapabilities());
+            assertEquals(Set.of(AppCommand.SAVE_ACTIVE), panel.commandCapabilities());
 
             selectAdministrationTab(panel, "Bank Accounts");
             assertEquals(Set.of(AppCommand.POST_VALIDATE), panel.commandCapabilities());

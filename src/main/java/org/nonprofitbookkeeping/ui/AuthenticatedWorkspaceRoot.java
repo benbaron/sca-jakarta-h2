@@ -9,6 +9,8 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.stage.FileChooser;
 import org.nonprofitbookkeeping.service.AuthenticatedUserSession;
+import org.nonprofitbookkeeping.service.ApplicationPermission;
+import org.nonprofitbookkeeping.service.AuthorizationPolicy;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -29,6 +31,7 @@ public final class AuthenticatedWorkspaceRoot extends BorderPane
     private final Label sessionLabel = new Label();
     private final Label loginStatus = new Label();
     private CompanySetupWizard companySetup;
+    private CompanyManagementPanel companyManagement;
     private boolean showingCompanySetup;
 
     public AuthenticatedWorkspaceRoot()
@@ -46,8 +49,10 @@ public final class AuthenticatedWorkspaceRoot extends BorderPane
         authenticationPane = new AuthenticationPane(
                 sessionState,
                 UiServiceRegistry::authentication,
+                workspaceWindow.companySessionController(),
                 this::showAuthenticatedWorkspace,
-                this::startCompanySetup);
+                this::startCompanySetup,
+                this::startCompanyManagement);
         WorkspaceTextContrastEnforcer.install(this);
         getStyleClass().add("production-workspace");
         applyTheme(sessionState.preferences());
@@ -86,6 +91,8 @@ public final class AuthenticatedWorkspaceRoot extends BorderPane
             return new AppPanel.RunCommandResult(false, "Log in before using workspace commands.");
         }
         recordUserActivity();
+        if (companyManagement != null)
+            return new AppPanel.RunCommandResult(false, "Use the commands in Manage Companies.");
         if (showingCompanySetup) return companySetup.executeCommand(command);
         return workspaceWindow.executeCommand(command);
     }
@@ -153,6 +160,8 @@ public final class AuthenticatedWorkspaceRoot extends BorderPane
         else
         {
             clearCompanySetup();
+            if (companyManagement != null) companyManagement.close();
+            companyManagement = null;
             showLogin();
         }
     }
@@ -164,6 +173,25 @@ public final class AuthenticatedWorkspaceRoot extends BorderPane
         showingCompanySetup = true;
         sessionState.setAuthenticatedUser(session);
         companySetup.onPanelShown();
+    }
+
+    private void startCompanyManagement(AuthenticatedUserSession session)
+    {
+        if (!AuthorizationPolicy.allows(session.effectiveRoles(), ApplicationPermission.COMPANY_LIFECYCLE))
+        {
+            throw new IllegalStateException("Manage Companies requires an Administrator.");
+        }
+        companyManagement = new CompanyManagementPanel(workspaceWindow.companySessionController(), session.companyCode());
+        try
+        {
+            sessionState.setAuthenticatedUser(session);
+            companyManagement.onShown();
+        }
+        catch (RuntimeException ex)
+        {
+            logout("Could not open Manage Companies.");
+            throw ex;
+        }
     }
 
     private void showSetupEditorWorkspace()
@@ -205,9 +233,15 @@ public final class AuthenticatedWorkspaceRoot extends BorderPane
             showLogin();
             return;
         }
+        if (companyManagement != null
+                && !AuthorizationPolicy.allows(session.effectiveRoles(), ApplicationPermission.COMPANY_LIFECYCLE))
+        {
+            logout("Administrator access for Manage Companies ended.");
+            return;
+        }
         sessionLabel.setText("Signed in: " + session.username() + " — "
                 + session.companyCode() + " — " + session.effectiveRoles());
-        Button logout = new Button("Logout");
+        Button logout = new Button(companyManagement == null ? "Logout" : "Return to Sign In");
         logout.setId("authenticationLogoutButton");
         logout.setOnAction(event -> logout());
         Region spacer = new Region();
@@ -216,7 +250,8 @@ public final class AuthenticatedWorkspaceRoot extends BorderPane
         sessionBar.setPadding(new Insets(4, 10, 4, 10));
         sessionBar.getStyleClass().add("status-bar");
         setTop(sessionBar);
-        setCenter(showingCompanySetup ? companySetup.root() : workspaceWindow);
+        if (companyManagement != null) setCenter(companyManagement.root());
+        else setCenter(showingCompanySetup ? companySetup.root() : workspaceWindow);
     }
 
     private void showLogin()

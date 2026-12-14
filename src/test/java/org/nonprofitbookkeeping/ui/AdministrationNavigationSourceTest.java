@@ -30,7 +30,7 @@ class AdministrationNavigationSourceTest
     }
 
     @Test
-    void companyAdminUsesPersistedLifecycleFieldsWithoutPlaceholderTabs() throws Exception
+    void separatesCompanyProfileFromTheSignInManagementWorkflow() throws Exception
     {
         String companyPanel = Files.readString(Path.of(
                 "src/main/java/org/nonprofitbookkeeping/ui/CompanyAdminPanel.java"));
@@ -41,13 +41,19 @@ class AdministrationNavigationSourceTest
 
         assertTrue(companyPanel.contains("new CompanyCommand("));
         assertTrue(companyPanel.contains("new Label(\"EIN\")"));
-        assertTrue(companyPanel.contains("ein.textProperty()"));
         assertTrue(companyPanel.contains("ein.getText()"));
         assertTrue(companyPanel.contains("fiscalMonth"));
         assertTrue(companyPanel.contains("fiscalDay"));
         assertTrue(companyPanel.contains("defaultCurrency"));
-        assertTrue(companyPanel.contains("companyController.select"));
-        assertTrue(companyPanel.contains("split.setOrientation(Orientation.VERTICAL)"));
+        String management = Files.readString(Path.of(
+                "src/main/java/org/nonprofitbookkeeping/ui/CompanyManagementPanel.java"));
+        String login = Files.readString(Path.of(
+                "src/main/java/org/nonprofitbookkeeping/ui/AuthenticationPane.java"));
+        assertTrue(login.contains("authenticationManageCompaniesButton"));
+        assertTrue(management.contains("controller.reviewDeletion"));
+        assertTrue(management.contains("controller.setCompanyActive"));
+        assertTrue(!companyPanel.contains("reviewDeletion"));
+        assertTrue(!companyPanel.contains("createAndSelect"));
         assertTrue(!companyPanel.contains("taxPlaceholder"));
         assertTrue(!companyPanel.contains("Tax filing administration remains deferred"));
         assertTrue(!companyPanel.contains("tab(\"Chart of Accounts\""));

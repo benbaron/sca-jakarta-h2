@@ -16,6 +16,7 @@ import org.nonprofitbookkeeping.service.ApplicationPermission;
 import org.nonprofitbookkeeping.service.AuthenticatedUserSession;
 import org.nonprofitbookkeeping.service.AuthenticationService;
 import org.nonprofitbookkeeping.service.AuthorizationPolicy;
+import org.nonprofitbookkeeping.service.CompanyView;
 import org.nonprofitbookkeeping.service.LoginAccountView;
 import org.nonprofitbookkeeping.service.SecurityBootstrapStatus;
 
@@ -28,6 +29,7 @@ import java.util.function.Supplier;
 final class AuthenticationPane
 {
     private final VBox root = new VBox(10);
+    private final ComboBox<CompanyView> company = new ComboBox<>();
     private final ComboBox<LoginAccountView> account = new ComboBox<>();
     private final PasswordField password = new PasswordField();
     private final Label roles = new Label();
@@ -36,23 +38,33 @@ final class AuthenticationPane
     private final Label companySetupHelp = new Label();
     private final Button login = new Button("Login");
     private final Button companySetup = new Button("Company Setup");
+    private final Button manageCompanies = new Button("Manage Companies");
     private final Button adopt = new Button("Adopt Existing Matching Accounts");
 
     private final UiSessionState session;
     private final Supplier<AuthenticationService> authenticationSupplier;
     private final Runnable onLogin;
     private final Consumer<AuthenticatedUserSession> onCompanySetup;
+    private final Consumer<AuthenticatedUserSession> onManageCompanies;
+    private final CompanySessionController companyController;
+    private boolean refreshing;
+
+    private enum Destination { WORKSPACE, SETUP, MANAGEMENT }
 
     AuthenticationPane(
             UiSessionState session,
             Supplier<AuthenticationService> authenticationSupplier,
+            CompanySessionController companyController,
             Runnable onLogin,
-            Consumer<AuthenticatedUserSession> onCompanySetup)
+            Consumer<AuthenticatedUserSession> onCompanySetup,
+            Consumer<AuthenticatedUserSession> onManageCompanies)
     {
         this.session = Objects.requireNonNull(session, "session");
         this.authenticationSupplier = Objects.requireNonNull(authenticationSupplier, "authenticationSupplier");
+        this.companyController = Objects.requireNonNull(companyController, "companyController");
         this.onLogin = Objects.requireNonNull(onLogin, "onLogin");
         this.onCompanySetup = Objects.requireNonNull(onCompanySetup, "onCompanySetup");
+        this.onManageCompanies = Objects.requireNonNull(onManageCompanies, "onManageCompanies");
         build();
         refresh();
     }
@@ -66,12 +78,15 @@ final class AuthenticationPane
     {
         companySetupHelp.setText("");
         companySetup.setDisable(true);
+        manageCompanies.setDisable(true);
+        refreshing = true;
         try
         {
             AuthenticationService authentication = authenticationSupplier.get();
             SecurityBootstrapStatus bootstrap = authentication.initializeSecurityIfUnambiguous();
             if (bootstrap.hasConflicts())
             {
+                company.getItems().clear();
                 account.getItems().clear();
                 account.setValue(null);
                 login.setDisable(true);
@@ -85,6 +100,9 @@ final class AuthenticationPane
             adopt.setVisible(false);
             adopt.setManaged(false);
             String companyCode = session.multiCompany().activeCompanyCode();
+            company.getItems().setAll(companyController.listActiveCompanies());
+            company.setValue(company.getItems().stream()
+                    .filter(item -> item.code().equalsIgnoreCase(companyCode)).findFirst().orElse(null));
             bootstrapMessage.setText("DEFAULT".equalsIgnoreCase(companyCode)
                     ? "Sign in to Default Company (DEFAULT)."
                     : "Sign in to company " + companyCode + ".");
@@ -109,11 +127,17 @@ final class AuthenticationPane
         }
         catch (RuntimeException ex)
         {
+            company.getItems().clear();
             account.getItems().clear();
             account.setValue(null);
             login.setDisable(true);
             companySetup.setDisable(true);
+            manageCompanies.setDisable(true);
             status.setText("Could not prepare login: " + UiErrors.safeMessage(ex));
+        }
+        finally
+        {
+            refreshing = false;
         }
     }
 
@@ -133,24 +157,33 @@ final class AuthenticationPane
         status.setWrapText(true);
 
         account.setId("authenticationAccountSelector");
+        company.setId("authenticationCompanySelector");
+        company.setMaxWidth(Double.MAX_VALUE);
+        company.valueProperty().addListener((observable, previous, current) -> selectCompany(current));
         account.setMaxWidth(Double.MAX_VALUE);
         account.valueProperty().addListener((observable, previous, current) -> updateAccountState());
         password.setId("authenticationPassword");
         password.setPromptText("Password");
         password.setMaxWidth(Double.MAX_VALUE);
         login.setId("authenticationLoginButton");
-        login.setOnAction(event -> login(false));
+        login.setOnAction(event -> login(Destination.WORKSPACE));
         companySetup.setId("authenticationCompanySetupButton");
-        companySetup.setOnAction(event -> login(true));
+        companySetup.setOnAction(event -> login(Destination.SETUP));
+        manageCompanies.setId("authenticationManageCompaniesButton");
+        manageCompanies.setTooltip(new javafx.scene.control.Tooltip(
+                "Sign in as an Administrator to deactivate, reactivate, or review deletion of companies."));
+        manageCompanies.setOnAction(event -> login(Destination.MANAGEMENT));
         adopt.setId("authenticationAdoptExistingButton");
         adopt.setOnAction(event -> adoptExisting());
 
         GridPane form = new GridPane();
         form.setHgap(10);
         form.setVgap(10);
-        form.addRow(0, new Label("Account"), account);
-        form.addRow(1, new Label("Password"), password);
-        form.addRow(2, new Label("Effective roles"), roles);
+        form.addRow(0, new Label("Company"), company);
+        form.addRow(1, new Label("Account"), account);
+        form.addRow(2, new Label("Password"), password);
+        form.addRow(3, new Label("Effective roles"), roles);
+        GridPane.setHgrow(company, Priority.ALWAYS);
         GridPane.setHgrow(account, Priority.ALWAYS);
         GridPane.setHgrow(password, Priority.ALWAYS);
 
@@ -159,7 +192,7 @@ final class AuthenticationPane
                 bootstrapMessage,
                 companySetupHelp,
                 form,
-                new FlowPane(8, 6, login, companySetup, adopt),
+                new FlowPane(8, 6, login, companySetup, manageCompanies, adopt),
                 status);
     }
 
@@ -174,9 +207,19 @@ final class AuthenticationPane
         login.setDisable(selected == null);
         companySetup.setDisable(selected == null || !AuthorizationPolicy.allows(
                 selected.effectiveRoles(), ApplicationPermission.COMPANY_ADMIN));
+        manageCompanies.setDisable(selected == null || !AuthorizationPolicy.allows(
+                selected.effectiveRoles(), ApplicationPermission.COMPANY_LIFECYCLE));
     }
 
-    private void login(boolean setup)
+    private void selectCompany(CompanyView selection)
+    {
+        if (refreshing || selection == null || session.isAuthenticated()) return;
+        var result = companyController.select(selection.code());
+        refresh();
+        if (!result.selected()) status.setText(result.message());
+    }
+
+    private void login(Destination destination)
     {
         LoginAccountView selected = account.getValue();
         if (selected == null)
@@ -193,7 +236,7 @@ final class AuthenticationPane
                     attemptedPassword);
             password.clear();
             status.setText("Logged in as " + selected.username() + ".");
-            if (setup)
+            if (destination == Destination.SETUP)
             {
                 if (!AuthorizationPolicy.allows(authenticated.effectiveRoles(), ApplicationPermission.COMPANY_ADMIN))
                 {
@@ -201,6 +244,15 @@ final class AuthenticationPane
                     return;
                 }
                 onCompanySetup.accept(authenticated);
+            }
+            else if (destination == Destination.MANAGEMENT)
+            {
+                if (!AuthorizationPolicy.allows(authenticated.effectiveRoles(), ApplicationPermission.COMPANY_LIFECYCLE))
+                {
+                    status.setText("Choose an Administrator to open Manage Companies.");
+                    return;
+                }
+                onManageCompanies.accept(authenticated);
             }
             else
             {

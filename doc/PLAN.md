@@ -1,17 +1,66 @@
 ---
-plan_version: 581
+plan_version: 583
 active_phase: P19
-active_slice: P19-C3
+active_slice: P19-C5
 active_status: VERIFYING
-active_branch: codex/P19-C3-company-delete-feedback
-active_pull_request: 468
-active_head: 188d4cbc0e4cae1d5cf4aba9e4ce0810cca11447
-next_action: "Verify required GitHub checks on PR #468 and review the Company Admin feedback."
+active_branch: codex/P19-C5-company-management-at-sign-in
+active_pull_request: 469
+active_head: c5bdd67e54f9b5ac5d2ab612ae001ea3a22b7388
+next_action: "Verify Maven PR Tests for PR #469 and check the sign-in and Company Admin panels in the native desktop build."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P19-C3 Company deletion feedback
+### P19-C5 Company lifecycle at sign-in
+
+Company Setup at sign-in opens the existing create and clone wizard. Manage
+Companies at sign-in authenticates an Administrator for deactivation,
+reactivation and reviewed deletion. The sign-in company selector supplies
+the authentication context without opening accounting workspaces. Signed-in
+Company Admin edits the current company’s profile and reporting defaults.
+Build on the local P19-C4 lifecycle service over main `f546097c`.
+
+All 21 targeted tests passed under Xvfb, with zero failures, errors or skips.
+The production JavaFX tests cover setup and cloning, Administrator login and
+password validation for Manage Companies, protection of the sign-in company,
+deactivation, reactivation, deletion cancellation and completion, and signed-in
+profile editing by a Manager. Updated the primary Word manual, panel guide and
+operation matrix. Java 17 `mvn clean verify` succeeded with 1,453 tests reported,
+zero failures or errors, and 241 headless skips. Native acceptance covers
+sign-in layout, the Return to Sign In action, and Company Admin profile and
+reporting controls.
+
+Opened [PR #469](https://github.com/benbaron/sca-jakarta-h2/pull/469) against
+`main`. GitHub reports the PR as mergeable. The published branch and PR both
+point to `c5bdd67e54f9b5ac5d2ab612ae001ea3a22b7388`. The Maven PR Tests
+[run 49206305903](https://github.com/benbaron/sca-jakarta-h2/actions/runs/49206305903)
+was queued when checked. This local record preserves the published head for CI.
+
+That run passed Windows presentation and failed the production JavaFX route
+suite. `AppPanelCommandCapabilityTest` and
+`ProductionWorkspaceCommandRoutingTest` still expected the signed-in Company
+Admin tab to offer New. Updated both expectations to verify Save for the
+current company profile and a disabled New command. Company creation remains
+covered at sign-in by `CompanySetupWizardTest`.
+
+### P19-C4 Company activation workflow
+
+Company profile saves require the target company’s scope. Deactivation requires
+another active company, so the prior workflow rejected both routes. Keep
+**Active** and **Save** for status changes by an Administrator in a different
+active company. Apply the change through a dedicated service operation with
+locked revalidation, current-company protection and security audit history.
+Profile edits remain company-scoped. Add **Discard Changes** for an unfinished
+edit and refresh the active choices after changing a company’s status.
+
+All 19 targeted tests passed under Xvfb. They cover the production
+deactivate, reactivate and discard workflow, Administrator authorization,
+retained charts and deletion blockers, current-company protection and
+company-scoped profile edits. The local change uses merged main
+`f546097c`. The proposed sign-in entry remains a separate navigation
+decision.
+
+### P19-C3 Company deletion feedback — done in #468
 
 Company Admin now presents the role requirement, deletion blockers,
 cancellation and completion directly below **Delete Company…**. The role
@@ -40,10 +89,8 @@ and confirmed deletion, uses the ordinary foreground. The final source passed
 16 local tests under Xvfb with zero failures, errors or skips, including the
 painted red text and transitions back to the normal color.
 
-[PR #468](https://github.com/benbaron/sca-jakarta-h2/pull/468) includes the
-accumulated feedback, wording and error color changes. The initial published
-commit and tree matched the local branch. This publication entry changes
-only the plan. Check GitHub Actions on the final PR commit.
+[PR #468](https://github.com/benbaron/sca-jakarta-h2/pull/468) merged in
+`f546097c`. Its Linux and Windows checks passed before merge.
 
 ### P29-C14 Contextual workspace actions — done in #467
 

@@ -70,6 +70,11 @@ final class CompanyTableStateBinder
         table.getProperties().put(COMPANY_STATE_OWNER_PROPERTY, Boolean.TRUE);
     }
 
+    static void bindCompanyManagement(TableView<?> table, String companyCode)
+    {
+        new Binding(table, UiServiceRegistry.companyUiPreferences(), companyCode, "companyAdmin.table.").install();
+    }
+
     static boolean isCompanyStateOwned(TableView<?> table)
     {
         return Boolean.TRUE.equals(table.getProperties().get(COMPANY_STATE_OWNER_PROPERTY));
@@ -82,6 +87,12 @@ final class CompanyTableStateBinder
         {
             value.save();
         }
+    }
+
+    static void cancelPendingSave(TableView<?> table)
+    {
+        Object binding = table.getProperties().get(BINDING_PROPERTY);
+        if (binding instanceof Binding value) value.saveDelay.stop();
     }
 
     static List<TableView<?>> findTables(Node root)

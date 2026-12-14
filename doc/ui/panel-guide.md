@@ -7,10 +7,11 @@ current results and validation; hover over a control for a short local hint.
 ## Getting started
 
 Choose **File → Database → Select Database File…** or **Create New Database…**.
-Choose an active company in the toolbar. To change accounting defaults, open
-**Period Close**, select the accounting month and choose **Set Active Period**. Create and maintain companies in **Administration → Company
-Admin**. Sign in with an account assigned to the selected company. Leave Password
-blank for an account without a password; ADMIN maintains account passwords.
+Choose an active company and an assigned account at sign-in. Use **Company
+Setup** to create or clone a company, or **Manage Companies** to change company
+status or review deletion as an Administrator. Open **Administration → Company
+Admin** after login to edit the signed-in company’s profile and reporting
+defaults. Leave Password blank for an account without a password.
 
 Open destinations through the left navigation or Destinations menu. Journal is
 the transaction entry and review workspace. Banking contains Accounts, Bank journal
@@ -329,18 +330,26 @@ deactivate; select Active and Save to reactivate. Inactive events remain in hist
 and are omitted from new choices. Delete Unused requires no Journal or durable
 interchange references; otherwise deactivate the event.
 
+## Sign-in: Manage Companies
+
+Choose an active company and an **ADMIN** account at sign-in, supply its
+password if configured, and select **Manage Companies**. Select a different
+company in the list. **Deactivate Company** keeps its records and removes it
+from sign-in and workspace choices. **Reactivate Company** restores those
+choices. Companies remain visible in Manage Companies when inactive.
+
+Use **Delete Company…** to review permanent removal of an unused company.
+Review the company name and confirm. Saved setup or accounting records block
+deletion and appear in the message above the list. To manage the company you
+used for this sign-in, choose **Return to Sign In** and authenticate through
+another active company.
+
 ## Administration: company profiles, charts and reporting defaults
 
-Create/edit company profiles and informational EINs. Clear Active and Save to
-deactivate a non-current company while keeping its records. To permanently
-delete an unused company, switch to another active company where you have the
-**ADMIN** role, select the company to remove in the list, and choose
-**Delete Company…**. Managers with company administration access can edit
-profiles. The message directly below **Delete Company…** gives the role
-requirement, any reason deletion is blocked, or the result after confirmation.
-Company Admin shows errors and deletion blockers in red.
-Select **Select Active** to change the workspace company. Maintain bank
-accounts in Banking.
+Edit the signed-in company’s profile and informational EIN in **Company
+Admin**. Choose **Save** to apply profile edits or **Discard Changes** to
+restore the saved values. Use the workspace **Company** selector to change
+which company’s settings you are editing. Maintain bank accounts in Banking.
 
 The active Chart of Accounts controls new account maintenance and chart-targeted
 imports. Selecting a draft chart promotes it to active. Existing charts, accounts,
