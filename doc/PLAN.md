@@ -36,6 +36,13 @@ point to `c5bdd67e54f9b5ac5d2ab612ae001ea3a22b7388`. The Maven PR Tests
 [run 49206305903](https://github.com/benbaron/sca-jakarta-h2/actions/runs/49206305903)
 was queued when checked. This local record preserves the published head for CI.
 
+That run passed Windows presentation and failed the production JavaFX route
+suite. `AppPanelCommandCapabilityTest` and
+`ProductionWorkspaceCommandRoutingTest` still expected the signed-in Company
+Admin tab to offer New. Updated both expectations to verify Save for the
+current company profile and a disabled New command. Company creation remains
+covered at sign-in by `CompanySetupWizardTest`.
+
 ### P19-C4 Company activation workflow
 
 Company profile saves require the target company’s scope. Deactivation requires

@@ -188,7 +188,7 @@ public class ProductionWorkspaceCommandRoutingTest
             assertCommandDisabled(window, "New", true);
             assertCommandDisabled(window, "Save", true);
             administrationTabs.getSelectionModel().select(2);
-            assertCommandDisabled(window, "New", false);
+            assertCommandDisabled(window, "New", true);
             assertCommandDisabled(window, "Save", false);
             return null;
         });
