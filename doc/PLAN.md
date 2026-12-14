@@ -5,8 +5,8 @@ active_slice: P19-C3
 active_status: VERIFYING
 active_branch: codex/P19-C3-company-delete-feedback
 active_pull_request: null
-active_head: 3efee45e954c5071edb3b50e2204c1295784d38b
-next_action: "Publish the local feedback fix on authorization and verify full Maven and GitHub checks."
+active_head: 3d8a3c729e684a39e823636f47664d14d86f53dd
+next_action: "Open the authorized pull request and verify its GitHub checks."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -33,6 +33,12 @@ deletion checks passed again. A disposable H2 database reproduced
 the separate deactivation conflict in current main. Saving a different company
 fails the company-scoped `COMPANY_ADMIN` check, and saving the current company
 as inactive fails the lifecycle check.
+
+Company Admin errors and deletion blockers now render in red with body-text
+contrast across light and dark themes. Normal feedback, including cancellation
+and confirmed deletion, uses the ordinary foreground. The final source passed
+16 local tests under Xvfb with zero failures, errors or skips, including the
+painted red text and transitions back to the normal color.
 
 ### P29-C14 Contextual workspace actions — done in #467
 
