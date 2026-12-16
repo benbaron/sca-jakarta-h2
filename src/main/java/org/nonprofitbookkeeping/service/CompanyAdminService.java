@@ -33,9 +33,6 @@ public class CompanyAdminService
             new CompanyDependency("accounting_period", "accounting periods"),
             new CompanyDependency("period_close_range", "period close ranges"),
             new CompanyDependency("period_close_event", "period close history"),
-            new CompanyDependency("audit_event", "accounting audit history"),
-            new CompanyDependency("interchange_identity", "interchange history"),
-            new CompanyDependency("chart_of_accounts", "charts of accounts"),
             new CompanyDependency("fund", "funds"),
             new CompanyDependency("company_bank_account", "configured bank accounts"),
             new CompanyDependency("bank", "banks"),
@@ -49,6 +46,14 @@ public class CompanyAdminService
             new CompanyDependency("inventory_item", "inventory"),
             new CompanyDependency("property_custody_event", "property custody"),
             new CompanyDependency("nmr_policy_version", "NMR policies"));
+
+    private static final String CHART_SETUP_IDENTITIES = "('ORGANIZATION', 'CHART', 'CHART_OF_ACCOUNTS', 'ACCOUNT')";
+    private static final String CHART_SETUP_AUDIT = """
+            (upper(entity_type) = 'COMPANY' and action_type in ('COMPANY_CLONED', 'SCLX_IMPORTED')
+              or upper(entity_type) = 'CHART_OF_ACCOUNTS' and action_type in
+                   ('CHART_CREATED', 'CHART_UPDATED', 'CHART_CLONED', 'CHART_DELETED', 'COA_CSV_IMPORT')
+              or upper(entity_type) = 'ACCOUNT' and action_type in ('ACCOUNT_CREATED', 'ACCOUNT_UPDATED', 'ACCOUNT_DELETED'))
+            """;
 
     @Inject
     Jpa jpa;
@@ -280,11 +285,13 @@ public class CompanyAdminService
                 null);
     }
 
-    public record DeletionReview(CompanyView company, List<String> blockers)
+    public record DeletionReview(CompanyView company, List<String> blockers, List<ChartDeletionPreview> charts,
+                                 long setupMappings, long setupAuditEvents)
     {
         public DeletionReview
         {
             blockers = List.copyOf(blockers);
+            charts = List.copyOf(charts);
         }
     }
 
@@ -293,13 +300,12 @@ public class CompanyAdminService
         AuthenticatedUserSession actor = requireCompanyDeletionPermission();
         try (EntityManager em = jpa.em())
         {
-            Company target = requireDeletionTarget(em, companyId);
-            return new DeletionReview(toView(target), deletionBlockers(em, target, actor.companyCode()));
+            return deletionReview(em, requireDeletionTarget(em, companyId, LockModeType.NONE), actor.companyCode());
         }
     }
 
-    /** Permanently removes a reviewed, unused company and its administrative data in one transaction. */
-    public void deleteCompany(CompanyView reviewed)
+    /** Permanently removes a reviewed company without protected records in one transaction. */
+    public void deleteCompany(DeletionReview reviewed)
     {
         AuthenticatedUserSession actor = requireCompanyDeletionPermission();
         Objects.requireNonNull(reviewed, "reviewed company");
@@ -309,13 +315,35 @@ public class CompanyAdminService
             try
             {
                 AccountingWriteGuard.lock(em);
-                Company target = requireDeletionTarget(em, reviewed.id());
-                if (!toView(target).equals(reviewed))
+                Company target = requireDeletionTarget(em, reviewed.company().id(), LockModeType.PESSIMISTIC_WRITE);
+                if (!toView(target).equals(reviewed.company()))
                 {
                     throw new IllegalStateException("The company profile changed. Review it again before deleting.");
                 }
-                var blockers = deletionBlockers(em, target, actor.companyCode());
-                if (!blockers.isEmpty()) throw new IllegalStateException(String.join(" ", blockers));
+                var current = deletionReview(em, target, actor.companyCode());
+                if (!current.blockers().isEmpty()) throw new IllegalStateException(String.join(" ", current.blockers()));
+                if (!current.equals(reviewed))
+                {
+                    throw new IllegalStateException("The company setup changed. Review it again before deleting.");
+                }
+
+                if (!current.charts().isEmpty())
+                {
+                    target.setActiveChartOfAccounts(null);
+                    em.flush();
+                    for (var chart : current.charts())
+                    {
+                        ChartAdminService.removeReviewedChart(em, em.find(ChartOfAccounts.class, chart.chartId()));
+                    }
+                }
+                em.createNativeQuery("delete from interchange_identity where company_id = :id and upper(entity_type) in "
+                                + CHART_SETUP_IDENTITIES)
+                        .setParameter("id", target.getId()).executeUpdate();
+                em.createNativeQuery("""
+                        update audit_event set deleted_company_id = company_id,
+                            deleted_company_code = :code, company_id = null where company_id = :id and
+                        """ + CHART_SETUP_AUDIT).setParameter("code", target.getCode())
+                        .setParameter("id", target.getId()).executeUpdate();
 
                 for (String table : List.of("company_ui_preference", "company_ui_state"))
                 {
@@ -407,14 +435,14 @@ public class CompanyAdminService
         return authorizationGuard.require(ApplicationPermission.COMPANY_DELETE, "delete a company");
     }
 
-    private static Company requireDeletionTarget(EntityManager em, long companyId)
+    private static Company requireDeletionTarget(EntityManager em, long companyId, LockModeType lockMode)
     {
-        var company = em.find(Company.class, companyId);
+        var company = em.find(Company.class, companyId, lockMode);
         if (company == null) throw new IllegalArgumentException("Company no longer exists. Refresh the company list.");
         return company;
     }
 
-    private static List<String> deletionBlockers(EntityManager em, Company target, String currentCode)
+    private static DeletionReview deletionReview(EntityManager em, Company target, String currentCode)
     {
         var blockers = new ArrayList<String>();
         if (target.getCode().equalsIgnoreCase(currentCode))
@@ -441,9 +469,31 @@ public class CompanyAdminService
         }
         if (!dependencies.isEmpty())
         {
-            blockers.add("This company has " + String.join(", ", dependencies) + ". Use Active to deactivate it and retain its records.");
+            blockers.add("Deletion is blocked by " + String.join(", ", dependencies) + ".");
         }
-        return blockers;
+        long setupMappings = countDeletionRows(em, "interchange_identity", target, "upper(entity_type) in " + CHART_SETUP_IDENTITIES);
+        long setupAudit = countDeletionRows(em, "audit_event", target, CHART_SETUP_AUDIT);
+        if (countDeletionRows(em, "interchange_identity", target, "upper(entity_type) not in " + CHART_SETUP_IDENTITIES) > 0)
+            blockers.add("This company has interchange records outside chart setup.");
+        if (countDeletionRows(em, "audit_event", target, "not " + CHART_SETUP_AUDIT) > 0)
+            blockers.add("This company has audit history outside chart setup.");
+        var charts = em.createQuery("from ChartOfAccounts c where c.company = :company order by c.id", ChartOfAccounts.class)
+                .setParameter("company", target).getResultList().stream()
+                .map(chart -> ChartAdminService.reviewChartForCompanyDeletion(em, chart)).toList();
+        for (var chart : charts)
+        {
+            if (!chart.blockers().isEmpty())
+                blockers.add("Chart '" + chart.name() + "' has " + String.join(", ", chart.blockers()) + ".");
+        }
+        if (blockers.isEmpty() && target.isActive() && (!charts.isEmpty() || setupMappings > 0 || setupAudit > 0))
+            blockers.add("Choose Deactivate Company before deleting the company and its chart setup.");
+        return new DeletionReview(toView(target), blockers, charts, setupMappings, setupAudit);
+    }
+
+    private static long countDeletionRows(EntityManager em, String table, Company target, String condition)
+    {
+        return ((Number) em.createNativeQuery("select count(*) from " + table + " where company_id = :id and " + condition)
+                .setParameter("id", target.getId()).getSingleResult()).longValue();
     }
 
     /** Creates a company in a caller-owned setup transaction. */

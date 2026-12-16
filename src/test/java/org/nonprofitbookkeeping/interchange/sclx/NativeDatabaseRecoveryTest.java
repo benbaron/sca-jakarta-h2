@@ -310,7 +310,8 @@ class NativeDatabaseRecoveryTest
                     if (table.equals("bank_reconciliation_session")) migratedColumns.addAll(List.of("opening_amount", "opening_source_session_id"));
                     if (table.equals("bank_reconciliation_match")) migratedColumns.addAll(List.of("prior_cleared", "prior_cleared_on"));
                     if (table.equals("security_event")) migratedColumns.addAll(List.of("deleted_company_id", "deleted_company_code"));
-                    assertEquals(migratedColumns, columns, table + " original columns plus governed V93–V96 additions");
+                    if (table.equals("audit_event")) migratedColumns.addAll(List.of("deleted_company_id", "deleted_company_code"));
+                    assertEquals(migratedColumns, columns, table + " original columns plus governed V93–V97 additions");
                     java.util.Set<String> chartUuids = new java.util.HashSet<>();
                     int newMigrationRows = 0;
                     while (rs.next())
@@ -323,6 +324,7 @@ class NativeDatabaseRecoveryTest
                                 case "94" -> "V94__journal_information.sql";
                                 case "95" -> "V95__reconciliation_opening_provenance.sql";
                                 case "96" -> "V96__deleted_company_security_provenance.sql";
+                                case "97" -> "V97__deleted_company_setup_audit_provenance.sql";
                                 default -> null;
                             };
                             if (script != null)
@@ -361,7 +363,7 @@ class NativeDatabaseRecoveryTest
                             assertNull(rs.getObject("prior_cleared"), "V95 must not invent prior clearing flags");
                             assertNull(rs.getDate("prior_cleared_on"), "V95 must not invent prior clearing dates");
                         }
-                        if (table.equals("security_event"))
+                        if (table.equals("security_event") || table.equals("audit_event"))
                         {
                             assertNull(rs.getObject("deleted_company_id"));
                             assertNull(rs.getString("deleted_company_code"));
@@ -370,7 +372,7 @@ class NativeDatabaseRecoveryTest
                     }
                     if (table.equals("flyway_schema_history"))
                     {
-                        assertEquals(4, newMigrationRows, "Exactly the governed V93–V96 migrations were appended");
+                        assertEquals(5, newMigrationRows, "Exactly the governed V93–V97 migrations were appended");
                     }
                 }
                 Collections.sort(encoded);

@@ -238,7 +238,7 @@ class CompanySetupWizardTest
         var oldCompany = session.multiCompany();
         var oldUser = session.authenticatedUser();
         Path database = directory.resolve("setup");
-        try (Jpa ignored = new Jpa(database))
+        try (Jpa jpa = new Jpa(database))
         {
             UiServiceRegistry.reconnectToDatabase(database);
             var store = new FileAppStateStore(directory.resolve("state.json"));
@@ -341,7 +341,7 @@ class CompanySetupWizardTest
                     host.layout();
                     assertNotNull(host.activeRoot().lookup("#companyOpeningBalanceReview"));
                     assertNull(host.activeRoot().lookup("#companySetupMode"));
-                    verifyCompanyAdministration(root, host, session);
+                    verifyCompanyAdministration(root, host, session, jpa);
                     return null;
                 }
                 finally
@@ -364,10 +364,23 @@ class CompanySetupWizardTest
         }
     }
 
-    private static void verifyCompanyAdministration(AuthenticatedWorkspaceRoot root, PanelHost host, UiSessionState session)
+    private static void verifyCompanyAdministration(AuthenticatedWorkspaceRoot root, PanelHost host, UiSessionState session, Jpa jpa)
     {
         var companies = UiServiceRegistry.companyAdmin();
         CompanyView temporary = companies.createCompany("TEMPORARY", "Temporary company");
+        try (var em = jpa.em())
+        {
+            em.getTransaction().begin();
+            var company = em.find(Company.class, temporary.id());
+            var chart = new ChartOfAccounts();
+            chart.setCompany(company);
+            chart.setName("Temporary chart");
+            chart.setVersion("1");
+            chart.setStatus(ChartStatus.ACTIVE);
+            em.persist(chart);
+            company.setActiveChartOfAccounts(chart);
+            em.getTransaction().commit();
+        }
         var administration = (TabPane) host.activeRoot().lookup("#administrationTabs");
         var companyTab = administration.getTabs().stream()
                 .filter(tab -> tab.getText().equals("Company Admin")).findFirst().orElseThrow();
@@ -441,21 +454,26 @@ class CompanySetupWizardTest
         assertTrue(reopened.getSelectionModel().getSelectedItem().active());
 
         var reopenedDelete = (Button) root.lookup("#companyManagementDelete");
-        chooseDeleteConfirmation("Cancel");
         reopenedDelete.fire();
+        assertTrue(reopenedStatus.getText().contains("Choose Deactivate Company"));
+        ((Button) root.lookup("#companyManagementChangeActive")).fire();
+        var cancellationReview = chooseDeleteConfirmation("Cancel");
+        reopenedDelete.fire();
+        assertTrue(cancellationReview.get().contains("Charts of accounts: 1"));
         assertTrue(companies.findCompany("TEMPORARY").isPresent());
         assertEquals("Deletion cancelled for TEMPORARY.", reopenedStatus.getText());
         chooseDeleteConfirmation("Delete Company");
         reopenedDelete.fire();
         assertTrue(companies.findCompany("TEMPORARY").isEmpty());
-        assertFalse(reopened.getItems().contains(temporary));
+        assertTrue(reopened.getItems().stream().noneMatch(row -> row.id().equals(temporary.id())));
         assertEquals("Deleted company TEMPORARY.", reopenedStatus.getText());
         ((Button) root.lookup("#authenticationLogoutButton")).fire();
         assertFalse(session.isAuthenticated());
     }
 
-    private static void chooseDeleteConfirmation(String text)
+    private static AtomicReference<String> chooseDeleteConfirmation(String text)
     {
+        var contents = new AtomicReference<String>();
         Platform.runLater(() ->
         {
             for (Window window : List.copyOf(Window.getWindows()))
@@ -463,10 +481,15 @@ class CompanySetupWizardTest
                 if (window.getScene() == null || !(window.getScene().getRoot() instanceof DialogPane dialog)) continue;
                 for (var type : dialog.getButtonTypes())
                 {
-                    if (type.getText().equals(text)) ((Button) dialog.lookupButton(type)).fire();
+                    if (type.getText().equals(text))
+                    {
+                        contents.set(dialog.getContentText());
+                        ((Button) dialog.lookupButton(type)).fire();
+                    }
                 }
             }
         });
+        return contents;
     }
 
     private static void selectLoginAccount(javafx.scene.Node root, String username)

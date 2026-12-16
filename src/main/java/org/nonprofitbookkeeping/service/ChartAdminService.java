@@ -440,14 +440,8 @@ public final class ChartAdminService
                     throw new IllegalStateException("Chart definitions or mappings changed. Review Delete Draft Chart again.");
                 }
                 audit(em,company,actor,"CHART_DELETED",chart,state.facts(),null);
-                em.createQuery("delete from AccountAlias a where a.account.chart = :chart").setParameter("chart",chart).executeUpdate();
-                em.createQuery("delete from AccountReportSection a where a.account.chart = :chart").setParameter("chart",chart).executeUpdate();
-                em.createQuery("delete from AccountScheduleRequirement a where a.account.chart = :chart").setParameter("chart",chart).executeUpdate();
                 state.identities().forEach(em::remove);
-                // Break only links inside the unused draft. External children are blockers above.
-                em.createQuery("update Account a set a.parent = null where a.chart = :chart").setParameter("chart",chart).executeUpdate();
-                em.createQuery("delete from Account a where a.chart = :chart").setParameter("chart",chart).executeUpdate();
-                em.remove(chart);
+                removeReviewedChart(em, chart);
                 em.flush();
                 checkpoint.accept("CHART_DELETION_WRITTEN");
                 em.getTransaction().commit();
@@ -460,12 +454,42 @@ public final class ChartAdminService
         }
     }
 
-    private ChartDeletion chartDeletion(EntityManager em, ChartOfAccounts chart)
+    static void removeReviewedChart(EntityManager em, ChartOfAccounts chart)
+    {
+        em.createQuery("delete from AccountAlias a where a.account.chart = :chart").setParameter("chart", chart).executeUpdate();
+        em.createQuery("delete from AccountReportSection a where a.account.chart = :chart").setParameter("chart", chart).executeUpdate();
+        em.createQuery("delete from AccountScheduleRequirement a where a.account.chart = :chart").setParameter("chart", chart).executeUpdate();
+        em.createQuery("update Account a set a.parent = null where a.chart = :chart").setParameter("chart", chart).executeUpdate();
+        em.createQuery("delete from Account a where a.chart = :chart").setParameter("chart", chart).executeUpdate();
+        em.remove(chart);
+    }
+
+    static ChartDeletionPreview reviewChartForCompanyDeletion(EntityManager em, ChartOfAccounts chart)
+    {
+        return chartDeletion(em, chart, true).preview();
+    }
+
+    private static ChartDeletion chartDeletion(EntityManager em, ChartOfAccounts chart)
+    {
+        return chartDeletion(em, chart, false);
+    }
+
+    private static ChartDeletion chartDeletion(EntityManager em, ChartOfAccounts chart, boolean deletingCompany)
     {
         Snapshot source = snapshot(em,chart);
         List<String> blockers = new ArrayList<>();
-        if (chart.getStatus() != ChartStatus.DRAFT) blockers.add("Only a DRAFT chart can be deleted. Retain ACTIVE/RETIRED charts.");
-        chartReference(em,blockers,chart,"Company","e.activeChartOfAccounts = :chart","current company selections (select another current chart first)");
+        if (deletingCompany)
+        {
+            chartReference(em, blockers, chart, "Company",
+                    "e.activeChartOfAccounts = :chart and e.id <> (select c.company.id from ChartOfAccounts c where c = :chart)",
+                    "active chart selections in another company");
+        }
+        else
+        {
+            if (chart.getStatus() != ChartStatus.DRAFT) blockers.add("Only a DRAFT chart can be deleted. Retain ACTIVE/RETIRED charts.");
+            chartReference(em, blockers, chart, "Company", "e.activeChartOfAccounts = :chart",
+                    "current company selections (select another current chart first)");
+        }
         chartReference(em,blockers,chart,"Account","e.parent in (select a from Account a where a.chart = :chart) and e.chart <> :chart","child accounts in another chart");
         chartReference(em,blockers,chart,"TxnSplit",chartAccountCondition("account"),"journal lines");
         chartReference(em,blockers,chart,"Txn",chartAccountCondition("bankAccount"),"journal bank references");
@@ -586,7 +610,7 @@ public final class ChartAdminService
         return "Chart " + chart.getId() + " | " + chart.getPortableId() + " | " + chart.getName() + " | " + chart.getVersion() + " | " + chart.getStatus();
     }
 
-    private Snapshot snapshot(EntityManager em, ChartOfAccounts chart)
+    private static Snapshot snapshot(EntityManager em, ChartOfAccounts chart)
     {
         Company company = chart.getCompany();
         List<Account> accounts = em.createQuery("select a from Account a left join fetch a.parent where a.chart = :chart order by a.id", Account.class)

@@ -6,7 +6,9 @@ import org.nonprofitbookkeeping.model.Company;
 import org.nonprofitbookkeeping.model.Txn;
 import org.nonprofitbookkeeping.persistence.Jpa;
 import org.nonprofitbookkeeping.service.AuthenticatedUserSession;
+import org.nonprofitbookkeeping.service.AuthenticationService;
 import org.nonprofitbookkeeping.service.AuthorizationGuard;
+import org.nonprofitbookkeeping.service.CompanyAdminService;
 import org.nonprofitbookkeeping.service.CompanyCommand;
 import org.nonprofitbookkeeping.service.FundTransferTestFixture;
 import org.nonprofitbookkeeping.service.ReservedSecurityRole;
@@ -49,6 +51,47 @@ class CompanyCloneServiceTest
                 assertEquals("New HISTORY", company.getDisplayName());
                 assertNotNull(company.getActiveChartOfAccounts());
                 assertEquals(company.getId(), company.getActiveChartOfAccounts().getCompany().getId());
+            }
+            var admin = deletionAdmin(jpa);
+            var inactive = admin.setCompanyActive(admin.requireActiveCompany("HISTORY"), false);
+            var review = admin.reviewDeletion(inactive.id());
+            assertTrue(review.blockers().stream().anyMatch(text -> text.contains("Journal entries")));
+            assertThrows(IllegalStateException.class, () -> admin.deleteCompany(review));
+            assertEquals(1, transactionCount(jpa, "HISTORY"));
+        }
+    }
+
+    @Test
+    void inactiveChartOnlyCloneCanBeDeletedWithSetupAuditRetained()
+    {
+        try (Jpa jpa = new Jpa(directory.resolve("delete-chart-setup")))
+        {
+            FundTransferTestFixture.seed(jpa);
+            var clone = service(jpa, ReservedSecurityRole.ADMIN);
+            var result = clone.finish(clone.review("DEFAULT", company("WIZARD 1"), Set.of(ACCOUNTS), "DEFAULT"));
+            assertTrue(result.committed(), () -> result.messages().toString());
+            var admin = deletionAdmin(jpa);
+            var target = admin.requireActiveCompany("WIZARD 1");
+            assertTrue(admin.reviewDeletion(target.id()).blockers().stream()
+                    .anyMatch(text -> text.contains("Deactivate Company")));
+            admin.setCompanyActive(target, false);
+            var review = admin.reviewDeletion(target.id());
+            assertTrue(review.blockers().isEmpty(), review.blockers()::toString);
+            assertFalse(review.charts().isEmpty());
+            assertTrue(review.charts().get(0).accounts() > 0);
+            assertTrue(review.setupMappings() > 0);
+            assertEquals(1L, review.setupAuditEvents());
+            admin.deleteCompany(review);
+            assertTrue(admin.findCompany("WIZARD 1").isEmpty());
+            assertEquals(1, transactionCount(jpa, "DEFAULT"));
+            try (var em = jpa.em())
+            {
+                assertEquals(0L, ((Number) em.createNativeQuery("select count(*) from interchange_identity where company_id = :id")
+                        .setParameter("id", target.id()).getSingleResult()).longValue());
+                assertEquals("COMPANY_CLONED", em.createNativeQuery("""
+                        select action_type from audit_event where company_id is null
+                        and deleted_company_id = :id and deleted_company_code = 'WIZARD 1'
+                        """).setParameter("id", target.id()).getSingleResult());
             }
         }
     }
@@ -111,6 +154,16 @@ class CompanyCloneServiceTest
     private static CompanyCloneService service(Jpa jpa, ReservedSecurityRole role)
     {
         return service(jpa, role, "DEFAULT");
+    }
+
+    private static CompanyAdminService deletionAdmin(Jpa jpa)
+    {
+        var authentication = new AuthenticationService(jpa);
+        authentication.initializeSecurityIfUnambiguous();
+        long adminId = authentication.loginAccounts("DEFAULT").stream().filter(account -> account.username().equals("ADMIN"))
+                .findFirst().orElseThrow().userId();
+        var admin = authentication.authenticate("DEFAULT", adminId, new char[0]);
+        return new CompanyAdminService(jpa, new AuthorizationGuard(jpa, () -> Optional.of(admin)));
     }
 
     private static CompanyCloneService service(Jpa jpa, ReservedSecurityRole role, String company)
