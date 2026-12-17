@@ -90,7 +90,9 @@ public final class ChartOfAccountsInterchangePanel implements AppPanel
         nativeEditor = new NativeChartEditorPane(UiServiceRegistry::chartAdmin,this::chartSaved,this::showAccounts,id -> saveExistingChart(id, false));
         nativeEditor.setCommandCapabilitiesChangedListener(this::changed);
         review.setCommandCapabilitiesChangedListener(this::changed);
-        review.setCommandResultListener(result -> interchangeStatus.setText(result.message()));
+        review.setCommandResultListener(this::publishReviewResult);
+        interchangeStatus.textProperty().addListener((observable, previous, current) ->
+                interchangeStatus.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, false));
         delegate.setCommandCapabilitiesChangedListener(this::changed);
         busy.addListener((o,a,b) -> changed());
         importJson.setId("coaImportJsonButton");
@@ -569,12 +571,14 @@ public final class ChartOfAccountsInterchangePanel implements AppPanel
     {
         resultListener = listener;
         delegate.setCommandResultListener(listener);
-        review.setCommandResultListener(result ->
-        {
-            interchangeStatus.setText(result.message());
-            listener.accept(result);
-        });
         nativeEditor.setCommandResultListener(listener);
+    }
+
+    private void publishReviewResult(RunCommandResult result)
+    {
+        interchangeStatus.setText(result.message());
+        interchangeStatus.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, !result.handled());
+        resultListener.accept(result);
     }
     CoaJsonReviewPane reviewForTests() { return review; }
 

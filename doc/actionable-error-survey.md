@@ -30,6 +30,7 @@ without guessing a correction.
 
 | Workflow | Available action |
 |---|---|
+| Chart JSON import | A missing or invalid normal balance shows a red blocker with **Edit affected account**, which opens the affected proposal at **Normal balance**. If the JSON cannot be parsed into proposals, **Choose a corrected JSON file** opens the file step. |
 | SCLX export | Ownership failures expose Company Ownership Diagnostics. A typed configured bank or Journal identity also opens that record. |
 | Exchequer review | Fix account and Fix fund select the proposal and allocation. A possible duplicate reported at commit can open the identified Journal entry. |
 | Journal | Go to line selects the missing lookup or invalid amount. For imbalance it opens the amount columns while the validation shows the difference. Closed-period errors use the existing exact-range link. |

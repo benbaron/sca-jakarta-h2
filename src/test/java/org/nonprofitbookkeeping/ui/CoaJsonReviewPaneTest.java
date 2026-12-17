@@ -4,15 +4,18 @@ import javafx.application.Platform;
 import javafx.geometry.Orientation;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
+import org.nonprofitbookkeeping.interchange.coa.CoaImportMode;
 import org.nonprofitbookkeeping.model.AccountSubtype;
 import org.nonprofitbookkeeping.model.Company;
 import org.nonprofitbookkeeping.model.DatabaseSelectionState;
 import org.nonprofitbookkeeping.model.MultiCompanyState;
+import org.nonprofitbookkeeping.model.NormalBalance;
 import org.nonprofitbookkeeping.persistence.Jpa;
 import org.nonprofitbookkeeping.service.AuthenticatedUserSession;
 import org.nonprofitbookkeeping.service.FundTransferTestFixture;
@@ -594,6 +597,115 @@ class CoaJsonReviewPaneTest
             assertEquals("Literal maintenance name", maintenance.readFormStateForTests().name());
             return null;
         });
+    }
+
+    @Test
+    void missingDonorIncreaseSideOpensTheRedBlockersAccountEditorAndImportsTheCorrection() throws Exception
+    {
+        String source = """
+                {"chartOfAccounts":[{"accountNumber":"9100","name":"Checking setup","accountType":"BANK",
+                  "effectiveIncreaseSide":"DEBIT","currency":"USD"}]}
+                """;
+        long before = accountCount();
+        reviewNewChartSource(source);
+        await(() -> button("coaReviewFixAccount") != null && !button("coaReviewFixAccount").isDisabled());
+        FxTestSupport.onFx(() ->
+        {
+            Label blocker = (Label) panel.root().lookup("#coaReviewBlockingMessage");
+            assertTrue(blocker.getText().contains("9100 — Checking setup"));
+            assertRed(blocker);
+            check("coaReviewAcknowledged").setSelected(true);
+            assertTrue(button("coaReviewNext").isDisabled());
+            button("coaReviewFixAccount").fire();
+            assertEquals(1, pages().getSelectionModel().getSelectedIndex());
+            return null;
+        });
+        await(() -> combo("coaReviewNormalBalance") != null && combo("coaReviewNormalBalance").isFocused());
+        FxTestSupport.onFx(() ->
+        {
+            assertEquals("9100", field("coaReviewCode").getText());
+            assertNull(combo("coaReviewNormalBalance").getValue());
+            combo("coaReviewNormalBalance").setValue(NormalBalance.DEBIT);
+            button("coaReviewApply").fire();
+            return null;
+        });
+        await(() -> status().startsWith("Account changes applied"));
+        assertEquals(before, accountCount());
+        FxTestSupport.onFx(() ->
+        {
+            check("coaReviewAcknowledged").setSelected(true);
+            assertFalse(button("coaReviewNext").isDisabled());
+            button("coaReviewNext").fire();
+            button("coaReviewCommit").fire();
+            return null;
+        });
+        await(() -> panel.interchangeStatusForTests().getText().startsWith("Imported reviewed accounts"));
+        try (Jpa jpa = new Jpa(database); var em = jpa.em())
+        {
+            assertEquals(NormalBalance.DEBIT, em.createQuery(
+                    "select a.normalBalance from Account a where a.code = '9100'", NormalBalance.class).getSingleResult());
+        }
+        assertEquals(source, Files.readString(file));
+    }
+
+    @Test
+    void unreadableSourceShowsRedAndOpensFileSelectionForTheCorrectedFile() throws Exception
+    {
+        reviewNewChartSource("{\"chartOfAccounts\": [");
+        await(() -> button("coaReviewFixSource") != null && button("coaReviewFixSource").isVisible());
+        FxTestSupport.onFx(() ->
+        {
+            Label wizardStatus = (Label) panel.root().lookup("#coaReviewStatus");
+            assertTrue(wizardStatus.getText().contains("Malformed Chart of Accounts JSON"));
+            assertRed(wizardStatus);
+            assertRed(panel.interchangeStatusForTests());
+            button("coaReviewFixSource").fire();
+            return null;
+        });
+        await(() -> button("coaReviewChooseFile") != null && button("coaReviewChooseFile").isFocused());
+        Files.writeString(file, """
+                {"chartOfAccounts":[{"accountNumber":"9100","name":"Checking setup","accountType":"BANK",
+                  "increaseSide":"DEBIT","currency":"USD"}]}
+                """);
+        FxTestSupport.onFx(() ->
+        {
+            button("coaReviewChooseFile").fire();
+            assertFalse(panel.interchangeStatusForTests().getPseudoClassStates()
+                    .contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
+            button("coaReviewNext").fire();
+            button("coaReviewNext").fire();
+            return null;
+        });
+        await(() -> proposals() != null && proposals().getItems().size() == 1);
+    }
+
+    private void reviewNewChartSource(String source) throws Exception
+    {
+        file = Files.writeString(directory.resolve("new-company-chart.json"), source);
+        FxTestSupport.onFx(() ->
+        {
+            button("coaReviewPrevious").fire();
+            button("coaReviewPrevious").fire();
+            Platform.runLater(() -> Window.getWindows().stream().filter(Window::isShowing)
+                    .map(window -> window.getScene().getRoot()).filter(DialogPane.class::isInstance)
+                    .map(DialogPane.class::cast).findFirst()
+                    .ifPresent(dialog -> ((Button) dialog.lookupButton(ButtonType.OK)).fire()));
+            button("coaReviewChooseFile").fire();
+            button("coaReviewNext").fire();
+            combo("coaJsonImportMode").setValue(CoaImportMode.CREATE_NEW_CHART);
+            button("coaReviewNext").fire();
+            return null;
+        });
+    }
+
+    private void assertRed(Label label)
+    {
+        var root = stage.getScene().getRoot();
+        WorkspaceTextContrastEnforcer.refresh(root);
+        root.applyCss();
+        var color = (Color) label.getTextFill();
+        assertTrue(color.getRed() > color.getGreen() + 0.2 && color.getRed() > color.getBlue() + 0.2,
+                () -> label.getText() + " rendered with " + color);
     }
 
     @Test

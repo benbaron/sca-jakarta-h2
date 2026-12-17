@@ -204,7 +204,11 @@ public final class ChartOfAccountsJsonService
         }
         catch (IOException ex)
         {
-            throw new IllegalArgumentException("Malformed Chart of Accounts JSON: " + ex.getMessage(), ex);
+            throw new SourceFormatException("Malformed Chart of Accounts JSON: " + ex.getMessage(), ex);
+        }
+        catch (IllegalArgumentException ex)
+        {
+            throw new SourceFormatException(ex.getMessage(), ex);
         }
 
         if (parsed.accounts().size() > MAX_ACCOUNT_COUNT)
@@ -261,6 +265,15 @@ public final class ChartOfAccountsJsonService
                     counts,
                     scope,
                     originalChart);
+        }
+    }
+
+    /** Source structure could not be read into editable proposals. */
+    public static final class SourceFormatException extends IllegalArgumentException
+    {
+        private SourceFormatException(String message, Exception cause)
+        {
+            super(message, cause);
         }
     }
 
@@ -445,10 +458,7 @@ public final class ChartOfAccountsJsonService
                 mapping.type(),
                 mapping.function(),
                 optionalEnum(AccountSubtype.class, node.get("subtype"), path + ".subtype"),
-                parseEnum(
-                        NormalBalance.class,
-                        requiredText(node, "normalBalance", path + ".normalBalance"),
-                        path + ".normalBalance"),
+                readNormalBalance(node.get("normalBalance")),
                 optionalText(node.get("parentCode")),
                 optionalBoolean(node, "posting", true, path + ".posting"),
                 optionalBoolean(node, "active", true, path + ".active"),
@@ -518,12 +528,9 @@ public final class ChartOfAccountsJsonService
         String sourceCode = requiredText(node, "accountNumber", path + ".accountNumber");
         String donorType = requiredText(node, "accountType", path + ".accountType");
         TypeMapping mapping = donorType(donorType, path + ".accountType");
-        NormalBalance increase = parseEnum(
-                NormalBalance.class,
-                requiredText(node, "increaseSide", path + ".increaseSide"),
-                path + ".increaseSide");
+        NormalBalance increase = readNormalBalance(node.get("increaseSide"));
         String effective = optionalText(node.get("effectiveIncreaseSide"));
-        if (effective != null && !increase.name().equalsIgnoreCase(effective))
+        if (increase != null && effective != null && !increase.name().equalsIgnoreCase(effective))
         {
             messages.add(error(
                     "COA_DONOR_EFFECTIVE_SIDE",
@@ -616,7 +623,7 @@ public final class ChartOfAccountsJsonService
                         "$.accounts[" + index + "].code",
                         "More than one source account maps to target code " + targetCode + "."));
             }
-            validateBasic(account, targetCode, index, messages);
+            validateBasic(account, targetCode, index, chart.sourceFamily(), messages);
         }
 
         Map<String, ExistingAccount> existing = target.existingAccounts();
@@ -655,6 +662,12 @@ public final class ChartOfAccountsJsonService
             {
                 items.add(new CoaPreviewItem(
                         account, "", CoaPreviewItem.Disposition.BLOCKED, null, false));
+                continue;
+            }
+            if (account.normalBalance() == null)
+            {
+                items.add(new CoaPreviewItem(account, targetCode, CoaPreviewItem.Disposition.BLOCKED,
+                        current == null ? null : current.id(), current != null && current.hasHistory()));
                 continue;
             }
             if (current == null)
@@ -971,6 +984,7 @@ public final class ChartOfAccountsJsonService
             CoaAccountData account,
             String targetCode,
             int index,
+            CoaChartData.SourceFamily sourceFamily,
             List<InterchangeValidationMessage> messages)
     {
         String path = "$.accounts[" + index + "]";
@@ -1013,10 +1027,13 @@ public final class ChartOfAccountsJsonService
         }
         if (account.normalBalance() == null)
         {
+            String balancePath = sourceFamily == CoaChartData.SourceFamily.DONOR_COMPATIBILITY
+                    ? "$.chartOfAccounts[" + index + "].increaseSide" : path + ".normalBalance";
             messages.add(error(
                     "COA_NORMAL_BALANCE_REQUIRED",
-                    path + ".normalBalance",
-                    "Normal balance is required."));
+                    balancePath,
+                    "Account " + account.sourceCode() + " — " + account.name()
+                            + " needs a normal balance. Choose Debit or Credit in Edit Account."));
         }
         else if (!normalBalanceCompatible(account.type(), account.normalBalance()))
         {
@@ -1503,6 +1520,17 @@ public final class ChartOfAccountsJsonService
     {
         String text = optionalText(value);
         return text == null ? null : parseEnum(type, text, path);
+    }
+
+    private static NormalBalance readNormalBalance(JsonNode value)
+    {
+        if (value == null || !value.isTextual()) return null;
+        return switch (value.textValue().trim().toUpperCase(Locale.ROOT))
+        {
+            case "DEBIT" -> NormalBalance.DEBIT;
+            case "CREDIT" -> NormalBalance.CREDIT;
+            default -> null;
+        };
     }
 
     private static boolean dateInRange(LocalDate date)

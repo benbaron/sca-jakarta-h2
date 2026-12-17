@@ -127,6 +127,7 @@ public class ProductionWorkspaceWindow extends BorderPane
         {
             commandStatusLabel.setText("");
             commandStatusLabel.setTooltip(null);
+            commandStatusLabel.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, false);
         });
         MainWindow.sharedSessionState().onAuthenticationChanged(ignored -> refreshGlobalCommandState());
 
@@ -488,7 +489,8 @@ public class ProductionWorkspaceWindow extends BorderPane
     private void presentCommandResult(AppPanel.RunCommandResult result)
     {
         commandStatusLabel.setText(result.message());
-        commandStatusLabel.setTooltip(new Tooltip(result.message()));
+        commandStatusLabel.setTooltip(result.message().isBlank() ? null : new Tooltip(result.message()));
+        commandStatusLabel.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, !result.handled());
         refreshGlobalCommandState();
     }
 
@@ -808,6 +810,7 @@ public class ProductionWorkspaceWindow extends BorderPane
     private void showWorkspaceMessage(String title, String message)
     {
         commandStatusLabel.setText(title + ": " + message);
+        commandStatusLabel.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, false);
         commandStatusLabel.setTooltip(new Tooltip(title + "\n" + message));
     }
 

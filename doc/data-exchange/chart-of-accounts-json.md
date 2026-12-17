@@ -250,6 +250,12 @@ Selected Proposals. Deletion omits source rows only, never saved accounts.
 Original Source and Diagnostics has validation/original-JSON tabs; the review's
 header and body have a persistent draggable divider and both-axis scrolling.
 
+A missing or invalid normal balance, including donor `increaseSide`, appears
+as a red blocker in Proposed Accounts. **Edit affected account** opens the
+specific proposal at **Normal balance**. Choose Debit or Credit and apply the
+edit. If the source format prevents a preview, **Choose a corrected JSON file**
+opens file selection so the corrected file can be reviewed.
+
 Edit Account supports code, name, type, function, optional subtype, normal balance,
 parent, posting/active, effective dates, opening-balance field, currency and description.
 Apply Account Changes accepts parsable edits into the transient review and reruns
