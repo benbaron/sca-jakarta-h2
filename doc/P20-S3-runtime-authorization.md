@@ -14,7 +14,7 @@ P20-S3 uses a small application-owned permission vocabulary rather than editable
 |---|---|
 | `BOOKKEEPING_WRITE` | Create or mutate accounting/operational bookkeeping facts. |
 | `COMPANY_ADMIN` | Maintain non-security company configuration and durable company master data. |
-| `COMPANY_DELETE` | Permanently delete an unused company after reviewing its identity and dependencies. |
+| `COMPANY_DELETE` | Permanently delete a company without protected business records after reviewing its identity and dependencies. A company with chart setup must be inactive before deletion. |
 | `SECURITY_ADMIN` | Maintain users, roles, assignments, credentials, and security configuration. |
 | `DATABASE_ADMIN` | Perform post-login database administration, diagnostic ownership repair, and sample-data administration. |
 | `EXPORT` | Produce non-mutating reports or exports from data the account may read. |

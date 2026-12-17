@@ -338,11 +338,13 @@ company in the list. **Deactivate Company** keeps its records and removes it
 from sign-in and workspace choices. **Reactivate Company** restores those
 choices. Companies remain visible in Manage Companies when inactive.
 
-Use **Delete Company…** to review permanent removal of an unused company.
-Review the company name and confirm. Saved setup or accounting records block
-deletion and appear in the message above the list. To manage the company you
-used for this sign-in, choose **Return to Sign In** and authenticate through
-another active company.
+Use **Delete Company…** to review permanent removal. For a company with chart
+setup, choose **Deactivate Company** first if it is still active. Review the
+company name and the counts of charts, account definitions and import mappings
+before confirming. The audit trail is retained. Journal entries, bank and period
+history, other saved business records and external references appear as blockers
+above the list. To manage the company you used for this sign-in, choose
+**Return to Sign In** and authenticate through another active company.
 
 ## Administration: company profiles, charts and reporting defaults
 

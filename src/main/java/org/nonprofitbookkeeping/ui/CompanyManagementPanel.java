@@ -14,6 +14,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
 import org.nonprofitbookkeeping.service.ApplicationPermission;
+import org.nonprofitbookkeeping.service.ChartDeletionPreview;
 import org.nonprofitbookkeeping.service.CompanyView;
 
 import java.util.function.Function;
@@ -174,10 +175,16 @@ final class CompanyManagementPanel
             }
 
             var target = review.company();
+            String effects = "This permanently deletes the company profile, company access assignments and workspace preferences.";
+            if (!review.charts().isEmpty() || review.setupMappings() > 0)
+            {
+                long accounts = review.charts().stream().mapToLong(ChartDeletionPreview::accounts).sum();
+                effects += "\n\nCompany setup to remove\nCharts of accounts: %d\nAccount definitions: %d\nImport mappings: %d"
+                        .formatted(review.charts().size(), accounts, review.setupMappings());
+            }
+            effects += "\n\nThe audit trail for this company is retained.";
             var confirm = new ButtonType("Delete Company", ButtonData.OK_DONE);
-            var dialog = new Alert(Alert.AlertType.CONFIRMATION,
-                    "This permanently deletes the company profile, company access assignments and workspace preferences.",
-                    ButtonType.CANCEL, confirm);
+            var dialog = new Alert(Alert.AlertType.CONFIRMATION, effects, ButtonType.CANCEL, confirm);
             dialog.setTitle("Delete Company");
             dialog.setHeaderText("Delete " + target.code() + " — " + target.displayName() + "?");
             if (root.getScene() != null) dialog.initOwner(root.getScene().getWindow());
@@ -193,7 +200,7 @@ final class CompanyManagementPanel
                 setFeedback("The database or company access changed. Sign in and review deletion again.", true);
                 return;
             }
-            controller.delete(target);
+            controller.delete(review);
             companies.getSelectionModel().clearSelection();
             load(null);
             setFeedback("Deleted company " + target.code() + ".", false);

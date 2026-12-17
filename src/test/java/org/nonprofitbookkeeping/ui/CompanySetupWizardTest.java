@@ -25,6 +25,7 @@ import org.nonprofitbookkeeping.model.MultiCompanyState;
 import org.nonprofitbookkeeping.persistence.Jpa;
 import org.nonprofitbookkeeping.service.AuthenticatedUserSession;
 import org.nonprofitbookkeeping.service.AuthenticationService;
+import org.nonprofitbookkeeping.service.ChartCommand;
 import org.nonprofitbookkeeping.service.CompanyAdminService;
 import org.nonprofitbookkeeping.service.CompanyView;
 import org.nonprofitbookkeeping.service.LoginAccountView;
@@ -230,7 +231,7 @@ class CompanySetupWizardTest
     }
 
     @Test
-    void signInWizardReviewsBeforeSavingAndEachEditorReturnsToTheSameSetup() throws Exception
+    void companyLifecycleCreatesEditsAndDeletesTheSameCompanyThroughTheDesktop() throws Exception
     {
         FxTestSupport.initToolkitOrSkip();
         var session = MainWindow.sharedSessionState();
@@ -290,7 +291,9 @@ class CompanySetupWizardTest
                     assertFalse(finish.isDisabled());
                     finish.fire();
                     assertEquals("Saved WIZARD.", ((Label) root.lookup("#companySetupStatus")).getText());
-                    assertTrue(controller.listCompanies().stream().anyMatch(company -> company.code().equals("WIZARD")));
+                    var created = controller.listCompanies().stream()
+                            .filter(company -> company.code().equals("WIZARD")).findFirst().orElseThrow();
+                    assertEquals("Wizard company", created.displayName());
 
                     var wizard = root.getCenter();
                     ((Button) wizard.lookup("#companySetupSelectCompany")).fire();
@@ -341,7 +344,7 @@ class CompanySetupWizardTest
                     host.layout();
                     assertNotNull(host.activeRoot().lookup("#companyOpeningBalanceReview"));
                     assertNull(host.activeRoot().lookup("#companySetupMode"));
-                    verifyCompanyAdministration(root, host, session);
+                    editAndDeleteCompany(root, host, session, created);
                     return null;
                 }
                 finally
@@ -364,10 +367,10 @@ class CompanySetupWizardTest
         }
     }
 
-    private static void verifyCompanyAdministration(AuthenticatedWorkspaceRoot root, PanelHost host, UiSessionState session)
+    private static void editAndDeleteCompany(AuthenticatedWorkspaceRoot root, PanelHost host, UiSessionState session, CompanyView created)
     {
         var companies = UiServiceRegistry.companyAdmin();
-        CompanyView temporary = companies.createCompany("TEMPORARY", "Temporary company");
+        UiServiceRegistry.chartAdmin().save(new ChartCommand(null, "Wizard chart", "1", false, null));
         var administration = (TabPane) host.activeRoot().lookup("#administrationTabs");
         var companyTab = administration.getTabs().stream()
                 .filter(tab -> tab.getText().equals("Company Admin")).findFirst().orElseThrow();
@@ -381,8 +384,10 @@ class CompanySetupWizardTest
         ein.setText("12-3456789");
         displayName.setText("Renamed wizard company");
         ((Button) companyTab.getContent().lookup("#companyAdminSave")).fire();
-        assertEquals("Renamed wizard company", companies.findCompany("WIZARD").orElseThrow().displayName());
-        assertEquals("12-3456789", companies.findCompany("WIZARD").orElseThrow().ein());
+        var edited = companies.findCompany(created.code()).orElseThrow();
+        assertEquals(created.id(), edited.id());
+        assertEquals("Renamed wizard company", edited.displayName());
+        assertEquals("12-3456789", edited.ein());
 
         root.logout();
         root.applyCss();
@@ -405,26 +410,17 @@ class CompanySetupWizardTest
         var change = (Button) root.lookup("#companyManagementChangeActive");
         var delete = (Button) root.lookup("#companyManagementDelete");
         var status = (Label) root.lookup("#companyManagementStatus");
-        var current = table.getItems().stream().filter(row -> row.code().equals("WIZARD")).findFirst().orElseThrow();
-        table.getSelectionModel().select(current);
+        assertTrue(table.getItems().contains(edited));
+        table.getSelectionModel().select(edited);
         assertTrue(change.isDisabled());
         assertTrue(delete.isDisabled());
         assertTrue(status.getText().contains("Return to sign-in and choose another active company"));
-        table.getSelectionModel().select(temporary);
-        assertFalse(change.isDisabled());
-        change.fire();
-        assertEquals("Deactivated TEMPORARY.", status.getText());
-        assertFalse(companies.findCompany("TEMPORARY").orElseThrow().active());
-        assertFalse(table.getSelectionModel().getSelectedItem().active());
-        assertFalse(session.multiCompany().recentCompanyCodes().contains("TEMPORARY"));
-
         ((Button) root.lookup("#authenticationLogoutButton")).fire();
         root.applyCss();
         assertFalse(session.isAuthenticated());
         assertNull(root.lookup("#companyManagementTable"));
         @SuppressWarnings("unchecked")
         var companySelector = (ComboBox<CompanyView>) root.lookup("#authenticationCompanySelector");
-        assertFalse(companySelector.getItems().stream().anyMatch(item -> item.code().equals("TEMPORARY")));
         companySelector.setValue(companySelector.getItems().stream().filter(item -> item.code().equals("DEFAULT"))
                 .findFirst().orElseThrow());
         assertEquals("DEFAULT", session.multiCompany().activeCompanyCode());
@@ -434,28 +430,42 @@ class CompanySetupWizardTest
         root.layout();
         @SuppressWarnings("unchecked")
         var reopened = (TableView<CompanyView>) root.lookup("#companyManagementTable");
-        reopened.getSelectionModel().select(companies.findCompany("TEMPORARY").orElseThrow());
-        ((Button) root.lookup("#companyManagementChangeActive")).fire();
+        assertTrue(reopened.getItems().contains(edited));
+        reopened.getSelectionModel().select(edited);
+        var reopenedChange = (Button) root.lookup("#companyManagementChangeActive");
         var reopenedStatus = (Label) root.lookup("#companyManagementStatus");
-        assertEquals("Reactivated TEMPORARY.", reopenedStatus.getText());
-        assertTrue(reopened.getSelectionModel().getSelectedItem().active());
-
         var reopenedDelete = (Button) root.lookup("#companyManagementDelete");
-        chooseDeleteConfirmation("Cancel");
         reopenedDelete.fire();
-        assertTrue(companies.findCompany("TEMPORARY").isPresent());
-        assertEquals("Deletion cancelled for TEMPORARY.", reopenedStatus.getText());
+        assertTrue(reopenedStatus.getText().contains("Choose Deactivate Company"));
+        reopenedChange.fire();
+        assertEquals("Deactivated WIZARD.", reopenedStatus.getText());
+        assertFalse(reopened.getSelectionModel().getSelectedItem().active());
+        assertFalse(companies.findCompany(created.code()).orElseThrow().active());
+        assertFalse(session.multiCompany().recentCompanyCodes().contains(created.code()));
+        reopenedChange.fire();
+        assertEquals("Reactivated WIZARD.", reopenedStatus.getText());
+        assertTrue(reopened.getSelectionModel().getSelectedItem().active());
+        reopenedChange.fire();
+        assertFalse(reopened.getSelectionModel().getSelectedItem().active());
+        var cancellationReview = chooseDeleteConfirmation("Cancel");
+        reopenedDelete.fire();
+        assertTrue(cancellationReview.get().contains("Charts of accounts: 1"));
+        assertEquals(created.id(), companies.findCompany(created.code()).orElseThrow().id());
+        assertEquals("Deletion cancelled for WIZARD.", reopenedStatus.getText());
         chooseDeleteConfirmation("Delete Company");
         reopenedDelete.fire();
-        assertTrue(companies.findCompany("TEMPORARY").isEmpty());
-        assertFalse(reopened.getItems().contains(temporary));
-        assertEquals("Deleted company TEMPORARY.", reopenedStatus.getText());
+        assertTrue(companies.findCompany(created.code()).isEmpty());
+        assertTrue(reopened.getItems().stream().noneMatch(row -> row.id().equals(created.id())));
+        assertEquals("Deleted company WIZARD.", reopenedStatus.getText());
         ((Button) root.lookup("#authenticationLogoutButton")).fire();
         assertFalse(session.isAuthenticated());
+        assertTrue(companySelector.getItems().stream().noneMatch(row -> row.id().equals(created.id())));
+        assertEquals("DEFAULT", companySelector.getValue().code());
     }
 
-    private static void chooseDeleteConfirmation(String text)
+    private static AtomicReference<String> chooseDeleteConfirmation(String text)
     {
+        var contents = new AtomicReference<String>();
         Platform.runLater(() ->
         {
             for (Window window : List.copyOf(Window.getWindows()))
@@ -463,10 +473,15 @@ class CompanySetupWizardTest
                 if (window.getScene() == null || !(window.getScene().getRoot() instanceof DialogPane dialog)) continue;
                 for (var type : dialog.getButtonTypes())
                 {
-                    if (type.getText().equals(text)) ((Button) dialog.lookupButton(type)).fire();
+                    if (type.getText().equals(text))
+                    {
+                        contents.set(dialog.getContentText());
+                        ((Button) dialog.lookupButton(type)).fire();
+                    }
                 }
             }
         });
+        return contents;
     }
 
     private static void selectLoginAccount(javafx.scene.Node root, String username)

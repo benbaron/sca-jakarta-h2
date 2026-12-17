@@ -1,17 +1,50 @@
 ---
-plan_version: 583
+plan_version: 584
 active_phase: P19
-active_slice: P19-C5
+active_slice: P19-C6
 active_status: VERIFYING
-active_branch: codex/P19-C5-company-management-at-sign-in
-active_pull_request: 469
-active_head: c5bdd67e54f9b5ac5d2ab612ae001ea3a22b7388
-next_action: "Verify Maven PR Tests for PR #469 and check the sign-in and Company Admin panels in the native desktop build."
+active_branch: codex/P19-C6-delete-setup-companies
+active_pull_request: null
+active_head: 0e6bda9620f215a0ffd18ddbd017bc65016c2bda
+next_action: "On publication authorization, open a pull request for P19-C6 and verify GitHub CI."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P19-C5 Company lifecycle at sign-in
+### P19-C6 Deleting inactive companies with chart setup
+
+The Company Setup clone writes chart definitions, import mappings and a clone
+audit even when Journal and financial history are excluded. Allow an
+Administrator to review and delete those definitions and mappings for an
+inactive company. Retain setup audit and security events with the original
+company ID and code. Protect operational history, other business records and
+foreign references, and recheck the preview inside the deletion transaction.
+
+Baseline compilation passed on merged main `62441398`. Implemented in
+`737ec3ba`. All 32 focused tests passed with zero failures, errors or skips.
+The 19-test Xvfb run covers the actual Management panel, an accounts-only
+Company Setup clone, Journal history retention, authorization, stale review,
+foreign chart selection and native recovery. The additional 13 tests cover the
+existing native chart and draft deletion services. V97 adds nullable deleted
+company provenance to setup audit rows and preserves the frozen recovery
+fixture. Updated the Word manual and operation rules.
+
+The full-cycle JavaFX regression now follows one company ID from Company
+Setup through saving a new display name and EIN, deactivating and reactivating
+from another sign-in company, cancelling and confirming deletion, and checking
+both company lists. The final expanded UI run passed all eight tests under
+Xvfb with zero failures, errors or skips, including production route coverage.
+
+Java 17 `mvn clean verify` passed for the production change with 1,454 tests
+reported, no failures or errors, and 241 headless skips. The follow-up
+changes only the lifecycle test, which ran under Xvfb as recorded above.
+The branch is local. On the desktop, choose another active company and sign
+in as Administrator via **Manage Companies**, select the inactive setup
+company, and confirm **Delete Company…** after reviewing the displayed counts.
+
+### P19-C5 Company lifecycle at sign-in — done in #469
+
+GitHub main includes the PR merge at `62441398`.
 
 Company Setup at sign-in opens the existing create and clone wizard. Manage
 Companies at sign-in authenticates an Administrator for deactivation,

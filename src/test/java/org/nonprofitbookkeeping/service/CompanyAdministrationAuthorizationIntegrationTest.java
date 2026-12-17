@@ -41,20 +41,23 @@ class CompanyAdministrationAuthorizationIntegrationTest
             CompanyView target = setup.createCompany("REMOVE-ME", "Temporary company");
             var current = new AtomicReference<Optional<AuthenticatedUserSession>>(Optional.empty());
             var companies = guardedCompanies(jpa, current::get);
-            assertThrows(AuthorizationException.class, () -> setup.deleteCompany(target));
-            assertThrows(AuthorizationException.class, () -> companies.deleteCompany(target));
+            current.set(Optional.of(signIn(authentication, "DEFAULT", "ADMIN")));
+            var initialReview = companies.reviewDeletion(target.id());
+            current.set(Optional.empty());
+            assertThrows(AuthorizationException.class, () -> setup.deleteCompany(initialReview));
+            assertThrows(AuthorizationException.class, () -> companies.deleteCompany(initialReview));
             for (String username : List.of("MANAGER", "ACCOUNTANT", "VIEWER"))
             {
                 current.set(Optional.of(signIn(authentication, "DEFAULT", username)));
                 assertThrows(AuthorizationException.class, () -> companies.reviewDeletion(target.id()));
-                assertThrows(AuthorizationException.class, () -> companies.deleteCompany(target));
+                assertThrows(AuthorizationException.class, () -> companies.deleteCompany(initialReview));
             }
             assertEquals(target, setup.findCompany(target.code()).orElseThrow());
 
             var targetSession = signIn(authentication, target.code(), "ADMIN");
             current.set(Optional.of(targetSession));
             assertTrue(companies.reviewDeletion(target.id()).blockers().get(0).contains("current company"));
-            assertThrows(IllegalStateException.class, () -> companies.deleteCompany(target));
+            assertThrows(IllegalStateException.class, () -> companies.deleteCompany(initialReview));
             authentication.logout(targetSession, "Test company sign-out");
             current.set(Optional.of(signIn(authentication, "DEFAULT", "ADMIN")));
             try (EntityManager em = jpa.em())
@@ -66,7 +69,7 @@ class CompanyAdministrationAuthorizationIntegrationTest
             }
             var review = companies.reviewDeletion(target.id());
             assertTrue(review.blockers().isEmpty(), review.blockers()::toString);
-            companies.deleteCompany(review.company());
+            companies.deleteCompany(review);
 
             assertTrue(companies.findCompany(target.code()).isEmpty());
             assertEquals(1, companies.listActiveCompanyViews().size());
@@ -98,7 +101,8 @@ class CompanyAdministrationAuthorizationIntegrationTest
             var admin = signIn(authentication, "DEFAULT", "ADMIN");
             var companies = guardedCompanies(jpa, () -> Optional.of(admin));
             CompanyView target = companies.createCompany("RETAIN", "Setup company");
-            assertTrue(companies.reviewDeletion(target.id()).blockers().isEmpty());
+            var originalReview = companies.reviewDeletion(target.id());
+            assertTrue(originalReview.blockers().isEmpty());
             try (EntityManager em = jpa.em())
             {
                 em.getTransaction().begin();
@@ -106,13 +110,26 @@ class CompanyAdministrationAuthorizationIntegrationTest
                         .setParameter("id", target.id()).executeUpdate();
                 em.getTransaction().commit();
             }
-            assertTrue(assertThrows(IllegalStateException.class, () -> companies.deleteCompany(target))
+            assertTrue(assertThrows(IllegalStateException.class, () -> companies.deleteCompany(originalReview))
                     .getMessage().contains("profile changed"));
-            CompanyView reviewed = companies.reviewDeletion(target.id()).company();
-            seedOwnedCharts(jpa, target.id());
+            var inactive = companies.setCompanyActive(companies.reviewDeletion(target.id()).company(), false);
+            var reviewed = companies.reviewDeletion(target.id());
+            var charts = seedOwnedCharts(jpa, target.id());
             assertTrue(assertThrows(IllegalStateException.class, () -> companies.deleteCompany(reviewed))
-                    .getMessage().contains("charts of accounts"));
-            assertEquals(reviewed, companies.findCompany(target.code()).orElseThrow());
+                    .getMessage().contains("setup changed"));
+            assertEquals(inactive, companies.findCompany(target.code()).orElseThrow());
+            assertEquals(2, companies.listCompanyCharts(target.id()).size());
+            var beforeForeignReference = companies.reviewDeletion(target.id());
+            assertTrue(beforeForeignReference.blockers().isEmpty(), beforeForeignReference.blockers()::toString);
+            try (EntityManager em = jpa.em())
+            {
+                em.getTransaction().begin();
+                em.createNativeQuery("update company set active_chart_of_accounts_id = :chart where code = 'DEFAULT'")
+                        .setParameter("chart", charts.activeId()).executeUpdate();
+                em.getTransaction().commit();
+            }
+            assertTrue(assertThrows(IllegalStateException.class, () -> companies.deleteCompany(beforeForeignReference))
+                    .getMessage().contains("active chart selections in another company"));
             assertEquals(2, companies.listCompanyCharts(target.id()).size());
         }
     }
@@ -153,7 +170,7 @@ class CompanyAdministrationAuthorizationIntegrationTest
             assertTrue(companies.listCompanyViews().contains(inactive));
             assertFalse(companies.listActiveCompanyViews().contains(inactive));
             assertTrue(companies.listCompanyCharts(target.id()).size() > 0);
-            assertTrue(companies.reviewDeletion(target.id()).blockers().stream().anyMatch(text -> text.contains("charts of accounts")));
+            assertTrue(companies.reviewDeletion(target.id()).blockers().isEmpty());
 
             assertThrows(IllegalStateException.class, () -> companies.setCompanyActive(stale, true));
             assertEquals(target, companies.setCompanyActive(inactive, true));
