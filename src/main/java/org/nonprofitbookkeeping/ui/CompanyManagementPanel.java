@@ -23,10 +23,12 @@ import java.util.function.Function;
 final class CompanyManagementPanel
 {
     private final BorderPane root = new BorderPane();
+    private final BorderPane body = new BorderPane();
     private final TableView<CompanyView> companies = new TableView<>();
     private final Button changeActive = new Button();
     private final Button delete = new Button("Delete Company…");
     private final Label status = new Label();
+    private final ErrorAction deletionRemedy = new ErrorAction("companyManagementReviewDeletion");
     private final CompanySessionController controller;
     private final String signInCompany;
 
@@ -65,8 +67,9 @@ final class CompanyManagementPanel
         var rowActions = RowActions.install(companies,
                 company -> java.util.List.of(RowActions.copy("Copy Company Code", company.code())));
         var commands = new FlowPane(8, 6, changeActive, delete, reload, rowActions);
-        root.setTop(new VBox(6, title, commands, status));
-        root.setCenter(companies);
+        root.setTop(new VBox(6, title, commands, status, deletionRemedy));
+        body.setCenter(companies);
+        root.setCenter(body);
     }
 
     void onShown()
@@ -88,6 +91,7 @@ final class CompanyManagementPanel
 
     void refresh()
     {
+        if (body.getCenter() != companies) body.setCenter(companies);
         CompanyView selected = companies.getSelectionModel().getSelectedItem();
         try
         {
@@ -138,7 +142,7 @@ final class CompanyManagementPanel
     private void updateActions()
     {
         CompanyView selected = companies.getSelectionModel().getSelectedItem();
-        boolean unavailable = selected == null || isSignInCompany(selected);
+        boolean unavailable = body.getCenter() != companies || selected == null || isSignInCompany(selected);
         changeActive.setText(selected != null && !selected.active() ? "Reactivate Company" : "Deactivate Company");
         changeActive.setDisable(unavailable || !UiPermissionGate.allows(ApplicationPermission.COMPANY_LIFECYCLE));
         delete.setDisable(unavailable || !UiPermissionGate.allows(ApplicationPermission.COMPANY_DELETE));
@@ -171,6 +175,10 @@ final class CompanyManagementPanel
             if (!review.blockers().isEmpty())
             {
                 setFeedback("Cannot delete " + selected.code() + ". " + String.join(" ", review.blockers()), true);
+                if (review.deactivationRequired())
+                    deletionRemedy.offer("Deactivate Company", this::changeActive);
+                else
+                    deletionRemedy.offer("Review protected records", () -> showProtectedRecords(review));
                 return;
             }
 
@@ -211,8 +219,27 @@ final class CompanyManagementPanel
         }
     }
 
+    private void showProtectedRecords(org.nonprofitbookkeeping.service.CompanyAdminService.DeletionReview review)
+    {
+        Button back = new Button("Back to companies");
+        back.setOnAction(event -> {
+            body.setCenter(companies);
+            updateActions();
+        });
+        VBox details = new VBox(8, back, Wizard.label(review.company().displayName() + " — " + review.company().code()),
+                Wizard.label("These records protect the company from deletion."));
+        review.blockers().forEach(blocker -> details.getChildren().add(Wizard.label(blocker)));
+        review.charts().forEach(chart -> details.getChildren().add(Wizard.label(
+                chart.name() + " / " + chart.version() + " — " + chart.accounts() + " accounts")));
+        details.getChildren().add(Wizard.label("To review business records in their editors, sign in to this company with the appropriate access."));
+        body.setCenter(PanelViewport.section(details));
+        deletionRemedy.clear();
+        updateActions();
+    }
+
     private void setFeedback(String message, boolean error)
     {
+        deletionRemedy.clear();
         status.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, error);
         status.setText(message);
     }

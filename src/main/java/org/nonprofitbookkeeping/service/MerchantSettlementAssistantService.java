@@ -145,7 +145,7 @@ public final class MerchantSettlementAssistantService
             if (bank.getAccountType() != AccountType.ASSET || bank.getNormalBalance() != NormalBalance.DEBIT
                     || !AccountClassification.isBankLedgerAccount(bank) || !bank.isPosting() || !bank.isActive())
             {
-                throw new PostingException("Payout requires an active posting BANK asset account.");
+                throw new ConfigurationFailure.Posting(bank.getId(), "Payout bank account", "Payout requires an active posting BANK asset account.");
             }
             requireEffective(bank, request.date(), "Payout bank account");
             bankId = bank.getId();
@@ -160,7 +160,7 @@ public final class MerchantSettlementAssistantService
             if (feeAccount.getAccountType() != AccountType.EXPENSE || feeAccount.getNormalBalance() != NormalBalance.DEBIT
                     || !feeAccount.isPosting() || !feeAccount.isActive())
             {
-                throw new PostingException("Processor fee requires an active posting EXPENSE account.");
+                throw new ConfigurationFailure.Posting(feeAccount.getId(), "Fee expense account", "Processor fee requires an active posting EXPENSE account.");
             }
             if (request.feeExpenseFunction() == null)
             {
@@ -347,12 +347,12 @@ public final class MerchantSettlementAssistantService
     {
         if (id == null)
         {
-            throw new PostingException(label + " is required.");
+            throw new ConfigurationFailure.Posting(null, label, label + " is required.");
         }
         Account account = em.find(Account.class, id);
         if (account == null)
         {
-            throw new PostingException(label + " was not found.");
+            throw new ConfigurationFailure.Posting(null, label, label + " was not found.");
         }
         new CompanyOwnershipService(jpa).requireOwnedBy(company, account, label);
         return account;
@@ -386,7 +386,7 @@ public final class MerchantSettlementAssistantService
         if (account.getEffectiveFrom() != null && date.isBefore(account.getEffectiveFrom())
                 || account.getEffectiveTo() != null && date.isAfter(account.getEffectiveTo()))
         {
-            throw new PostingException(label + " is not effective on " + date + ".");
+            throw new ConfigurationFailure.Posting(account.getId(), label, label + " is not effective on " + date + ".");
         }
     }
 

@@ -30,6 +30,9 @@ final class CompanySetupWizard extends Wizard
     private final Runnable onFinish;
     private final Runnable onCancel;
     private final SimpleBooleanProperty creating = new SimpleBooleanProperty();
+    private final ErrorAction editProfile = new ErrorAction("companySetupRepairProfile");
+    private final ErrorAction reviewChoices = new ErrorAction("companySetupRepairCloneChoices");
+    private final ErrorAction ownershipDiagnostics = new ErrorAction("companySetupRepairOwnership");
     private final SimpleBooleanProperty reviewBlocked = new SimpleBooleanProperty();
     private final SimpleBooleanProperty openingReviewVisible = new SimpleBooleanProperty();
     private final ComboBox<String> mode = new ComboBox<>();
@@ -119,6 +122,8 @@ final class CompanySetupWizard extends Wizard
         permissionMessage.visibleProperty().bind(denied.and(openingReviewVisible.not()));
         permissionMessage.managedProperty().bind(permissionMessage.visibleProperty());
         addFooter(permissionMessage);
+        addFooter(new FlowPane(8, 4, editProfile, reviewChoices, ownershipDiagnostics));
+        status.textProperty().addListener((observable, previous, current) -> clearRepairs());
         back.disableProperty().bind(openingReview.busyProperty());
         finish.disableProperty().bind(openingReview.busyProperty());
         cancel.disableProperty().bind(openingReview.busyProperty());
@@ -195,7 +200,15 @@ final class CompanySetupWizard extends Wizard
                     if (!required.isEmpty()) page.getChildren().add(label("Required by your choices: " + required));
                     page.getChildren().add(label("Proposed records: " + review.preview().operation().counts().created()));
                     review.preview().operation().messages().stream().filter(message -> message.blocking())
-                            .limit(20).forEach(message -> page.getChildren().add(label(message.message())));
+                            .limit(20).forEach(message -> {
+                                Label error = label(message.message());
+                                ErrorAction.mark(error, true);
+                                page.getChildren().add(error);
+                            });
+                    if (review.preview().hasBlockingErrors()) offerCloneChoices();
+                    if (review.preview().operation().messages().stream()
+                            .anyMatch(message -> message.code().equals("SCLX_COMPANY_OWNERSHIP_UNRESOLVED")))
+                        offerOwnershipDiagnostics();
                 }
                 else page.getChildren().add(label("The company will start with empty books."));
                 page.getChildren().add(label("Choose Next to save the company and continue to the setup pages."));
@@ -330,7 +343,7 @@ final class CompanySetupWizard extends Wizard
         }
         catch (RuntimeException ex)
         {
-            status.setText(UiErrors.safeMessage(ex));
+            showSetupFailure(ex);
         }
     }
 
@@ -353,15 +366,69 @@ final class CompanySetupWizard extends Wizard
                 run("Creating the company and copying reviewed records…", () -> service.finish(approved), result ->
                 {
                     if (result.committed()) complete(profile.code());
-                    else status.setText(result.messages().stream().filter(message -> message.blocking())
-                            .map(message -> message.message()).findFirst().orElse("Company clone failed."));
+                    else
+                    {
+                        var messages = result.messages().stream().filter(message -> message.blocking()).toList();
+                        status.setText(messages.isEmpty() ? "Company clone failed." : String.join("\n",
+                                messages.stream().map(message -> message.message()).toList()));
+                        ErrorAction.mark(status, true);
+                        offerCloneChoices();
+                        if (messages.stream().anyMatch(message -> message.code().equals("SCLX_COMPANY_OWNERSHIP_UNRESOLVED")))
+                            offerOwnershipDiagnostics();
+                    }
                 });
             }
         }
         catch (RuntimeException ex)
         {
-            status.setText(UiErrors.safeMessage(ex));
+            showSetupFailure(ex);
         }
+    }
+
+    private void clearRepairs()
+    {
+        editProfile.clear();
+        reviewChoices.clear();
+        ownershipDiagnostics.clear();
+        ErrorAction.mark(status, false);
+    }
+
+    private void showSetupFailure(Throwable failure)
+    {
+        status.setText(UiErrors.safeMessage(failure));
+        ErrorAction.mark(status, true);
+        if (failure instanceof CompanyAdminService.CompanyCodeConflict)
+        {
+            editProfile.offer("Edit company details", () -> {
+                openRepairStep(1);
+                ErrorAction.focus(code);
+            });
+        }
+        else if (failure instanceof CompanyCloneService.CloneChoicesRequired) offerCloneChoices();
+        else if (failure instanceof org.nonprofitbookkeeping.service.CompanyOwnershipException) offerOwnershipDiagnostics();
+    }
+
+    private void offerCloneChoices()
+    {
+        reviewChoices.offer("Review clone choices", () -> openRepairStep(2));
+    }
+
+    private void offerOwnershipDiagnostics()
+    {
+        ownershipDiagnostics.offer("Open Ownership Diagnostics", () -> {
+            showEditors.run();
+            DrillThroughCoordinator.openFromExternalWizard(AppPanelId.SETTINGS, "ownership-diagnostics",
+                    () -> !closed && scope != null && scope.currentScope(), returnToWizard, null);
+        });
+    }
+
+    private void openRepairStep(int stepNumber)
+    {
+        review = null;
+        step = stepNumber;
+        status.setText("");
+        clearRepairs();
+        render();
     }
 
     private void requireScope()
@@ -396,7 +463,7 @@ final class CompanySetupWizard extends Wizard
             if (closed) return;
             busy = false;
             root.setDisable(false);
-            status.setText(UiErrors.safeMessage(failure));
+            showSetupFailure(failure);
         });
     }
 

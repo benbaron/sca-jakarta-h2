@@ -30,6 +30,8 @@ final class CheckExceptionsPane implements AppPanel
     private final TextField newNumber = new TextField();
     private final TextArea note = new TextArea();
     private final Label status = new Label();
+    private final ErrorAction reconciliationRepair = new ErrorAction("checkProtectedReconciliation");
+    private final javafx.scene.control.Hyperlink closedRangeRepair = PeriodCloseNavigation.failureLink("checkClosedPeriodRepair");
     private final CheckBox exceptionsOnly = new CheckBox("Exceptions only");
     private java.util.List<Row> rows = java.util.List.of();
     private boolean busy;
@@ -105,7 +107,13 @@ final class CheckExceptionsPane implements AppPanel
         exceptionsOnly.setOnAction(event -> filter());
         FlowPane filters = new FlowPane(8, 8, new Label("Bank"), bank, new Label("Review through"), through,
                 new Label("Issued on/before (age review)"), ageCutoff, exceptionsOnly, refresh, allBanks);
-        VBox header = new VBox(8, explanation, filters, status);
+        status.textProperty().addListener((observable, previous, current) -> {
+            reconciliationRepair.clear();
+            PeriodCloseNavigation.clearFailure(closedRangeRepair);
+            ErrorAction.mark(status, false);
+        });
+        VBox header = new VBox(8, explanation, filters, status,
+                new javafx.scene.layout.FlowPane(8, 4, reconciliationRepair, closedRangeRepair));
         GridPane form = new GridPane();
         form.setHgap(8);
         form.setVgap(8);
@@ -418,6 +426,7 @@ final class CheckExceptionsPane implements AppPanel
         busy = true;
         editor.setDisable(true);
         updateSaveAvailability();
+        var scope = CoaJsonReviewPane.Scope.current();
         UiAsync.run("check-review-action", operation, value ->
         {
             busy = false;
@@ -430,6 +439,9 @@ final class CheckExceptionsPane implements AppPanel
             busy = false;
             editor.setDisable(false);
             status.setText("Action failed: " + UiErrors.safeMessage(ex));
+            ErrorAction.mark(status, true);
+            BankImportNavigationContext.offerProtection(reconciliationRepair, ex, scope);
+            if (scope.currentScope()) PeriodCloseNavigation.showFailure(closedRangeRepair, ex, scope.database());
             updateSaveAvailability();
         });
     }

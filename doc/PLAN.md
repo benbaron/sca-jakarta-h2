@@ -1,15 +1,22 @@
 ---
-plan_version: 585
+plan_version: 586
 active_phase: P27
-active_slice: P27-C39
-active_status: VERIFYING
-active_branch: codex/P27-C39-chart-import-error-recovery
+active_slice: P27-C40
+active_status: IN_PROGRESS
+active_branch: codex/P27-C40-actionable-error-remedies
 active_pull_request: null
-active_head: b74dc64d86d2dee658d41c611d3508f80a1b2328
-next_action: "On publication authorization, open a pull request and verify CI for the chart JSON recovery fix."
+active_head: null
+next_action: "Verify the 13 follow-up remedies and their scoped navigation."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
+
+### P27-C40 Actionable recovery for the follow-up audit
+
+Implement the 13 remedies in the [actionable error survey](actionable-error-survey.md#follow-up-audit-after-the-chart-import-fix).
+Reuse existing record editors and reviews, preserve drafts, and keep the
+business-rule checks and company authorization in place. This slice builds on
+the local C39 chart-import recovery branch.
 
 ### P27-C39 Recoverable chart JSON normal-balance errors
 

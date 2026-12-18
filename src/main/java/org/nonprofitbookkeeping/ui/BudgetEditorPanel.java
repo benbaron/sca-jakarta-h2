@@ -41,11 +41,13 @@ import java.util.Map;
 public class BudgetEditorPanel implements AppPanel
 {
     private final BorderPane root = new BorderPane();
+    private final BorderPane body = new BorderPane();
     private final TableView<CategoryBudgetRow> table = new TableView<>();
     private final ComboBox<BudgetPlanView> planSelector = new ComboBox<>();
     private final ComboBox<ScopeOption> fundScope = new ComboBox<>();
     private final ComboBox<ScopeOption> eventScope = new ComboBox<>();
     private final Label status = new Label();
+    private final ErrorAction overlapRepair = new ErrorAction("budgetReviewOverlappingScopes");
     private final TextField amountField = new TextField();
     private final Button saveTargetButton = new Button("Save Draft Amount");
     private final Button createRevisionButton = new Button("Create Revision");
@@ -129,7 +131,11 @@ public class BudgetEditorPanel implements AppPanel
         Label lifecycle = new Label("Versions cannot be deleted. Archive a draft to retire it.");
         lifecycle.setId("budgetEditorLifecycleHint");
         lifecycle.setWrapText(true);
-        root.setTop(new VBox(6, title, versionRow, scopeRow, actions, lifecycle, status, new Separator()));
+        status.textProperty().addListener((observable, previous, current) -> {
+            overlapRepair.clear();
+            ErrorAction.mark(status, false);
+        });
+        root.setTop(new VBox(6, title, versionRow, scopeRow, actions, lifecycle, status, overlapRepair, new Separator()));
         dirtyState = new FormDirtyTracker(this::formSnapshot);
         fundScope.valueProperty().addListener((obs, oldValue, newValue) -> changeScope(oldValue, newValue, fundScope));
         eventScope.valueProperty().addListener((obs, oldValue, newValue) -> changeScope(oldValue, newValue, eventScope));
@@ -178,7 +184,8 @@ public class BudgetEditorPanel implements AppPanel
         splitPane.setDividerPositions(0.72);
         table.setMinHeight(0.0);
         CompanySplitPaneStateBinder.bind(splitPane, "budget-editor-workspace", 0.72);
-        root.setCenter(splitPane);
+        body.setCenter(splitPane);
+        root.setCenter(body);
 
         ActivePeriodContext.activeDateProperty().addListener((obs, oldDate, newDate) -> {
             if (dirtyState.isDirty())
@@ -411,7 +418,38 @@ public class BudgetEditorPanel implements AppPanel
                     dirtyState.markClean();
                     reloadPreferred(plan.id());
                 },
-                ex -> status.setText("Could not save budget amount: " + UiErrors.safeMessage(ex)));
+                ex -> showBudgetSaveFailure(planId, ex));
+    }
+
+    private void showBudgetSaveFailure(long planId, Throwable failure)
+    {
+        status.setText("Could not save budget amount. " + UiErrors.safeMessage(failure));
+        ErrorAction.mark(status, true);
+        if (failure instanceof org.nonprofitbookkeeping.service.BudgetPlanService.OverlappingFundScopes conflict
+                && currentPlan != null && currentPlan.id() == planId)
+            overlapRepair.offer("Show conflicting line", () -> {
+                if (currentPlan == null || currentPlan.id() != planId) return;
+                var line = conflict.line();
+                var existing = currentPlan.lines().stream()
+                        .filter(value -> value.budgetCategoryId().equals(line.budgetCategoryId())
+                                && java.util.Objects.equals(value.activityId(), line.activityId())
+                                && java.util.Objects.equals(value.periodMonth(), line.periodMonth())).toList();
+                var review = new VBox(8);
+                Button back = new Button("Back to budget editor");
+                Node editor = body.getCenter();
+                back.setOnAction(event -> body.setCenter(editor));
+                review.getChildren().addAll(back, Wizard.label(currentPlan.name()),
+                        Wizard.label("Saved budget lines that overlap the edited amount"));
+                existing.forEach(value -> {
+                    String fund = value.fundId() == null ? "All funds" : value.fundCode() + " — " + value.fundName();
+                    String event = value.activityId() == null ? "General / no event" : value.activityName();
+                    String period = value.periodMonth() == null ? "Entire plan period" : value.periodMonth().toString();
+                    review.getChildren().add(Wizard.label(value.budgetCategoryCode() + " — " + value.budgetCategoryName()
+                            + "\n" + fund + " · " + event + " · " + period + " · " + companyFormat.formatMoney(value.amount())));
+                });
+                body.setCenter(PanelViewport.section(review));
+                overlapRepair.clear();
+            });
     }
 
     private void activatePlan()

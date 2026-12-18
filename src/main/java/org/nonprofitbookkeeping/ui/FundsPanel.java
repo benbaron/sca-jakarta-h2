@@ -46,11 +46,15 @@ import java.util.Objects;
 /** Stable-ID Fund administration workspace with protected delete/deactivate behavior. */
 public class FundsPanel implements AppPanel
 {
+    @Override public void openRepairRecord(long id) { reload(id); }
+
     private static final String STATE_PREFIX = "funds.";
 
     private final BorderPane root = new BorderPane();
     private final TableView<Fund> table = new TableView<>();
     private final Label status = new Label("Ready.");
+    private final ErrorAction retireRemedy = new ErrorAction("fundReviewActive");
+    private final javafx.scene.control.MenuButton references = new javafx.scene.control.MenuButton("Open referencing records");
     private final ImportAddPrefill importPrefill = new ImportAddPrefill("funds");
     private final Label editMode = new Label("New fund");
     private final TextField codeField = new TextField();
@@ -127,7 +131,16 @@ public class FundsPanel implements AppPanel
         transfers.setId("fundsTransfers");
         transfers.setOnAction(event -> DrillThroughCoordinator.openPanelWithContext(AppPanelId.FUND_TRANSFERS, ""));
         FlowPane actions = new FlowPane(8, 6, add, save, deleteUnused, refresh, showAll, transfers, returnAction.button());
-        root.setTop(new VBox(6, title, actions, listFeedback.summary(), status, importPrefill.notice()));
+        references.setId("fundDeletionReferences");
+        references.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(references.getItems()));
+        references.managedProperty().bind(references.visibleProperty());
+        status.textProperty().addListener((observable, previous, current) -> {
+            references.getItems().clear();
+            retireRemedy.clear();
+            ErrorAction.mark(status, false);
+        });
+        root.setTop(new VBox(6, title, actions, listFeedback.summary(), status,
+                new FlowPane(8, 4, retireRemedy, references), importPrefill.notice()));
 
         configureTable();
         Node editor = buildEditor();
@@ -386,6 +399,27 @@ public class FundsPanel implements AppPanel
             {
                 status.setText("This fund is referenced by " + usage.describeReferences()
                         + ". Clear Active and Save to preserve history.");
+                ErrorAction.mark(status, true);
+                retireRemedy.offer("Review Active setting", () -> ErrorAction.focus(activeField));
+                var scope = CoaJsonReviewPane.Scope.current();
+                for (var reference : UiServiceRegistry.fundAdmin().deletionReferences(editingFundId))
+                {
+                    var item = new javafx.scene.control.MenuItem(reference.label());
+                    item.setOnAction(event -> {
+                        if (!scope.currentScope()) return;
+                        if (reference.kind() == org.nonprofitbookkeeping.service.AccountDeletionPreview.ReferenceKind.CHILD)
+                        {
+                            if (dirty)
+                            {
+                                status.setText("Save or discard the current fund edits before opening another fund.");
+                                return;
+                            }
+                            openRepairRecord(reference.id());
+                        }
+                        else DrillThroughCoordinator.openTransactionEditorWithContext("Txn #" + reference.id());
+                    });
+                    references.getItems().add(item);
+                }
                 return;
             }
 
@@ -417,6 +451,8 @@ public class FundsPanel implements AppPanel
         refresh.setDisable(true);
         listFeedback.loading();
         String incomingContext = DrillThroughCoordinator.consumeContext(AppPanelId.FUNDS);
+        var repairId = BankImportNavigationContext.recordId(incomingContext, "fund:record=");
+        Long requestedId = repairId.isPresent() ? Long.valueOf(repairId.getAsLong()) : reselectId;
         if (!incomingContext.isBlank())
         {
             pendingDrillContext = incomingContext;
@@ -439,9 +475,9 @@ public class FundsPanel implements AppPanel
                         {
                             rebuildParentOptions(rows, reselectId);
                         }
-                        if (reselectId != null && Objects.equals(editingFundId, reselectId))
+                        if (requestedId != null && (!keepDraft || Objects.equals(editingFundId, requestedId)))
                         {
-                            rows.stream().filter(row -> Objects.equals(row.getId(), reselectId)).findFirst().ifPresent(row ->
+                            rows.stream().filter(row -> Objects.equals(row.getId(), requestedId)).findFirst().ifPresent(row ->
                             {
                                 table.getSelectionModel().select(row);
                                 if (!keepDraft)

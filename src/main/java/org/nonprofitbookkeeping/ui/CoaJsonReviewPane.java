@@ -949,6 +949,15 @@ final class CoaJsonReviewPane extends Wizard
                 remedy("coaReviewMergeConflict", "Review merge into existing chart", () -> openTargetRepair(matching.get(0)));
             }
         }
+        else if (Set.of("COA_DONOR_ACCOUNTS_MISMATCH", "COA_DONOR_NAMES_MISMATCH",
+                "COA_DONOR_ROOTS_TYPE", "COA_DONOR_ROOTS_MISMATCH", "COA_DONOR_EFFECTIVE_SIDE").contains(message.code()))
+        {
+            remedy("coaReviewChooseCorrectedSource", "Choose a corrected JSON file", () -> {
+                if (editorDirty) return;
+                showStep(Step.FILE);
+                focus(choose);
+            });
+        }
         else if (message.path().startsWith("target."))
         {
             remedy("coaReviewFixSetup", "Open Import Setup", () ->

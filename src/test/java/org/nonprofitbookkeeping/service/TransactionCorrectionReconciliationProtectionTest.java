@@ -20,16 +20,21 @@ public class TransactionCorrectionReconciliationProtectionTest
         try (Jpa jpa = new Jpa(tempDir.resolve("reconciled-protection")))
         {
             seedBalancedTransaction(jpa);
-            protectWithCompletedReconciliation(jpa, 1L);
+            UUID runId = protectWithCompletedReconciliation(jpa, 1L);
             TransactionCorrectionService corrections = new TransactionCorrectionService(jpa);
             TransactionEntryService entry = new TransactionEntryService(jpa);
 
-            assertThrows(IllegalStateException.class, () -> corrections.directEdit(
+            var blocker = assertThrows(TransactionCorrectionService.ReconciliationProtection.class, () -> corrections.directEdit(
                     1L,
                     LocalDate.of(2026, 1, 11),
                     "Changed",
                     "Correction",
                     "treasurer"));
+            assertEquals(runId, blocker.legacyRunId());
+            assertEquals(1L, blocker.transactionId());
+            var evidence = corrections.legacyEvidence(blocker.transactionId(), blocker.legacyRunId());
+            assertEquals(LocalDate.of(2026, 1, 31), evidence.statementEnd());
+            assertEquals("OFX", evidence.format());
             assertThrows(IllegalStateException.class, () -> corrections.delete(
                     1L,
                     "treasurer",
@@ -60,7 +65,7 @@ public class TransactionCorrectionReconciliationProtectionTest
         }
     }
 
-    private static void protectWithCompletedReconciliation(Jpa jpa, long transactionId)
+    private static UUID protectWithCompletedReconciliation(Jpa jpa, long transactionId)
     {
         try (EntityManager em = jpa.em())
         {
@@ -74,6 +79,7 @@ public class TransactionCorrectionReconciliationProtectionTest
                     .setParameter(2, runId)
                     .executeUpdate();
             em.getTransaction().commit();
+            return runId;
         }
     }
 

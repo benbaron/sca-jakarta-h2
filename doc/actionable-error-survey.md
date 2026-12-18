@@ -70,3 +70,21 @@ For a protected record, navigate to the record or its evidence and keep the
 existing write protections in force. Use typed failures with stable company,
 record and date identifiers. Re-entering the originating workspace should
 restore the draft and rerun the relevant validation before another save.
+
+### Implemented follow-up
+
+| Workflow | Recovery in the application |
+|---|---|
+| Company Setup imports | Choose another SCLX file from the inline review. Open known matching local records, then resume review, or explicitly keep the existing records and preview again before committing. |
+| Company Setup clone | Edit company details or review the clone choices from the error. For a reported ownership blocker, open Ownership Diagnostics and use Return to Wizard to resume. |
+| SCLX and bank file preview | Choose a corrected source when a preview cannot be built. Mapped bank CSV also offers to focus the saved mapping profile. |
+| Reconciliation completion | Follow the blocker to the account, statement balance or next unmatched row. The selected account and reconciliation stay in context. |
+| Journal correction and check reissue | Open the exact finalized session. A completed legacy reconciliation opens read-only protection details for the Journal entry, with the statement date and source format. |
+| Chart JSON document structure | Return to file selection from contradictory account, name, root or effective-side diagnostics. Choose and review the corrected file before importing. |
+| User and role deactivation | Review the active assignments for the affected user or role. The action lists other companies with blocking assignments and opens the relevant rows available in the current company. |
+| Draft chart and fund deletion | Open known referencing children, Journal entries and configured bank accounts. The Fund panel also focuses Active when an unused delete is blocked and the fund should be retired. |
+| Manage Companies | Deactivate an otherwise eligible active company from its deletion feedback. Open a read-only review of protected records for other blockers. |
+| Depreciation Runs | The Failed Assets view retains the last failed rows, links to the asset, and links to a known closed accounting range. |
+| Inventory, Asset Register, Recognition and Merchant Settlement | Focus the relevant available account or fund selector, or open the saved account or fund for review. The original form retains its edits. |
+| Budget Editor | Open the saved overlapping lines in the same budget version, with their category, scope, period and amount. Return to the pending amount in the editor. |
+| Database Transfer | Choose another destination after a collision. Restore retains the selected backup and confirms and validates the new destination. |

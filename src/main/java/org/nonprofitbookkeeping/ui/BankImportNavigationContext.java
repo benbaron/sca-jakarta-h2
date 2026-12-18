@@ -126,6 +126,21 @@ final class BankImportNavigationContext
         }
     }
 
+    static void offerProtection(ErrorAction link, Throwable failure, CoaJsonReviewPane.Scope scope)
+    {
+        link.clear();
+        if (!scope.currentScope()) return;
+        var detail = failure instanceof org.nonprofitbookkeeping.service.PostingException ? failure.getCause() : failure;
+        if (detail instanceof org.nonprofitbookkeeping.service.TransactionCorrectionService.ReconciliationProtection protection)
+        {
+            String context = protection.legacyRunId() != null
+                    ? "banking:legacy-protection=" + protection.transactionId() + "/" + protection.legacyRunId()
+                    : forReconciliationSession(protection.sessionId());
+            link.offer(protection.legacyRunId() != null ? "Review legacy reconciliation protection" : "Open reconciliation",
+                    () -> DrillThroughCoordinator.openPanelWithContext(AppPanelId.BANKING, context));
+        }
+    }
+
     record ImportRequest(long bankAccountId, long reconciliationSessionId)
     {
     }

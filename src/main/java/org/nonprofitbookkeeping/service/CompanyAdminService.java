@@ -55,6 +55,14 @@ public class CompanyAdminService
               or upper(entity_type) = 'ACCOUNT' and action_type in ('ACCOUNT_CREATED', 'ACCOUNT_UPDATED', 'ACCOUNT_DELETED'))
             """;
 
+    public static final class CompanyCodeConflict extends IllegalArgumentException
+    {
+        public CompanyCodeConflict(String code)
+        {
+            super("Company code already exists: " + code);
+        }
+    }
+
     @Inject
     Jpa jpa;
 
@@ -286,7 +294,7 @@ public class CompanyAdminService
     }
 
     public record DeletionReview(CompanyView company, List<String> blockers, List<ChartDeletionPreview> charts,
-                                 long setupMappings, long setupAuditEvents)
+                                 long setupMappings, long setupAuditEvents, boolean deactivationRequired)
     {
         public DeletionReview
         {
@@ -485,9 +493,11 @@ public class CompanyAdminService
             if (!chart.blockers().isEmpty())
                 blockers.add("Chart '" + chart.name() + "' has " + String.join(", ", chart.blockers()) + ".");
         }
-        if (blockers.isEmpty() && target.isActive() && (!charts.isEmpty() || setupMappings > 0 || setupAudit > 0))
+        boolean deactivationRequired = blockers.isEmpty() && target.isActive()
+                && (!charts.isEmpty() || setupMappings > 0 || setupAudit > 0);
+        if (deactivationRequired)
             blockers.add("Choose Deactivate Company before deleting the company and its chart setup.");
-        return new DeletionReview(toView(target), blockers, charts, setupMappings, setupAudit);
+        return new DeletionReview(toView(target), blockers, charts, setupMappings, setupAudit, deactivationRequired);
     }
 
     private static long countDeletionRows(EntityManager em, String table, Company target, String condition)
@@ -659,7 +669,7 @@ public class CompanyAdminService
         }
         if (query.getSingleResult() > 0L)
         {
-            throw new IllegalArgumentException("Company code already exists: " + code);
+            throw new CompanyCodeConflict(code);
         }
     }
 

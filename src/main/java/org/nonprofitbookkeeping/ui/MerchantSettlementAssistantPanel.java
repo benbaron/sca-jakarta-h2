@@ -52,6 +52,8 @@ public final class MerchantSettlementAssistantPanel implements AppPanel
     private final TextArea evidence = new TextArea();
     private final TextField memo = new TextField();
     private final Label previewSummary = new Label("Select an open merchant receivable and enter actual settlement components.");
+    private final ErrorAction chooseConfiguration = new ErrorAction("merchantSettlementChooseConfiguration");
+    private final ErrorAction openConfiguration = new ErrorAction("merchantSettlementOpenConfiguration");
     private final Label status = new Label();
     private final Button save = new Button("Save Settlement");
     private final Supplier<MerchantSettlementAssistantService> services;
@@ -93,8 +95,13 @@ public final class MerchantSettlementAssistantPanel implements AppPanel
                 AppPanelId.JOURNAL_PANE,
                 "Use the correction workflow and identify the original merchant receipt or settlement."));
         status.setId("merchantSettlementStatus");
+        status.textProperty().addListener((observable, previous, current) -> {
+            chooseConfiguration.clear();
+            openConfiguration.clear();
+            ErrorAction.mark(status, false);
+        });
         status.setWrapText(true);
-        root.getChildren().add(new VBox(6, title, new FlowPane(8, 6, refresh, correction), status, new Separator()));
+        root.getChildren().add(new VBox(6, title, new FlowPane(8, 6, refresh, correction), status, new javafx.scene.layout.FlowPane(8, 4, chooseConfiguration, openConfiguration), new Separator()));
 
         configureReceivables();
         configureNmrItems();
@@ -258,6 +265,7 @@ public final class MerchantSettlementAssistantPanel implements AppPanel
         {
             preview = null;
             status.setText("Could not preview merchant settlement: " + UiErrors.safeMessage(ex));
+            offerConfigurationRepair(ex);
         }
         updateSaveState();
     }
@@ -272,6 +280,17 @@ public final class MerchantSettlementAssistantPanel implements AppPanel
     {
         save.setDisable(preview == null);
         capabilitiesChanged.run();
+    }
+
+    private void offerConfigurationRepair(Throwable failure)
+    {
+        ErrorAction.mark(status, true);
+        ErrorAction.configuration(chooseConfiguration, openConfiguration, failure, field -> switch (field)
+        {
+            case "Payout bank account" -> bankAccount;
+            case "Fee expense account" -> feeAccount;
+            default -> null;
+        });
     }
 
     @Override public void onSave()
@@ -292,6 +311,7 @@ public final class MerchantSettlementAssistantPanel implements AppPanel
         catch (RuntimeException ex)
         {
             status.setText("Could not save merchant settlement: " + UiErrors.safeMessage(ex));
+            offerConfigurationRepair(ex);
             throw ex;
         }
     }

@@ -1152,19 +1152,15 @@ public class TransactionEntryService
 
     private static void requireNotReconciled(EntityManager em, long transactionId, String operation)
     {
-        Number protectedCount = (Number) em.createNativeQuery("""
-                SELECT COUNT(*)
-                FROM txn_reconciliation_protection p
-                JOIN reconciliation_run r ON r.id = p.reconciliation_run_id
-                WHERE p.txn_id = ?
-                  AND r.status = 'COMPLETED'
-                """)
-                .setParameter(1, transactionId)
-                .getSingleResult();
-        if (protectedCount.longValue() > 0)
+        try
         {
-            throw new PostingException("Cannot " + operation + " because transaction "
-                    + transactionId + " is protected by a completed reconciliation.");
+            TransactionCorrectionService.requireNotLegacyReconciled(em, transactionId, operation);
+        }
+        catch (TransactionCorrectionService.ReconciliationProtection protection)
+        {
+            PostingException failure = new PostingException(protection.getMessage());
+            failure.initCause(protection);
+            throw failure;
         }
     }
 

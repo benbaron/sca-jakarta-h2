@@ -508,8 +508,28 @@ public final class ChartAdminService
         blockers.forEach(b -> fields(state,b));
         identities.forEach(i -> fields(state,"IMPORT",i.getId(),i.getCompany().getId(),i.getEntityType(),i.getLocalEntityId(),
             i.getFormatCode(),i.getSourceSystem(),i.getExternalId(),i.getNormalizedContentHash(),i.getUpdatedAt()));
+        List<AccountDeletionPreview.Reference> references = new ArrayList<>();
+        if (!deletingCompany && !blockers.isEmpty())
+        {
+            em.createQuery("from Account a where a.parent.chart = :chart and a.chart.company = :company "
+                            + "and a.chart <> :chart order by a.code", Account.class)
+                    .setParameter("chart", chart).setParameter("company", chart.getCompany()).setMaxResults(20)
+                    .getResultList().forEach(account -> references.add(new AccountDeletionPreview.Reference(
+                            AccountDeletionPreview.ReferenceKind.CHILD, account.getId(), account.getCode() + " — " + account.getName())));
+            em.createQuery("select t.id from Txn t where t.company = :company and "
+                            + "(t.bankAccount in (select a from Account a where a.chart = :chart) "
+                            + "or t.id in (select s.txn.id from TxnSplit s where s.account.chart = :chart)) order by t.id", Long.class)
+                    .setParameter("chart", chart).setParameter("company", chart.getCompany()).setMaxResults(20)
+                    .getResultList().forEach(id -> references.add(new AccountDeletionPreview.Reference(
+                            AccountDeletionPreview.ReferenceKind.JOURNAL, id, "Journal entry #" + id)));
+            em.createQuery("select a.id, a.name from CompanyBankAccount a where a.company = :company "
+                            + "and a.account.chart = :chart order by a.id", Object[].class)
+                    .setParameter("chart", chart).setParameter("company", chart.getCompany()).setMaxResults(20)
+                    .getResultList().forEach(row -> references.add(new AccountDeletionPreview.Reference(
+                            AccountDeletionPreview.ReferenceKind.BANK_ACCOUNT, (Long) row[0], (String) row[1])));
+        }
         ChartDeletionPreview preview = new ChartDeletionPreview(chart.getId(),chart.getCompany().getCode(),chart.getName(),chart.getVersion(),
-            source.accounts().size(),source.aliases().size(),source.reports().size(),source.schedules().size(),identities.size(),hash(state.toString()),blockers);
+            source.accounts().size(),source.aliases().size(),source.reports().size(),source.schedules().size(),identities.size(),hash(state.toString()),blockers,references);
         // Audit definitions and mapping facts, while keeping local connection paths only in the digest.
         StringBuilder facts = new StringBuilder();
         fields(facts,"owner",chart.getCompany().getId(),chart.getCompany().getCode(),"definitions",source.definitionFacts(),"effects",preview.effects());

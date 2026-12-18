@@ -164,7 +164,7 @@ public final class DepreciationPeriodBatchService
                         requested.assetName(),
                         Outcome.FAILED,
                         null,
-                        safeMessage(ex)));
+                        safeMessage(ex), ex instanceof ClosedPeriodRangeException closed ? closed : null));
             }
         }
         return new Result(requestedPreview, List.copyOf(results));
@@ -308,8 +308,14 @@ public final class DepreciationPeriodBatchService
             String assetName,
             Outcome outcome,
             DepreciationRunView completedRun,
-            String message)
+            String message,
+            ClosedPeriodRangeException closedPeriod)
     {
+        public ExecutionItem(Long assetId, String assetName, Outcome outcome, DepreciationRunView completedRun,
+                String message)
+        {
+            this(assetId, assetName, outcome, completedRun, message, null);
+        }
     }
 
     public record Result(Preview requestedPreview, List<ExecutionItem> items)

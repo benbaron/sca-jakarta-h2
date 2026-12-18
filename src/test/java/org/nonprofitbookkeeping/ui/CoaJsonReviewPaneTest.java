@@ -679,6 +679,28 @@ class CoaJsonReviewPaneTest
         await(() -> proposals() != null && proposals().getItems().size() == 1);
     }
 
+    @Test
+    void donorDocumentConflictShowsRedAndReturnsToFileSelection() throws Exception
+    {
+        reviewNewChartSource("""
+                {"chartOfAccounts":[{"accountNumber":"9100","name":"Checking setup","accountType":"BANK",
+                  "increaseSide":"DEBIT","currency":"USD"}],"accounts":[]}
+                """);
+        await(() -> {
+            var repair = panel.root().lookup("#coaReviewChooseCorrectedSource");
+            return repair != null && repair.isVisible();
+        });
+        FxTestSupport.onFx(() -> {
+            var repair = (Button) panel.root().lookup("#coaReviewChooseCorrectedSource");
+            var blocker = (Label) panel.root().lookup("#coaReviewBlockingMessage");
+            assertTrue(blocker.getText().contains("does not match"));
+            assertRed(blocker);
+            repair.fire();
+            return null;
+        });
+        await(() -> button("coaReviewChooseFile") != null && button("coaReviewChooseFile").isFocused());
+    }
+
     private void reviewNewChartSource(String source) throws Exception
     {
         file = Files.writeString(directory.resolve("new-company-chart.json"), source);

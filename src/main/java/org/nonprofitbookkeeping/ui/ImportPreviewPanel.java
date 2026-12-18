@@ -25,6 +25,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -136,6 +137,8 @@ public class ImportPreviewPanel implements AppPanel
     private final Button previewCoa = new Button("Preview COA CSV…");
     private final javafx.beans.value.ChangeListener<Boolean> nmrPolicyPermissionListener =
             (observable, oldValue, newValue) -> updateSclxCommitAvailability();
+	private final ErrorAction sourceFileRepair = new ErrorAction("importCorrectedFile");
+	private final ErrorAction csvProfileRepair = new ErrorAction("importReviewCsvProfile");
 	private final Button previewSclx = new Button("Preview SCLX…");
 	private final Button repreviewSclx = new Button("Preview again");
     private final Button resolveMapping = new Button("Resolve mapping");
@@ -323,6 +326,7 @@ public class ImportPreviewPanel implements AppPanel
 		Label title = new Label("Import");
 		title.getStyleClass().add("panel-title");
 		
+		status.textProperty().addListener((observable, previous, current) -> clearSourceFileRepair());
 		previewSclx.setOnAction(e -> chooseAndPreviewSclx());
 		previewSclx.setId("previewSclxButton");
 		repreviewSclx.setId("repreviewSameSclxButton");
@@ -449,7 +453,7 @@ public class ImportPreviewPanel implements AppPanel
             new javafx.scene.layout.FlowPane(8, 6, resolveMapping, reviewSclxApprovals,
                     reviewBankApproval, reviewBankTarget, repreviewBankSource),
             new HBox(8, operationProgress, operationStage, cancelOperation),
-			status, new Separator());
+			status, new FlowPane(8, 4, sourceFileRepair, csvProfileRepair), new Separator());
 		ScrollPane controlsScroll = new ScrollPane(controls);
 		controlsScroll.setId("importPreviewControlsScroll");
 		controlsScroll.setFitToWidth(true);
@@ -1724,6 +1728,7 @@ public class ImportPreviewPanel implements AppPanel
 		List<SclxImportConflictSelection> conflictSelections,
 		List<SclxImportDispositionSelection> dispositionSelections)
 	{
+		clearSourceFileRepair();
 		clearCoaPreview();
 		clearSclxPreview();
 		clearBankPreview();
@@ -1775,8 +1780,7 @@ public class ImportPreviewPanel implements AppPanel
 				clearCoaPreview();
 				clearSclxPreview();
 				warnings.getItems().clear();
-				status.setText(
-					"Could not preview SCLX: " + UiErrors.safeMessage(ex));
+				showSourceFileError("Could not preview SCLX. ", ex, this::chooseAndPreviewSclx, false);
 			});
 			
 	}
@@ -2281,6 +2285,7 @@ public class ImportPreviewPanel implements AppPanel
 	
 	private void previewBank(Path file)
 	{
+		clearSourceFileRepair();
 		clearCoaPreview();
 		clearSclxPreview();
 		clearBankPreview();
@@ -2309,14 +2314,14 @@ public class ImportPreviewPanel implements AppPanel
 			{
 				previewBank.setDisable(false);
 				clearBankPreview();
-				status.setText("Could not preview bank statement: " +
-					UiErrors.safeMessage(ex));
+				showSourceFileError("Could not preview bank statement. ", ex, this::chooseAndPreviewBank, false);
 			});
 			
 	}
 	
 	private void previewBankCsv(Path file)
 	{
+		clearSourceFileRepair();
 		clearCoaPreview();
 		clearSclxPreview();
 		clearBankPreview();
@@ -2347,14 +2352,14 @@ public class ImportPreviewPanel implements AppPanel
 			{
 				previewBankCsv.setDisable(false);
 				clearBankPreview();
-				status.setText("Could not preview mapped bank CSV: " +
-					UiErrors.safeMessage(ex));
+				showSourceFileError("Could not preview mapped bank CSV. ", ex, this::chooseAndPreviewBankCsv, true);
 			});
 			
 	}
 	
 	private void previewNormalizedBankCsv(Path file)
 	{
+		clearSourceFileRepair();
 		clearCoaPreview();
 		clearSclxPreview();
 		clearBankPreview();
@@ -2384,12 +2389,27 @@ public class ImportPreviewPanel implements AppPanel
 			{
 				previewNormalizedBankCsv.setDisable(false);
 				clearBankPreview();
-				status.setText("Could not preview normalized bank CSV: " +
-					UiErrors.safeMessage(ex));
+				showSourceFileError("Could not preview normalized bank CSV. ", ex, this::chooseAndPreviewNormalizedBankCsv, false);
 			});
 			
 	}
 	
+	private void clearSourceFileRepair()
+	{
+		sourceFileRepair.clear();
+		csvProfileRepair.clear();
+		ErrorAction.mark(status, false);
+	}
+
+	private void showSourceFileError(String prefix, Throwable failure, Runnable chooseFile, boolean mapped)
+	{
+		status.setText(prefix + UiErrors.safeMessage(failure));
+		ErrorAction.mark(status, true);
+		sourceFileRepair.offer("Choose corrected file", chooseFile);
+		if (mapped) csvProfileRepair.offer("Review CSV mapping profile", () -> ErrorAction.focus(bankCsvProfile));
+	}
+
+
 	private void applyNormalizedBankCsvPreview(
 		NormalizedBankCsvReviewPreview result)
 	{

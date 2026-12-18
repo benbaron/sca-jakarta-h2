@@ -106,6 +106,9 @@ class DraftChartDeletionServiceTest
             mutate(jpa,em -> em.createQuery("from Company where code='OTHER'",Company.class).getSingleResult().setActiveChartOfAccounts(null));
             mutate(jpa,em -> em.find(Account.class,f.outside()).setParent(em.find(Account.class,f.leaf())));
             blocked(service,f.chart(),"child accounts in another chart");
+            assertTrue(service.previewChartDeletion(f.chart()).references().stream()
+                    .anyMatch(reference -> reference.kind() == AccountDeletionPreview.ReferenceKind.CHILD
+                            && reference.id() == f.outside()));
             mutate(jpa,em ->
             {
                 em.find(Account.class,f.outside()).setParent(null);

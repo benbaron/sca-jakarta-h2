@@ -52,6 +52,8 @@ public class InventoryPanel implements AppPanel
     private final VBox itemEditorPanel = new VBox(8);
     private final TableView<InventoryItemView> itemTable = new TableView<>();
     private final TableView<InventoryMovementView> movementTable = new TableView<>();
+    private final ErrorAction chooseConfiguration = new ErrorAction("inventoryChooseConfiguration");
+    private final ErrorAction openConfiguration = new ErrorAction("inventoryOpenConfiguration");
     private final Label status = new Label();
     private final Label editorTitle = new Label("Inventory Item");
     private final CompanyUiFormat companyFormat = CompanyUiFormat.activeCompany();
@@ -101,7 +103,12 @@ public class InventoryPanel implements AppPanel
         lifecycleActor.setEditable(false);
         Label title = new Label("Inventory");
         title.getStyleClass().add("panel-title");
-        root.setTop(new VBox(6, title, status, new Separator()));
+        status.textProperty().addListener((observable, previous, current) -> {
+            chooseConfiguration.clear();
+            openConfiguration.clear();
+            ErrorAction.mark(status, false);
+        });
+        root.setTop(new VBox(6, title, status, new javafx.scene.layout.FlowPane(8, 4, chooseConfiguration, openConfiguration), new Separator()));
 
         configureSelectors();
         configureItemTable();
@@ -115,6 +122,18 @@ public class InventoryPanel implements AppPanel
         reload();
         resetEditorFields();
         showListPanel("Loaded inventory workspace.");
+    }
+
+    private void offerConfigurationRepair(Throwable failure)
+    {
+        ErrorAction.mark(status, true);
+        ErrorAction.configuration(chooseConfiguration, openConfiguration, failure, field -> switch (field)
+        {
+            case "Inventory account" -> inventoryAccount;
+            case "Offset account" -> movementOffsetAccount;
+            case "Fund" -> fund;
+            default -> null;
+        });
     }
 
     @Override
@@ -574,6 +593,7 @@ public class InventoryPanel implements AppPanel
         catch (RuntimeException ex)
         {
             status.setText("Could not save inventory item: " + UiErrors.safeMessage(ex));
+            offerConfigurationRepair(ex);
         }
     }
 
@@ -677,6 +697,7 @@ public class InventoryPanel implements AppPanel
         catch (RuntimeException ex)
         {
             status.setText("Could not record inventory movement: " + UiErrors.safeMessage(ex));
+            offerConfigurationRepair(ex);
         }
     }
 
@@ -753,6 +774,7 @@ public class InventoryPanel implements AppPanel
         catch (RuntimeException ex)
         {
             status.setText("Could not reverse inventory movement: " + UiErrors.safeMessage(ex));
+            offerConfigurationRepair(ex);
         }
     }
 

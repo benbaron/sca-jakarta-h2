@@ -22,8 +22,11 @@ import java.util.function.*;
 /** Approved account-scoped Banking workflow over canonical journal and reconciliation services. */
 public final class BankingWorkspacePanel implements AppPanel
 {
+    @Override public void openRepairRecord(long id) { pages.getSelectionModel().select(0); reload(id, null); }
+
     private final BorderPane root = new BorderPane();
     private final WorkPaneTabs pages = new WorkPaneTabs("bankingWorkspacePages");
+    private final ErrorAction completionRemedy = new ErrorAction("bankingCompletionRemedy");
     private final WorkPaneTabs reconciliationPages = new WorkPaneTabs("bankingWorkspaceReconciliationPages");
     private final ComboBox<AccountView> account = new ComboBox<>();
     private final TableView<AccountView> accounts = table("bankingWorkspaceAccounts");
@@ -392,7 +395,7 @@ public final class BankingWorkspacePanel implements AppPanel
                                 label("Reconciliation history and imported sources cannot be deleted. Remove an unlinked manual entry after unmatching; correct ledger entries in Journal."),
                                 flow(reviewUnmatchedStatement, reviewCandidate, statementActions, journalActions)));
         reconciliationPages.addPane("Statement setup", header).addPane("Match entries", body);
-        VBox pane = new VBox(6, result, balanceSummary, flow(saveProgress, complete), reconciliationPages);
+        VBox pane = new VBox(6, result, completionRemedy, balanceSummary, flow(saveProgress, complete), reconciliationPages);
         pane.setMinSize(0, 0);
         VBox.setVgrow(reconciliationPages, Priority.ALWAYS);
         return pane;
@@ -495,6 +498,18 @@ public final class BankingWorkspacePanel implements AppPanel
         }
         String context = DrillThroughCoordinator.consumeContext(AppPanelId.BANKING);
         showStatementTools = "banking:statements".equals(context);
+        String legacyPrefix = "banking:legacy-protection=";
+        if (context != null && context.startsWith(legacyPrefix))
+        {
+            String[] identity = context.substring(legacyPrefix.length()).split("/", 2);
+            pages.getSelectionModel().select(2);
+            run("Load legacy reconciliation evidence", () -> UiServiceRegistry.transactionCorrection().legacyEvidence(
+                    Long.parseLong(identity[0]), UUID.fromString(identity[1])), evidence ->
+                    status.setText("Completed reconciliation " + evidence.id() + " (" + evidence.format()
+                            + ", statement ending " + evidence.statementEnd() + ") protects Journal entry #"
+                            + evidence.transactionId() + ". A separate correcting entry must use an open accounting date."));
+            return;
+        }
         var reviewAccount = BankImportNavigationContext.recordId(context, "banking:review-account=");
         if (reviewAccount.isPresent())
         {
@@ -1159,6 +1174,47 @@ public final class BankingWorkspacePanel implements AppPanel
         result.setText(blocker != null ? blocker : canWrite
                        ? "Balanced · Ready to complete"
                        : UiPermissionGate.deniedExplanation(ApplicationPermission.BOOKKEEPING_WRITE, "Complete reconciliation"));
+        completionRemedy.clear();
+        boolean completed = snapshot != null && snapshot.status() == SessionStatus.FINALIZED;
+        ErrorAction.mark(result, blocker != null && !completed && !busy);
+        if (!busy && blocker != null && !completed)
+        {
+            if (selected == null || !selected.active())
+            {
+                completionRemedy.offer("Review bank account", () -> pages.getSelectionModel().select(0));
+            }
+            else if (snapshot == null || pendingManual || editingOpening || !known
+                    || snapshot.balances().statementEndingBalance() == null)
+            {
+                Node field = snapshot == null ? statementEnd : pendingManual ? manualAmount
+                        : editingOpening || !known ? firstAmount : statementEnding;
+                completionRemedy.offer("Open Statement setup", () -> {
+                    reconciliationPages.getSelectionModel().select(0);
+                    ErrorAction.focus(field);
+                });
+            }
+            else
+            {
+                var unmatched = snapshot.statementEntries().stream()
+                        .filter(line -> line.matchedLedgerSplitId() == null).findFirst().orElse(null);
+                if (unmatched != null)
+                {
+                    completionRemedy.offer("Show next unmatched entry", () -> {
+                        reconciliationPages.getSelectionModel().select(1);
+                        statements.getSelectionModel().select(unmatched);
+                        statements.scrollTo(unmatched);
+                        ErrorAction.focus(statements);
+                    });
+                }
+                else if (snapshot.balances().difference().signum() != 0)
+                {
+                    completionRemedy.offer("Review statement ending balance", () -> {
+                        reconciliationPages.getSelectionModel().select(0);
+                        ErrorAction.focus(statementEnding);
+                    });
+                }
+            }
+        }
         if (canWrite)
         {
             complete.setTooltip(new Tooltip(blocker != null ? blocker : "Complete this balanced reconciliation."));

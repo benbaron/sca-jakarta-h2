@@ -253,11 +253,16 @@ public final class DatabaseTransferService
         }
     }
 
+    public static final class DestinationExists extends IllegalArgumentException
+    {
+        DestinationExists(String message) { super(message); }
+    }
+
     private static void requireAbsent(Path path, String prefix)
     {
         if (Files.exists(path))
         {
-            throw new IllegalArgumentException(prefix + path);
+            throw new DestinationExists(prefix + path);
         }
     }
 

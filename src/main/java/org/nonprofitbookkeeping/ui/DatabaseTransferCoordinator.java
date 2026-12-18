@@ -159,7 +159,7 @@ final class DatabaseTransferCoordinator implements DatabaseTransferActions
                             "Database Backup Complete",
                             "The active database was backed up successfully.",
                             backupSummary(result));
-                });
+                }, this::requestBackup);
     }
 
     @Override
@@ -185,6 +185,11 @@ final class DatabaseTransferCoordinator implements DatabaseTransferActions
             return;
         }
 
+        restoreToNewDestination(owner, backup.get());
+    }
+
+    private void restoreToNewDestination(Window owner, Path backup)
+    {
         Optional<Path> targetSelection = chooseRestoreTarget(owner);
         if (targetSelection.isEmpty())
         {
@@ -200,7 +205,7 @@ final class DatabaseTransferCoordinator implements DatabaseTransferActions
                 "Restore Database Copy",
                 "Create and validate a new database copy?",
                 "Active database (will not be overwritten):\n" + active
-                        + "\n\nBackup file:\n" + backup.get().toAbsolutePath().normalize()
+                        + "\n\nBackup file:\n" + backup.toAbsolutePath().normalize()
                         + "\n\nNew target database:\n" + targetFile.toAbsolutePath().normalize()
                         + "\n\nThe restored copy will be migrated and validated before it is offered for switching."))
         {
@@ -210,14 +215,14 @@ final class DatabaseTransferCoordinator implements DatabaseTransferActions
 
         runAsync(
                 "Restoring and validating database copy at " + targetFile + "...",
-                () -> transferService.restoreDatabaseCopy(backup.get(), targetBase),
+                () -> transferService.restoreDatabaseCopy(backup, targetBase),
                 result ->
                 {
                     lastRestore.set(result);
                     switchAvailable.set(result.validated());
                     status.set("Restored database copy validated: " + restoredDatabaseFile(result));
                     offerValidatedSwitch(owner, result);
-                });
+                }, () -> restoreToNewDestination(owner, backup));
     }
 
     @Override
@@ -279,8 +284,10 @@ final class DatabaseTransferCoordinator implements DatabaseTransferActions
         return selected == null ? Optional.empty() : Optional.of(selected.toPath());
     }
 
-    private <T> void runAsync(String runningStatus, Callable<T> operation, Consumer<T> success)
+    private <T> void runAsync(String runningStatus, Callable<T> operation, Consumer<T> success,
+            Runnable chooseDestination)
     {
+        var scope = CoaJsonReviewPane.Scope.current();
         busy.set(true);
         status.set(runningStatus);
 
@@ -302,6 +309,18 @@ final class DatabaseTransferCoordinator implements DatabaseTransferActions
             busy.set(false);
             Throwable failure = task.getException();
             status.set("Database transfer failed: " + UiErrors.safeMessage(failure));
+            if (failure instanceof DatabaseTransferService.DestinationExists && scope.currentScope())
+            {
+                var choose = new ButtonType("Choose another destination", ButtonBar.ButtonData.OK_DONE);
+                var dialog = new Alert(Alert.AlertType.ERROR, UiErrors.safeMessage(failure), ButtonType.CANCEL, choose);
+                Window owner = ownerWindow.get();
+                if (owner != null) dialog.initOwner(owner);
+                dialog.setTitle("Database Transfer");
+                dialog.setHeaderText("Choose a destination that does not exist");
+                if (dialog.showAndWait().filter(choose::equals).isPresent() && scope.currentScope())
+                    chooseDestination.run();
+                return;
+            }
             showError(
                     ownerWindow.get(),
                     "Database Transfer Failed",
