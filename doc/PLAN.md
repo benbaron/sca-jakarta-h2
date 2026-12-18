@@ -2,11 +2,11 @@
 plan_version: 586
 active_phase: P27
 active_slice: P27-C40
-active_status: IN_PROGRESS
+active_status: VERIFYING
 active_branch: codex/P27-C40-actionable-error-remedies
 active_pull_request: null
-active_head: null
-next_action: "Verify the 13 follow-up remedies and their scoped navigation."
+active_head: 8be05a01b257160aaaa8f92f8f6e4e2c2cf27413
+next_action: "On publication authorization, open a pull request and verify CI for C39 and C40."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -17,6 +17,15 @@ Implement the 13 remedies in the [actionable error survey](actionable-error-surv
 Reuse existing record editors and reviews, preserve drafts, and keep the
 business-rule checks and company authorization in place. This slice builds on
 the local C39 chart-import recovery branch.
+
+Implemented in `0a15b276` with budget-conflict assertions in `8be05a01`.
+Updated the survey and the Troubleshooting section of the Word manual.
+Five JavaFX desktop tests and 17 focused service tests passed. The final
+Java 17 Maven verification passed with 1,458 tests reported, zero failures or
+errors, and 244 headless skips. Parallel verification used an isolated test
+home for each worker. The Accounting Readiness regression and the full
+Budget Plan service tests passed. Native Windows visual acceptance remains.
+The branch is local.
 
 ### P27-C39 Recoverable chart JSON normal-balance errors
 
