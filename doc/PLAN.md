@@ -1,11 +1,11 @@
 ---
-plan_version: 587
+plan_version: 588
 active_phase: P27
 active_slice: P27-C40
 active_status: VERIFYING
 active_branch: codex/P27-C40-actionable-error-remedies
 active_pull_request: 471
-active_head: 224311ec1134490bb1e0aea96e8bae362457e695
+active_head: 95e9a59375230a2f42337e44fadb518943b69c7e
 next_action: "Verify GitHub CI for PR #471 and complete Windows visual acceptance."
 ---
 
@@ -26,7 +26,13 @@ errors, and 244 headless skips. Parallel verification used an isolated test
 home for each worker. The Accounting Readiness regression and the full
 Budget Plan service tests passed. Native Windows visual acceptance remains.
 Published C39 and C40 together in [PR #471](https://github.com/benbaron/sca-jakarta-h2/pull/471).
-GitHub queued [Maven PR Tests](https://github.com/benbaron/sca-jakarta-h2/actions/runs/50209258419) for the opening head `224311ec`.
+[GitHub CI](https://github.com/benbaron/sca-jakarta-h2/actions/runs/50209317302)
+passed headless verification and Windows presentation. The Linux production
+JavaFX step reported one Surefire error. The Budget Editor test cast the
+center node directly to a split pane after the conflict review added a
+container. The test now finds the workspace split by its stable ID and
+still checks that it has two panes. The original exception reproduced locally,
+and the corrected Budget Editor test passed under Xvfb.
 
 ### P27-C39 Recoverable chart JSON normal-balance errors
 
