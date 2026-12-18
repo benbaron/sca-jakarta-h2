@@ -151,7 +151,8 @@ public class BudgetPlanServiceTest
                             new BudgetLineCommand(1L, 1L, 1L, null, BigDecimal.ONE, "Specific fund"))));
 
             assertTrue(failure.getMessage().contains("cannot overlap"));
-            assertEquals(1L, failure.line().fundId());
+            assertEquals(1L, failure.line().budgetCategoryId());
+            assertEquals(1L, failure.line().activityId());
             assertTrue(service.load(draft.id()).orElseThrow().lines().isEmpty());
         }
     }
