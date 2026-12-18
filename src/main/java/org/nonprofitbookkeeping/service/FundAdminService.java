@@ -168,6 +168,27 @@ public class FundAdminService
         }
     }
 
+    public List<AccountDeletionPreview.Reference> deletionReferences(long fundId)
+    {
+        try (EntityManager em = jpa.em())
+        {
+            var ownership = new CompanyOwnershipService(jpa);
+            var company = ownership.requireCompany(em, companyCodeSupplier.get());
+            ownership.ensureOwnedBy(em, company, requireFund(em, fundId), "Fund");
+            var references = new java.util.ArrayList<AccountDeletionPreview.Reference>();
+            em.createQuery("from Fund f where f.company = :company and f.parent.id = :id order by f.code", Fund.class)
+                    .setParameter("company", company).setParameter("id", fundId).setMaxResults(20)
+                    .getResultList().forEach(child -> references.add(new AccountDeletionPreview.Reference(
+                            AccountDeletionPreview.ReferenceKind.CHILD, child.getId(), child.getCode() + " — " + child.getName())));
+            em.createQuery("select distinct s.txn.id from TxnSplit s where s.txn.company = :company "
+                            + "and s.fund.id = :id order by s.txn.id", Long.class)
+                    .setParameter("company", company).setParameter("id", fundId).setMaxResults(20)
+                    .getResultList().forEach(id -> references.add(new AccountDeletionPreview.Reference(
+                            AccountDeletionPreview.ReferenceKind.JOURNAL, id, "Journal entry #" + id)));
+            return List.copyOf(references);
+        }
+    }
+
     /**
      * Physically removes only a fund that has never been referenced. Referenced
      * funds remain part of accounting history and must instead be deactivated.

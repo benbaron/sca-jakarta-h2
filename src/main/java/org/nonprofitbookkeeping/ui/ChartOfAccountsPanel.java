@@ -47,6 +47,8 @@ import java.util.Objects;
  */
 public class ChartOfAccountsPanel implements AppPanel
 {
+    @Override public void openRepairRecord(long id) { reload(null, null, id); }
+
     private static final FunctionChoice NO_FUNCTION = new FunctionChoice("None", null);
 
     private final BorderPane root = new BorderPane();
@@ -649,6 +651,11 @@ public class ChartOfAccountsPanel implements AppPanel
 
     private void reload(Long reselectId, String saveConfirmation)
     {
+        reload(reselectId, saveConfirmation, null);
+    }
+
+    private void reload(Long reselectId, String saveConfirmation, Long repairId)
+    {
         if (deletingAccount) return;
         long generation = ++loadGeneration;
         FullFormState requestedForm = formSnapshot();
@@ -658,7 +665,9 @@ public class ChartOfAccountsPanel implements AppPanel
         loadingCharts = true;
         updateChartState();
         String incomingContext = DrillThroughCoordinator.consumeContext(AppPanelId.CHART_OF_ACCOUNTS);
-        var focusedAccount = BankImportNavigationContext.recordId(incomingContext, "chart:account=");
+        var focusedAccount = repairId == null
+                ? BankImportNavigationContext.recordId(incomingContext, "chart:account=")
+                : java.util.OptionalLong.of(repairId);
         Long requestedAccount = focusedAccount.isPresent() ? Long.valueOf(focusedAccount.getAsLong()) : reselectId;
         if (!incomingContext.isBlank() && focusedAccount.isEmpty())
         {

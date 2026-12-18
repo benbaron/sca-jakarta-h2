@@ -157,12 +157,7 @@ public class UserAdminService
                 requireUniqueUsername(em, user.getId(), cleanUsername);
                 if (!command.active() && user.isActive())
                 {
-                    long activeAssignments = countActiveAssignmentsForUser(em, user.getId());
-                    if (activeAssignments > 0)
-                    {
-                        throw new IllegalStateException("End or revoke " + activeAssignments
-                                + " active assignment(s) before deactivating user " + user.getUsername() + ".");
-                    }
+                    requireNoActiveAssignments(em, "user", user.getId(), user.getUsername());
                 }
 
                 user.setUsername(cleanUsername);
@@ -232,12 +227,7 @@ public class UserAdminService
                 requireUniqueRoleCode(em, role.getId(), cleanCode);
                 if (role.getId() != null && !command.active() && role.isActive())
                 {
-                    AppRoleUsage usage = roleUsage(em, role.getId());
-                    if (!usage.canDeactivate())
-                    {
-                        throw new IllegalStateException("End or revoke " + usage.activeAssignments()
-                                + " active assignment(s) before deactivating role " + role.getCode() + ".");
-                    }
+                    requireNoActiveAssignments(em, "role", role.getId(), role.getCode());
                 }
 
                 role.setCode(cleanCode);
@@ -493,17 +483,30 @@ public class UserAdminService
         return new AppRoleUsage(active, historical);
     }
 
-    private static long countActiveAssignmentsForUser(EntityManager em, Long userId)
+    public record ActiveAssignment(long id, String companyCode) {}
+
+    public static final class ActiveAssignmentsBlocker extends IllegalStateException
     {
-        if (userId == null)
+        private final List<ActiveAssignment> assignments;
+
+        ActiveAssignmentsBlocker(String kind, String name, List<ActiveAssignment> assignments)
         {
-            return 0;
+            super("End or revoke " + assignments.size() + " active assignment(s) before deactivating " + kind + " " + name + ".");
+            this.assignments = List.copyOf(assignments);
         }
-        return em.createQuery(
-                        "select count(a) from UserCompanyRole a where a.user.id = :id and a.active = true",
-                        Long.class)
-                .setParameter("id", userId)
-                .getSingleResult();
+
+        public List<ActiveAssignment> assignments() { return assignments; }
+    }
+
+    private static void requireNoActiveAssignments(EntityManager em, String kind, Long id, String name)
+    {
+        if (id == null) return;
+        String field = kind.equals("user") ? "a.user.id" : "a.role.id";
+        var active = em.createQuery("select a.id, a.company.code from UserCompanyRole a where "
+                        + field + " = :id and a.active = true order by a.company.code, a.id", Object[].class)
+                .setParameter("id", id).getResultList().stream()
+                .map(row -> new ActiveAssignment((Long) row[0], (String) row[1])).toList();
+        if (!active.isEmpty()) throw new ActiveAssignmentsBlocker(kind, name, active);
     }
 
     private static void requireUniqueUsername(EntityManager em, Long userId, String username)

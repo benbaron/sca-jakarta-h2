@@ -700,6 +700,19 @@ public class BudgetPlanService
                 + "|event:" + Objects.toString(activityId, "GENERAL");
     }
 
+    public static final class OverlappingFundScopes extends IllegalArgumentException
+    {
+        private final BudgetLineCommand line;
+
+        OverlappingFundScopes(BudgetLineCommand line)
+        {
+            super("All-funds and fund-specific budget lines cannot overlap for the same category, event, and period");
+            this.line = line;
+        }
+
+        public BudgetLineCommand line() { return line; }
+    }
+
     private static void validateLineScopes(BudgetPlan plan, List<BudgetLineCommand> commands)
     {
         Map<String, Boolean> seen = new LinkedHashMap<>();
@@ -732,8 +745,7 @@ public class BudgetPlanService
                             && other.fundId() != null);
             if (hasAllFunds && hasSpecificFund)
             {
-                throw new IllegalArgumentException(
-                        "All-funds and fund-specific budget lines cannot overlap for the same category, event, and period");
+                throw new OverlappingFundScopes(command);
             }
         }
     }

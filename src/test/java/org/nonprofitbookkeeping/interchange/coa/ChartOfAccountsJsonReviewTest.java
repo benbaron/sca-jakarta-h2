@@ -51,6 +51,31 @@ class ChartOfAccountsJsonReviewTest
     }
 
     @Test
+    void missingAndInvalidScaNormalBalancesRemainEditableBlockingProposals() throws Exception
+    {
+        try (Jpa jpa = database())
+        {
+            Path path = Files.writeString(directory.resolve("balance.json"), """
+                    {"format":"SCA-COA","version":"1.0","chart":{"name":"Chart","chartVersion":"1","status":"DRAFT","currency":"USD"},
+                     "accounts":[
+                       {"code":"1000","name":"Missing","type":"ASSET"},
+                       {"code":"1100","name":"Invalid text","type":"ASSET","normalBalance":"wrong"},
+                       {"code":"1200","name":"Invalid number","type":"ASSET","normalBalance":42}]}
+                    """);
+            var preview = json(jpa).preview(request(path, CoaImportMode.CREATE_NEW_CHART));
+            assertEquals(3, preview.items().size());
+            assertTrue(preview.items().stream().allMatch(item -> item.account().normalBalance() == null
+                    && item.disposition() == CoaPreviewItem.Disposition.BLOCKED));
+            assertEquals(List.of("$.accounts[0].normalBalance", "$.accounts[1].normalBalance", "$.accounts[2].normalBalance"),
+                    preview.messages().stream().filter(message -> message.code().equals("COA_NORMAL_BALANCE_REQUIRED"))
+                            .map(message -> message.path()).toList());
+            assertThrows(IllegalStateException.class,
+                    () -> new ChartOfAccountsJsonImportService(jpa, () -> "REVIEW").commit(preview));
+            assertEquals(0, count(jpa, "Account"));
+        }
+    }
+
+    @Test
     void aCopiedProposalCannotUpdateAnExistingAccount() throws Exception
     {
         try (Jpa jpa = database())

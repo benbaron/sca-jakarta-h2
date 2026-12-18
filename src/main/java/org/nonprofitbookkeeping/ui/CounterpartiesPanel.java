@@ -39,6 +39,8 @@ import java.util.function.BooleanSupplier;
 /** Company-owned, stable-ID Counterparty maintenance. */
 public final class CounterpartiesPanel implements AppPanel
 {
+    @Override public void openRepairRecord(long id) { search.clear(); reload(id); }
+
     private final VBox root = new VBox(8);
     private final TableView<CounterpartyView> table = new TableView<>();
     private final ObservableList<CounterpartyView> parties = FXCollections.observableArrayList();

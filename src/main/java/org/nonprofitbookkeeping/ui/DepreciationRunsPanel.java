@@ -32,6 +32,11 @@ public class DepreciationRunsPanel implements AppPanel
 {
     private final BorderPane root = new BorderPane();
     private final TableView<DepreciationPeriodBatchService.Item> previewTable = new TableView<>();
+    private final TableView<DepreciationPeriodBatchService.ExecutionItem> failures = new TableView<>();
+    private final WorkPaneTabs results = new WorkPaneTabs("depreciationResults");
+    private final ErrorAction openFailedAsset = new ErrorAction("depreciationOpenFailedAsset");
+    private final javafx.scene.control.Hyperlink reviewFailedPeriod = PeriodCloseNavigation.failureLink("depreciationFailurePeriod");
+    private CoaJsonReviewPane.Scope failureScope;
     private final TableView<DepreciationRunView> runs = new TableView<>();
     private final TextField notes = new TextField();
     private final Label period = new Label();
@@ -92,7 +97,12 @@ public class DepreciationRunsPanel implements AppPanel
         configureRunTable();
         VBox previewRegion = tableRegion("Accounting-Period Preview", previewTable);
         VBox runRegion = tableRegion("Completed Depreciation Runs", runs);
-        SplitPane split = new SplitPane(previewRegion, runRegion);
+        configureFailedTable();
+        VBox failedRegion = new VBox(6,
+                new javafx.scene.layout.FlowPane(8, 4, openFailedAsset, reviewFailedPeriod), failures);
+        VBox.setVgrow(failures, Priority.ALWAYS);
+        results.addPane("Completed Runs", runRegion).addPane("Failed Assets", failedRegion);
+        SplitPane split = new SplitPane(previewRegion, results);
         split.setId("depreciationRunsSplit");
         split.setOrientation(Orientation.VERTICAL);
         split.setDividerPositions(0.55);
@@ -109,6 +119,29 @@ public class DepreciationRunsPanel implements AppPanel
         {
             reload(null);
         }
+    }
+
+    private void configureFailedTable()
+    {
+        failures.setId("depreciationFailedAssets");
+        failures.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        failures.setPlaceholder(new Label("No failed assets in this run."));
+        TableColumn<DepreciationPeriodBatchService.ExecutionItem, String> asset = new TableColumn<>("Asset");
+        asset.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().assetName()));
+        asset.setPrefWidth(200);
+        TableColumn<DepreciationPeriodBatchService.ExecutionItem, String> reason = new TableColumn<>("Failure");
+        reason.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().message()));
+        reason.setPrefWidth(500);
+        failures.getColumns().addAll(asset, reason);
+        failures.getSelectionModel().selectedItemProperty().addListener((observable, old, item) -> {
+            openFailedAsset.clear();
+            PeriodCloseNavigation.clearFailure(reviewFailedPeriod);
+            if (item == null || failureScope == null || !failureScope.currentScope()) return;
+            openFailedAsset.offer("Open asset", () -> DrillThroughCoordinator.openPanelWithContext(
+                    AppPanelId.ASSETS_REGISTER, "asset:record=" + item.assetId()));
+            if (item.closedPeriod() != null)
+                PeriodCloseNavigation.showFailure(reviewFailedPeriod, item.closedPeriod(), failureScope.database());
+        });
     }
 
     private void configurePreviewTable()
@@ -182,6 +215,12 @@ public class DepreciationRunsPanel implements AppPanel
         FiscalPeriodRange active = UiServiceRegistry.budgetPlan().fiscalRange(ActivePeriodContext.get());
         busy.set(true);
         currentPreview = null;
+        if (failureScope != null && !failureScope.currentScope())
+        {
+            failures.getItems().clear();
+            failureScope = null;
+            results.getSelectionModel().select(0);
+        }
         run.setDisable(true);
         openReport.setDisable(true);
         previewTable.getItems().clear();
@@ -240,9 +279,21 @@ public class DepreciationRunsPanel implements AppPanel
         String requestedNotes = notes.getText();
         status.setText("Running independently atomic depreciation for "
                 + preview.eligibleCount() + " eligible asset(s)...");
+        var scope = CoaJsonReviewPane.Scope.current();
         UiAsync.run("period-depreciation-run",
                 () -> batchService.execute(preview, requestedNotes),
                 result -> {
+                    if (scope.currentScope())
+                    {
+                        failureScope = scope;
+                        failures.getItems().setAll(result.items().stream()
+                                .filter(item -> item.outcome() == DepreciationPeriodBatchService.Outcome.FAILED).toList());
+                        if (!failures.getItems().isEmpty())
+                        {
+                            results.getSelectionModel().select(1);
+                            failures.getSelectionModel().selectFirst();
+                        }
+                    }
                     String outcome = "Period depreciation finished: "
                             + result.committedCount() + " committed, "
                             + result.skippedCount() + " skipped, "

@@ -408,36 +408,76 @@ public class TransactionCorrectionService
         return new CompanyOwnershipService(jpa);
     }
 
+    public static final class ReconciliationProtection extends IllegalStateException
+    {
+        private final long transactionId;
+        private final Long sessionId;
+        private final UUID legacyRunId;
+
+        ReconciliationProtection(long transactionId, String operation, Long sessionId, UUID legacyRunId)
+        {
+            super("Cannot " + operation + " because transaction " + transactionId + " is protected by a "
+                    + (legacyRunId == null ? "finalized reconciliation #" + sessionId
+                            : "completed reconciliation " + legacyRunId) + ".");
+            this.transactionId = transactionId;
+            this.sessionId = sessionId;
+            this.legacyRunId = legacyRunId;
+        }
+
+        public long transactionId() { return transactionId; }
+        public Long sessionId() { return sessionId; }
+        public UUID legacyRunId() { return legacyRunId; }
+    }
+
+    public record LegacyReconciliationEvidence(UUID id, long transactionId, LocalDate statementEnd, String format) {}
+
+    public LegacyReconciliationEvidence legacyEvidence(long transactionId, UUID runId)
+    {
+        try (EntityManager em = jpa.em())
+        {
+            Company company = selectedCompany(em);
+            ownership().ensureOwnedBy(em, company, requireTransaction(em, transactionId), "Transaction");
+            var rows = em.createNativeQuery("""
+                    SELECT r.statement_ending_on, r.bank_format
+                    FROM txn_reconciliation_protection p
+                    JOIN reconciliation_run r ON r.id = p.reconciliation_run_id
+                    WHERE p.txn_id = ? AND r.id = ? AND r.status = 'COMPLETED'
+                    """).setParameter(1, transactionId).setParameter(2, runId).getResultList();
+            if (rows.isEmpty()) throw new IllegalArgumentException("The reconciliation no longer protects this transaction.");
+            Object[] row = (Object[]) rows.get(0);
+            return new LegacyReconciliationEvidence(runId, transactionId, LocalDate.parse(row[0].toString()), row[1].toString());
+        }
+    }
+
     static void requireNotReconciled(EntityManager em, long transactionId, String operation)
     {
-        Number protectedCount = (Number) em.createNativeQuery("""
-                SELECT COUNT(*)
-                FROM txn_reconciliation_protection p
-                JOIN reconciliation_run r ON r.id = p.reconciliation_run_id
-                WHERE p.txn_id = ?
-                  AND r.status = 'COMPLETED'
-                """)
-                .setParameter(1, transactionId)
-                .getSingleResult();
-        if (protectedCount.longValue() > 0)
-        {
-            throw new IllegalStateException("Cannot " + operation + " because transaction "
-                    + transactionId + " is protected by a completed reconciliation.");
-        }
-        Number finalizedCount = (Number) em.createNativeQuery("""
-                SELECT COUNT(*)
+        var sessions = em.createNativeQuery("""
+                SELECT s.id
                 FROM bank_reconciliation_session s
                 JOIN bank_reconciliation_match m ON m.session_id = s.id
                 JOIN txn_split ts ON ts.id = m.txn_split_id
-                WHERE ts.txn_id = ?
-                  AND s.status = 'FINALIZED'
-                """)
-                .setParameter(1, transactionId)
-                .getSingleResult();
-        if (finalizedCount.longValue() > 0)
+                WHERE ts.txn_id = ? AND s.status = 'FINALIZED'
+                ORDER BY s.id
+                """).setParameter(1, transactionId).setMaxResults(1).getResultList();
+        if (!sessions.isEmpty())
         {
-            throw new IllegalStateException("Cannot " + operation + " because transaction "
-                    + transactionId + " is protected by a finalized reconciliation.");
+            throw new ReconciliationProtection(transactionId, operation, ((Number) sessions.get(0)).longValue(), null);
+        }
+        requireNotLegacyReconciled(em, transactionId, operation);
+    }
+
+    static void requireNotLegacyReconciled(EntityManager em, long transactionId, String operation)
+    {
+        var runs = em.createNativeQuery("""
+                SELECT CAST(r.id AS VARCHAR)
+                FROM txn_reconciliation_protection p
+                JOIN reconciliation_run r ON r.id = p.reconciliation_run_id
+                WHERE p.txn_id = ? AND r.status = 'COMPLETED'
+                ORDER BY r.id
+                """).setParameter(1, transactionId).setMaxResults(1).getResultList();
+        if (!runs.isEmpty())
+        {
+            throw new ReconciliationProtection(transactionId, operation, null, UUID.fromString(runs.get(0).toString()));
         }
     }
 

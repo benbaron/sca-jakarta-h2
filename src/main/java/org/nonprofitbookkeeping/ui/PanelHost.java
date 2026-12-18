@@ -365,7 +365,7 @@ public class PanelHost extends TabPane
     {
         var section = SetupDataActions.section(id);
         var area = OpeningBalancesReview.areaFor(id);
-        boolean setupDestination = section != null || area != null;
+        boolean setupDestination = section != null || area != null || id == AppPanelId.SETTINGS;
         javafx.scene.Node body = panel.root();
         if (setupDestination)
         {
@@ -411,7 +411,13 @@ public class PanelHost extends TabPane
                 body = ResizablePanelHeader.split(header, frame, headerKey, .14);
             else
             {
-                frame.setTop(PanelViewport.section(header));
+                var viewport = PanelViewport.section(header);
+                if (section == null && area == null)
+                {
+                    viewport.visibleProperty().bind(back.visibleProperty());
+                    viewport.managedProperty().bind(viewport.visibleProperty());
+                }
+                frame.setTop(viewport);
                 body = frame;
             }
         }

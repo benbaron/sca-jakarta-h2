@@ -39,6 +39,14 @@ public final class CompanyCloneService
         @Override public String toString() { return label; }
     }
 
+    public static final class CloneChoicesRequired extends IllegalArgumentException
+    {
+        CloneChoicesRequired()
+        {
+            super("Select at least one item to copy, or create from scratch.");
+        }
+    }
+
     public static Set<Part> dependencies(Set<Part> requested)
     {
         EnumSet<Part> parts = EnumSet.noneOf(Part.class);
@@ -100,10 +108,10 @@ public final class CompanyCloneService
         }
         if (new CompanyAdminService(jpa).listCompanyViews().stream().anyMatch(c -> c.code().equalsIgnoreCase(profile.code())))
         {
-            throw new IllegalArgumentException("A company with code " + profile.code() + " already exists.");
+            throw new CompanyAdminService.CompanyCodeConflict(profile.code());
         }
         Set<Part> effective = dependencies(requested);
-        if (effective.isEmpty()) throw new IllegalArgumentException("Select at least one item to copy, or create from scratch.");
+        if (effective.isEmpty()) throw new CloneChoicesRequired();
         var sourceDocument = new SclxCoreSnapshotQueryService(jpa, () -> source).query(Instant.now());
         if (effective.contains(Part.JOURNAL) && !profile.defaultCurrency().equals(sourceDocument.organization().baseCurrency()))
         {

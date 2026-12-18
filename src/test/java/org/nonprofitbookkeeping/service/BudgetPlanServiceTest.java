@@ -145,12 +145,14 @@ public class BudgetPlanServiceTest
             BudgetPlanService service = new BudgetPlanService(jpa);
             BudgetPlanView draft = service.createDraft(command("overlap"));
 
-            IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+            var failure = assertThrows(BudgetPlanService.OverlappingFundScopes.class,
                     () -> service.replaceDraftLines(draft.id(), List.of(
                             new BudgetLineCommand(1L, null, 1L, null, BigDecimal.TEN, "All funds"),
                             new BudgetLineCommand(1L, 1L, 1L, null, BigDecimal.ONE, "Specific fund"))));
 
             assertTrue(failure.getMessage().contains("cannot overlap"));
+            assertEquals(1L, failure.line().budgetCategoryId());
+            assertEquals(1L, failure.line().activityId());
             assertTrue(service.load(draft.id()).orElseThrow().lines().isEmpty());
         }
     }

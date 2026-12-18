@@ -2,6 +2,8 @@ package org.nonprofitbookkeeping.ui;
 
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextArea;
 import javafx.scene.Node;
 import javafx.scene.layout.BorderPane;
@@ -9,12 +11,18 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import org.nonprofitbookkeeping.interchange.InterchangeIdentityMatch;
+import org.nonprofitbookkeeping.interchange.sclx.SclxImportConflictChoice;
+import org.nonprofitbookkeeping.interchange.sclx.SclxImportConflictSelection;
+import org.nonprofitbookkeeping.interchange.sclx.SclxImportEntityPreview;
 import org.nonprofitbookkeeping.interchange.sclx.SclxImportPreview;
 import org.nonprofitbookkeeping.interchange.sclx.SetupDataTransfer.Section;
 import org.nonprofitbookkeeping.service.ApplicationPermission;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
+import java.util.OptionalLong;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -31,6 +39,9 @@ final class SetupDataActions
     private final Button read = new Button("Import SCLX…");
     private final Button write = new Button("Export SCLX…");
     private final Button commit = new Button("Import reviewed records");
+    private final ErrorAction chooseAnother = new ErrorAction("setupImportChooseAnother");
+    private final MenuButton existingRecords = new MenuButton("Open existing record");
+    private final ErrorAction keepExisting = new ErrorAction("setupImportKeepExisting");
     private final Button dismiss = new Button("Cancel review");
     private final Node reviewPane;
     private Path source;
@@ -69,7 +80,11 @@ final class SetupDataActions
         write.setId("setupExportJson");
         commit.setId("setupImportCommit");
         dismiss.setId("setupImportCancel");
-        actions.getChildren().addAll(read, write, commit, dismiss);
+        status.setId("setupImportStatus");
+        existingRecords.setId("setupImportOpenExisting");
+        existingRecords.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(existingRecords.getItems()));
+        existingRecords.managedProperty().bind(existingRecords.visibleProperty());
+        actions.getChildren().addAll(read, write, commit, dismiss, chooseAnother, existingRecords, keepExisting);
         var editing = workspace.centerProperty().isEqualTo(panel.root());
         var reviewing = workspace.centerProperty().isEqualTo(reviewPane);
         read.visibleProperty().bind(editing);
@@ -85,7 +100,7 @@ final class SetupDataActions
         UiPermissionGate.gate(commit, ApplicationPermission.BOOKKEEPING_WRITE, "Import setup records");
         read.setOnAction(event -> {
             if (source == null) chooseImport();
-            else workspace.setCenter(reviewPane);
+            else preview(source);
         });
         write.setOnAction(event -> export());
         commit.setOnAction(event -> commit());
@@ -119,14 +134,26 @@ final class SetupDataActions
 
     void preview(Path path)
     {
-        if (panel.hasUnsavedChanges() || workspace.getCenter() != panel.root() || root.isDisabled()) return;
+        preview(path, List.of());
+    }
+
+    private void preview(Path path, List<SclxImportConflictSelection> choices)
+    {
+        if (panel.hasUnsavedChanges() || root.isDisabled()
+                || workspace.getCenter() != panel.root() && visibleReview() == null) return;
+        preview = null;
+        chooseAnother.clear();
+        existingRecords.getItems().clear();
+        keepExisting.clear();
+        ErrorAction.mark(status, false);
         source = path;
         scope = CoaJsonReviewPane.Scope.current();
         var service = UiServiceRegistry.setupDataTransfer(scope);
         read.setText("Resume SCLX import review");
         details.clear();
         workspace.setCenter(reviewPane);
-        run("Reading " + path.getFileName() + "…", () -> service.preview(section, path), result ->
+        updateCommitVisibility();
+        run("Reading " + path.getFileName() + "…", () -> service.preview(section, path, choices), result ->
         {
             preview = result;
             status.setText("Review " + path.getFileName() + " for " + result.targetCompanyCode() + ".");
@@ -135,6 +162,13 @@ final class SetupDataActions
                     .append(item.externalId()).append("  ").append(item.identityMatch()).append('\n'));
             result.operation().messages().forEach(message -> text.append(message.message()).append('\n'));
             details.setText(text.toString());
+            var errors = result.operation().messages().stream().filter(message -> message.blocking()).toList();
+            if (!errors.isEmpty())
+            {
+                status.setText(String.join("\n", errors.stream().map(message -> message.message()).toList()));
+                showRecovery();
+                showConflictActions(result);
+            }
             updateCommitVisibility();
         });
     }
@@ -159,6 +193,7 @@ final class SetupDataActions
             {
                 status.setText(result.messages().stream().filter(message -> message.blocking())
                         .map(message -> message.message()).findFirst().orElse("Import could not be completed."));
+                showRecovery();
             }
         }, true);
     }
@@ -184,6 +219,7 @@ final class SetupDataActions
 
     private <T> void run(String message, Supplier<T> work, Consumer<T> completed, boolean lockEditor)
     {
+        var operationScope = CoaJsonReviewPane.Scope.current();
         root.setDisable(true);
         boolean lock = lockEditor && !panel.root().disableProperty().isBound();
         if (lock) panel.root().setDisable(true);
@@ -192,17 +228,77 @@ final class SetupDataActions
         {
             root.setDisable(false);
             if (lock) panel.root().setDisable(false);
-            completed.accept(result);
+            if (operationScope.currentScope()) completed.accept(result);
         }, failure ->
         {
             root.setDisable(false);
             if (lock) panel.root().setDisable(false);
+            if (!operationScope.currentScope()) return;
             status.setText(UiErrors.safeMessage(failure));
+            if (visibleReview() != null) showRecovery();
+            else ErrorAction.mark(status, true);
         });
+    }
+
+    private void showRecovery()
+    {
+        ErrorAction.mark(status, true);
+        chooseAnother.offer("Choose another SCLX file", this::chooseImport);
+    }
+
+    private void showConflictActions(SclxImportPreview result)
+    {
+        var reviewScope = scope;
+        var conflicts = result.operation().items().stream()
+                .filter(item -> item.identityMatch() == InterchangeIdentityMatch.CONFLICT)
+                .filter(item -> item.localEntityId() != null).toList();
+        for (SclxImportEntityPreview conflict : conflicts)
+        {
+            setupRecordId(conflict).ifPresent(id -> {
+                MenuItem record = new MenuItem(conflict.entityType().replace('_', ' ') + " #" + id);
+                record.setOnAction(event -> {
+                    if (reviewScope.currentScope() && visibleReview() != null)
+                    {
+                        workspace.setCenter(panel.root());
+                        panel.openRepairRecord(id);
+                        status.setText("Use Resume SCLX import review to recheck the file after reviewing the record.");
+                    }
+                });
+                existingRecords.getItems().add(record);
+            });
+        }
+        if (conflicts.stream().anyMatch(conflict -> !conflict.conflictResolved()))
+        {
+            var choices = conflicts.stream().map(conflict -> new SclxImportConflictSelection(
+                    conflict.entityType(), conflict.externalId(), SclxImportConflictChoice.KEEP_TARGET)).toList();
+            keepExisting.offer("Keep existing records and preview again", () -> preview(source, choices));
+        }
+    }
+
+    private OptionalLong setupRecordId(SclxImportEntityPreview item)
+    {
+        String type = item.entityType();
+        boolean supported = switch (section)
+        {
+            case FUNDS -> type.equals("FUND");
+            case PAYEES -> type.equals("COUNTERPARTY");
+            case MERCHANTS -> type.equals("MERCHANT");
+            case BANKING -> type.equals("CONFIGURED_BANK_ACCOUNT") || type.equals("BANK_ACCOUNT");
+            case EVENTS -> type.equals("ACTIVITY");
+            case BUDGET_CATEGORIES -> type.equals("BUDGET_CATEGORY");
+        };
+        if (!supported || item.localEntityId() == null) return OptionalLong.empty();
+        return BankImportNavigationContext.recordId("id=" + item.localEntityId(), "id=");
     }
 
     private void updateCommitVisibility()
     {
+        if (visibleReview() == null)
+        {
+            chooseAnother.clear();
+            existingRecords.getItems().clear();
+            keepExisting.clear();
+        }
         commit.setVisible(visibleReview() != null && preview != null && !preview.hasBlockingErrors());
     }
 
@@ -214,5 +310,6 @@ final class SetupDataActions
         read.setText("Import SCLX…");
         workspace.setCenter(panel.root());
         status.setText(message);
+        ErrorAction.mark(status, false);
     }
 }

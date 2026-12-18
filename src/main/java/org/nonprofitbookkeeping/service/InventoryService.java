@@ -1068,7 +1068,7 @@ public class InventoryService
             ownership.ensureOwnedBy(em, company, offsetAccount, "Offset account");
             if (Objects.equals(offsetAccount.getId(), inventoryAccount.getId()))
             {
-                throw new IllegalArgumentException("Offset account must differ from the inventory account");
+                throw new ConfigurationFailure.Selection(ConfigurationFailure.Kind.ACCOUNT, offsetAccount.getId(), "Offset account", "Offset account must differ from the inventory account");
             }
             requireUsableAccount(offsetAccount, "Offset account", command.movementDate());
             requireOutsideFinalizedReconciliation(
@@ -1164,19 +1164,19 @@ public class InventoryService
     {
         if (!account.isActive())
         {
-            throw new IllegalStateException(label + " is inactive");
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.ACCOUNT, account.getId(), label, label + " is inactive");
         }
         if (!account.isPosting())
         {
-            throw new IllegalStateException(label + " is not a posting account");
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.ACCOUNT, account.getId(), label, label + " is not a posting account");
         }
         if (account.getEffectiveFrom() != null && movementDate.isBefore(account.getEffectiveFrom()))
         {
-            throw new IllegalStateException(label + " is not effective on " + movementDate);
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.ACCOUNT, account.getId(), label, label + " is not effective on " + movementDate);
         }
         if (account.getEffectiveTo() != null && movementDate.isAfter(account.getEffectiveTo()))
         {
-            throw new IllegalStateException(label + " is not effective on " + movementDate);
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.ACCOUNT, account.getId(), label, label + " is not effective on " + movementDate);
         }
     }
 
@@ -1184,15 +1184,15 @@ public class InventoryService
     {
         if (!fund.isActive())
         {
-            throw new IllegalStateException("Inventory fund is inactive");
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.FUND, fund.getId(), "Fund", "Inventory fund is inactive");
         }
         if (fund.getEffectiveFrom() != null && movementDate.isBefore(fund.getEffectiveFrom()))
         {
-            throw new IllegalStateException("Inventory fund is not effective on " + movementDate);
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.FUND, fund.getId(), "Fund", "Inventory fund is not effective on " + movementDate);
         }
         if (fund.getEffectiveTo() != null && movementDate.isAfter(fund.getEffectiveTo()))
         {
-            throw new IllegalStateException("Inventory fund is not effective on " + movementDate);
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.FUND, fund.getId(), "Fund", "Inventory fund is not effective on " + movementDate);
         }
     }
 
@@ -1479,7 +1479,7 @@ public class InventoryService
     {
         if (account.getAccountType() != AccountType.ASSET || account.getSubtype() != AccountSubtype.INVENTORY)
         {
-            throw new IllegalArgumentException("Inventory account must be an ASSET/INVENTORY account");
+            throw new ConfigurationFailure.Selection(ConfigurationFailure.Kind.ACCOUNT, account.getId(), "Inventory account", "Inventory account must be an ASSET/INVENTORY account");
         }
     }
 

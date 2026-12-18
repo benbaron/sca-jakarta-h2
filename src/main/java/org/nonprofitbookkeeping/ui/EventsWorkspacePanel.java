@@ -11,6 +11,8 @@ import java.util.function.Consumer;
 /** Two views of the same Activity records, with one maintenance draft and workspace tab. */
 final class EventsWorkspacePanel implements AppPanel
 {
+    @Override public void openRepairRecord(long id) { showDestination(AppPanelId.ACTIVITIES); maintenance.selectActivity(id); }
+
     private final EventAccountingPanel accounting = new EventAccountingPanel();
     private final ActivitiesPanel maintenance = new ActivitiesPanel();
     private final WorkPaneTabs tabs = new WorkPaneTabs("eventsWorkspaceTabs")

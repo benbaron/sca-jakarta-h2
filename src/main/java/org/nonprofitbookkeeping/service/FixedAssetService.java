@@ -1337,15 +1337,15 @@ public class FixedAssetService
     {
         if (!fund.isActive())
         {
-            throw new IllegalStateException("Asset fund is inactive");
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.FUND, fund.getId(), "Fund", "Asset fund is inactive");
         }
         if (fund.getEffectiveFrom() != null && eventDate.isBefore(fund.getEffectiveFrom()))
         {
-            throw new IllegalStateException("Asset fund is not effective on " + eventDate);
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.FUND, fund.getId(), "Fund", "Asset fund is not effective on " + eventDate);
         }
         if (fund.getEffectiveTo() != null && eventDate.isAfter(fund.getEffectiveTo()))
         {
-            throw new IllegalStateException("Asset fund is not effective on " + eventDate);
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.FUND, fund.getId(), "Fund", "Asset fund is not effective on " + eventDate);
         }
     }
 
@@ -1643,15 +1643,15 @@ public class FixedAssetService
         Fund fund = asset.getFund();
         if (!fund.isActive())
         {
-            throw new IllegalStateException("Asset fund is inactive");
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.FUND, fund.getId(), "Fund", "Asset fund is inactive");
         }
         if (fund.getEffectiveFrom() != null && runDate.isBefore(fund.getEffectiveFrom()))
         {
-            throw new IllegalStateException("Asset fund is not effective on " + runDate);
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.FUND, fund.getId(), "Fund", "Asset fund is not effective on " + runDate);
         }
         if (fund.getEffectiveTo() != null && runDate.isAfter(fund.getEffectiveTo()))
         {
-            throw new IllegalStateException("Asset fund is not effective on " + runDate);
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.FUND, fund.getId(), "Fund", "Asset fund is not effective on " + runDate);
         }
     }
 
@@ -1659,19 +1659,19 @@ public class FixedAssetService
     {
         if (!account.isActive())
         {
-            throw new IllegalStateException(label + " is inactive");
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.ACCOUNT, account.getId(), label, label + " is inactive");
         }
         if (!account.isPosting())
         {
-            throw new IllegalStateException(label + " is not a posting account");
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.ACCOUNT, account.getId(), label, label + " is not a posting account");
         }
         if (account.getEffectiveFrom() != null && runDate.isBefore(account.getEffectiveFrom()))
         {
-            throw new IllegalStateException(label + " is not effective on " + runDate);
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.ACCOUNT, account.getId(), label, label + " is not effective on " + runDate);
         }
         if (account.getEffectiveTo() != null && runDate.isAfter(account.getEffectiveTo()))
         {
-            throw new IllegalStateException(label + " is not effective on " + runDate);
+            throw new ConfigurationFailure.State(ConfigurationFailure.Kind.ACCOUNT, account.getId(), label, label + " is not effective on " + runDate);
         }
     }
 
@@ -1834,11 +1834,11 @@ public class FixedAssetService
         validateAssetAccount(assetAccount);
         if (expenseAccount.getAccountType() != AccountType.EXPENSE)
         {
-            throw new IllegalArgumentException("Depreciation expense account must be an EXPENSE account");
+            throw new ConfigurationFailure.Selection(ConfigurationFailure.Kind.ACCOUNT, expenseAccount.getId(), "Depreciation expense account", "Depreciation expense account must be an EXPENSE account");
         }
         if (accumulatedAccount.getAccountType() != AccountType.ASSET)
         {
-            throw new IllegalArgumentException("Accumulated depreciation account must be an ASSET account");
+            throw new ConfigurationFailure.Selection(ConfigurationFailure.Kind.ACCOUNT, accumulatedAccount.getId(), "Accumulated depreciation account", "Accumulated depreciation account must be an ASSET account");
         }
 
         asset.setCompany(company);
@@ -1907,7 +1907,7 @@ public class FixedAssetService
     {
         if (account.getAccountType() != AccountType.ASSET || account.getSubtype() != AccountSubtype.FIXED_ASSET)
         {
-            throw new IllegalArgumentException("Asset account must be an ASSET/FIXED_ASSET account");
+            throw new ConfigurationFailure.Selection(ConfigurationFailure.Kind.ACCOUNT, account.getId(), "Asset account", "Asset account must be an ASSET/FIXED_ASSET account");
         }
     }
 

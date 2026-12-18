@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -79,10 +80,12 @@ class UserAdminServiceLifecycleTest
                     user.getId(), role.getId(), LocalDate.of(2026, 1, 1), "tester"));
             assertThrows(IllegalStateException.class, () -> service.assignRole(new UserRoleAssignmentCommand(
                     user.getId(), role.getId(), LocalDate.of(2026, 2, 1), "tester")));
-            assertThrows(IllegalStateException.class, () -> service.saveRole(new AppRoleCommand(
-                    role.getId(), role.getCode(), role.getName(), role.getDescription(), false, "tester")));
-            assertThrows(IllegalStateException.class, () -> service.saveUser(new AppUserCommand(
-                    user.getId(), user.getUsername(), user.getDisplayName(), user.getEmail(), false, "tester")));
+            var roleBlocker = assertThrows(UserAdminService.ActiveAssignmentsBlocker.class, () -> service.saveRole(
+                    new AppRoleCommand(role.getId(), role.getCode(), role.getName(), role.getDescription(), false, "tester")));
+            var userBlocker = assertThrows(UserAdminService.ActiveAssignmentsBlocker.class, () -> service.saveUser(
+                    new AppUserCommand(user.getId(), user.getUsername(), user.getDisplayName(), user.getEmail(), false, "tester")));
+            assertEquals(List.of(new UserAdminService.ActiveAssignment(first.getId(), "DEFAULT")), roleBlocker.assignments());
+            assertEquals(roleBlocker.assignments(), userBlocker.assignments());
 
             UserCompanyRole ended = service.endAssignment(new UserRoleAssignmentEndCommand(
                     first.getId(), LocalDate.of(2026, 3, 31), false, "Term completed", "tester"));

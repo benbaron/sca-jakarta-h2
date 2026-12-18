@@ -60,7 +60,8 @@ class DatabaseTransferServiceTest
 
         Path existing = tempDir.resolve("existing-ledger");
         Files.writeString(Path.of(existing + ".mv.db"), "occupied");
-        assertThrows(IllegalArgumentException.class, () -> service.restoreDatabaseCopy(backup, existing));
+        assertThrows(DatabaseTransferService.DestinationExists.class, () -> service.restoreDatabaseCopy(backup, existing));
+        assertEquals("occupied", Files.readString(Path.of(existing + ".mv.db")));
     }
 
     @Test

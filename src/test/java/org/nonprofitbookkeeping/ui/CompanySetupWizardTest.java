@@ -283,8 +283,15 @@ class CompanySetupWizardTest
                     modes.getSelectionModel().selectFirst();
                     assertFalse(next.isDisabled());
                     next.fire();
-                    ((TextField) root.lookup("#companySetupCode")).setText("WIZARD");
+                    ((TextField) root.lookup("#companySetupCode")).setText("DEFAULT");
                     ((TextField) root.lookup("#companySetupName")).setText("Wizard company");
+                    next.fire();
+                    ((Button) root.lookup("#companySetupNext")).fire();
+                    assertTrue(root.lookup("#companySetupStatus").getPseudoClassStates()
+                            .contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
+                    ((javafx.scene.control.Hyperlink) root.lookup("#companySetupRepairProfile")).fire();
+                    assertEquals("Wizard company", ((TextField) root.lookup("#companySetupName")).getText());
+                    ((TextField) root.lookup("#companySetupCode")).setText("WIZARD");
                     next.fire();
                     assertTrue(controller.listCompanies().stream().noneMatch(company -> company.code().equals("WIZARD")));
                     var finish = (Button) root.lookup("#companySetupNext");
@@ -525,6 +532,20 @@ class CompanySetupWizardTest
                         org.nonprofitbookkeeping.interchange.sclx.SetupDataTransfer.Section.FUNDS, panel, frame);
                 frame.setTop(actions.root());
                 return new SetupImportFixture(panel, frame, actions);
+            });
+            FxTestSupport.onFx(() -> {
+                workspace.actions().preview(Path.of("doc/data-exchange/samples/payees.sclx"));
+                return null;
+            });
+            awaitSetupImport(() -> {
+                var recovery = workspace.actions().root().lookup("#setupImportChooseAnother");
+                return recovery != null && recovery.isVisible() && !recovery.isDisabled();
+            });
+            FxTestSupport.onFx(() -> {
+                assertTrue(workspace.actions().root().lookup("#setupImportStatus").getPseudoClassStates()
+                        .contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
+                assertFalse(workspace.actions().root().lookup("#setupImportCommit").isVisible());
+                return null;
             });
             for (boolean commit : List.of(false, true))
             {

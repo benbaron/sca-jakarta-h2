@@ -50,6 +50,9 @@ public class UserAdminPanel implements AppPanel
     private final TableView<AppRole> roles = new TableView<>();
     private final TableView<UserCompanyRole> assignments = new TableView<>();
     private final Label status = new Label("Ready.");
+    private final ErrorAction reviewAssignments = new ErrorAction("userAdminReviewActiveAssignments");
+    private final ErrorAction showAllAssignments = new ErrorAction("userAdminShowAllAssignments");
+    private Set<Long> assignmentFilter = Set.of();
     private final Label assignmentCompany = new Label(activeCompanyCode());
     private final CompanyUiFormat companyFormat = CompanyUiFormat.activeCompany();
 
@@ -100,7 +103,13 @@ public class UserAdminPanel implements AppPanel
         refresh.setOnAction(event -> refreshWithDiscardProtection());
         HBox actions = new HBox(8, refresh, new Label("Authenticated audit actor"), actor, status);
         HBox.setHgrow(actor, Priority.ALWAYS);
-        VBox header = new VBox(6, title, actions);
+        status.setWrapText(true);
+        status.textProperty().addListener((o, a, b) -> {
+            reviewAssignments.clear();
+            ErrorAction.mark(status, false);
+        });
+        VBox header = new VBox(6, title, actions,
+                new javafx.scene.layout.FlowPane(8, 4, reviewAssignments, showAllAssignments));
         header.setPadding(new Insets(8));
         root.setTop(header);
 
@@ -326,7 +335,7 @@ public class UserAdminPanel implements AppPanel
             List<UserCompanyRole> assignmentRows = UiServiceRegistry.userAdmin().listAssignments();
             users.setItems(FXCollections.observableArrayList(userRows));
             roles.setItems(FXCollections.observableArrayList(roleRows));
-            assignments.setItems(FXCollections.observableArrayList(assignmentRows));
+            assignments.setItems(FXCollections.observableArrayList(filterAssignments(assignmentRows)));
             assignUser.setItems(FXCollections.observableArrayList(
                     userRows.stream().filter(AppUser::isActive).toList()));
             assignRole.setItems(FXCollections.observableArrayList(
@@ -375,7 +384,7 @@ public class UserAdminPanel implements AppPanel
         }
         catch (RuntimeException ex)
         {
-            status.setText("Could not save user: " + UiErrors.safeMessage(ex));
+            showUserEditFailure("Could not save user. ", ex);
         }
     }
 
@@ -397,7 +406,44 @@ public class UserAdminPanel implements AppPanel
         }
         catch (RuntimeException ex)
         {
-            status.setText("Could not save role: " + UiErrors.safeMessage(ex));
+            showUserEditFailure("Could not save role. ", ex);
+        }
+    }
+
+    private List<UserCompanyRole> filterAssignments(List<UserCompanyRole> rows)
+    {
+        return assignmentFilter.isEmpty() ? rows : rows.stream()
+                .filter(row -> row.isActive() && assignmentFilter.contains(row.getId())).toList();
+    }
+
+    private void showUserEditFailure(String prefix, RuntimeException failure)
+    {
+        status.setText(prefix + UiErrors.safeMessage(failure));
+        ErrorAction.mark(status, true);
+        if (failure instanceof org.nonprofitbookkeeping.service.UserAdminService.ActiveAssignmentsBlocker blocker)
+        {
+            reviewAssignments.offer("Review active assignments", () -> {
+                if (assignmentDirty.isDirty())
+                {
+                    status.setText("Save or clear the pending assignment before opening a different assignment.");
+                    return;
+                }
+                assignmentFilter = blocker.assignments().stream().map(value -> value.id())
+                        .collect(java.util.stream.Collectors.toSet());
+                assignments.setItems(FXCollections.observableArrayList(filterAssignments(UiServiceRegistry.userAdmin().listAssignments())));
+                tabs.getSelectionModel().select(2);
+                assignments.getSelectionModel().selectFirst();
+                var otherCompanies = blocker.assignments().stream().map(value -> value.companyCode())
+                        .filter(company -> !company.equalsIgnoreCase(activeCompanyCode())).distinct().toList();
+                status.setText(otherCompanies.isEmpty() ? "Review the active assignments for this record."
+                        : "Review the listed assignments. Assignments in " + String.join(", ", otherCompanies)
+                                + " require Administrator access in those companies.");
+                showAllAssignments.offer("Show all assignments", () -> {
+                    assignmentFilter = Set.of();
+                    assignments.setItems(FXCollections.observableArrayList(UiServiceRegistry.userAdmin().listAssignments()));
+                    showAllAssignments.clear();
+                });
+            });
         }
     }
 
@@ -416,8 +462,7 @@ public class UserAdminPanel implements AppPanel
             refreshAuthenticatedRoleState();
             status.setText("Assigned " + saved.getRole().getCode() + " to "
                     + saved.getUser().getUsername() + " for " + activeCompanyCode() + ".");
-            refresh();
-            selectById(assignments, saved.getId());
+            reloadAssignments(saved.getId());
         }
         catch (RuntimeException ex)
         {
@@ -443,14 +488,21 @@ public class UserAdminPanel implements AppPanel
             status.setText((revoked ? "Revoked " : "Ended ") + saved.getRole().getCode()
                     + " for " + saved.getUser().getUsername() + "; history row "
                     + saved.getId() + " was retained.");
-            refresh();
-            selectById(assignments, saved.getId());
+            reloadAssignments(saved.getId());
         }
         catch (RuntimeException ex)
         {
             status.setText("Could not " + (revoked ? "revoke" : "end")
                     + " assignment: " + UiErrors.safeMessage(ex));
         }
+    }
+
+    private void reloadAssignments(long selectedId)
+    {
+        assignments.getSelectionModel().clearSelection();
+        assignments.setItems(FXCollections.observableArrayList(filterAssignments(UiServiceRegistry.userAdmin().listAssignments())));
+        selectById(assignments, selectedId);
+        assignmentDirty.markClean();
     }
 
     private void refreshAuthenticatedRoleState()

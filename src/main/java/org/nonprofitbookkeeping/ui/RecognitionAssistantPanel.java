@@ -35,6 +35,16 @@ import java.util.Set;
 /** Explicit preview-and-accept workflow for prepaid expense and deferred revenue recognition. */
 public final class RecognitionAssistantPanel implements AppPanel
 {
+    private void offerConfigurationRepair(Throwable failure)
+    {
+        ErrorAction.mark(status, true);
+        ErrorAction.configuration(chooseConfiguration, openConfiguration, failure, field -> switch (field)
+        {
+            case "Destination account" -> destination;
+            default -> null;
+        });
+    }
+
     private final BorderPane root = new BorderPane();
     private final ComboBox<SupplementalOpenItemQueryService.Kind> kind = new ComboBox<>();
     private final TableView<SupplementalOpenItemQueryService.Row> items = new TableView<>();
@@ -45,6 +55,8 @@ public final class RecognitionAssistantPanel implements AppPanel
     private final ComboBox<ExpenseFunction> expenseFunction = new ComboBox<>();
     private final TableView<SupplementalRecognitionService.Proposal> proposals = new TableView<>();
     private final Label summary = new Label();
+    private final ErrorAction chooseConfiguration = new ErrorAction("recognitionChooseConfiguration");
+    private final ErrorAction openConfiguration = new ErrorAction("recognitionOpenConfiguration");
     private final Label status = new Label();
     private final Button save = new Button("Save Selected Recognition");
     private final CompanyUiFormat companyFormat = CompanyUiFormat.activeCompany();
@@ -98,9 +110,14 @@ public final class RecognitionAssistantPanel implements AppPanel
         title.getStyleClass().add("panel-title");
         kind.setTooltip(new javafx.scene.control.Tooltip("Preview prepaid or deferred installments; Save Selected Recognition creates the entry."));
         status.setId("recognitionStatus");
+        status.textProperty().addListener((observable, previous, current) -> {
+            chooseConfiguration.clear();
+            openConfiguration.clear();
+            ErrorAction.mark(status, false);
+        });
         status.setWrapText(true);
         root.setTop(new VBox(6, title, new HBox(8, new Label("Item type"), kind, refresh),
-                status, new Separator()));
+                status, new javafx.scene.layout.FlowPane(8, 4, chooseConfiguration, openConfiguration), new Separator()));
 
         GridPane form = new GridPane();
         form.setId("recognitionForm");
@@ -254,6 +271,7 @@ public final class RecognitionAssistantPanel implements AppPanel
         {
             clearPreview(null);
             status.setText("Could not preview recognition: " + UiErrors.safeMessage(ex));
+            offerConfigurationRepair(ex);
         }
     }
 
@@ -274,6 +292,7 @@ public final class RecognitionAssistantPanel implements AppPanel
         catch (RuntimeException ex)
         {
             status.setText("Could not save recognition: " + UiErrors.safeMessage(ex));
+            offerConfigurationRepair(ex);
             updateSaveState();
         }
     }

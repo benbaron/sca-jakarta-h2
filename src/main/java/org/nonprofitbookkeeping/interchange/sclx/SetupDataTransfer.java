@@ -63,9 +63,14 @@ public final class SetupDataTransfer
 
     public SclxImportPreview preview(Section section, Path source)
     {
+        return preview(section, source, List.of());
+    }
+
+    public SclxImportPreview preview(Section section, Path source, List<SclxImportConflictSelection> conflicts)
+    {
         authorization.require(ApplicationPermission.BOOKKEEPING_WRITE, company, "preview setup data");
         return previews.previewDocument(source.getFileName().toString(), readSection(section, source),
-                List.of(), List.of(), List.of());
+                List.of(), conflicts, List.of());
     }
 
     public SclxImportResult commit(Section section, Path source, SclxImportPreview review)

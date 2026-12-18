@@ -110,6 +110,12 @@ class BankingWorkspacePanelTest
             assertTrue(panel.root().lookup("#bankingWorkspaceFirstOpeningPane").isVisible());
             assertTrue(button("bankingWorkspaceComplete").isDisabled());
             assertEquals("Confirm the starting balance in Statement setup.", reconciliationResult());
+            var remedy = (javafx.scene.control.Hyperlink) panel.root().lookup("#bankingCompletionRemedy");
+            assertEquals("Open Statement setup", remedy.getText());
+            assertTrue(panel.root().lookup("#bankingWorkspaceResult").getPseudoClassStates()
+                    .contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
+            remedy.fire();
+            assertEquals(0, reconciliationPages().getSelectionModel().getSelectedIndex());
             text("bankingWorkspaceFirstOpening").clear();
             ((CheckBox)panel.root().lookup("#bankingWorkspaceOpeningReviewed")).setSelected(true);
             button("bankingWorkspaceConfirmOpening").fire();
@@ -134,7 +140,11 @@ class BankingWorkspacePanelTest
         {
             reconciliationPages().getSelectionModel().select(1);
             assertEquals("Match the remaining statement entry in Match entries.", reconciliationResult());
-            statements().getSelectionModel().selectFirst(); candidates().getSelectionModel().selectFirst();
+            var remedy = (javafx.scene.control.Hyperlink) panel.root().lookup("#bankingCompletionRemedy");
+            assertEquals("Show next unmatched entry", remedy.getText());
+            remedy.fire();
+            assertEquals(statements().getItems().get(0), statements().getSelectionModel().getSelectedItem());
+            candidates().getSelectionModel().selectFirst();
             assertFalse(button("bankingWorkspaceMatch").isDisabled()); button("bankingWorkspaceMatch").fire(); return null;
         });
         await(()->!account().isDisabled() && candidates().getItems().get(0).cleared());

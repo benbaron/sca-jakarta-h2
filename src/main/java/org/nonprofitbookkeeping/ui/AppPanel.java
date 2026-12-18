@@ -20,6 +20,9 @@ public interface AppPanel
     {
     }
 
+    /** Opens a known saved record in this editor’s existing company scope. */
+    default void openRepairRecord(long id) { }
+
     String title();
     Node root();
 

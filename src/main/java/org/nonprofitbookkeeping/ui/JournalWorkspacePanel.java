@@ -109,6 +109,8 @@ public final class JournalWorkspacePanel implements AppPanel
     private final ComboBox<TransactionLineEditorModel.Option> payeeBox = new ComboBox<>();
     private final ComboBox<TransactionLineEditorModel.Option> bankAccountBox = new ComboBox<>();
     private final Label status = new Label("Journal is ready.");
+    private final ErrorAction reconciliationRepair = new ErrorAction("journalProtectedReconciliation");
+    private final ErrorAction entryReconciliationRepair = new ErrorAction("journalEntryProtectedReconciliation");
     private final javafx.scene.control.Hyperlink closedRangeLink = PeriodCloseNavigation.failureLink("journalClosedRangeLink");
     private final Label editorMode = new Label("New journal entry");
     private final Label transactionIdentity = new Label("Unsaved");
@@ -251,8 +253,12 @@ public final class JournalWorkspacePanel implements AppPanel
         fundFilter.setOnAction(event -> reloadJournal());
         eventFilter.setOnAction(event -> reloadJournal());
 
-        status.textProperty().addListener((observable, oldText, text) -> PeriodCloseNavigation.clearFailure(closedRangeLink));
-        VBox header = new VBox(6, title, filters, actions, status, closedRangeLink, new Separator());
+        status.textProperty().addListener((observable, oldText, text) -> {
+            PeriodCloseNavigation.clearFailure(closedRangeLink);
+            reconciliationRepair.clear();
+            ErrorAction.mark(status, false);
+        });
+        VBox header = new VBox(6, title, filters, actions, status, new javafx.scene.layout.FlowPane(8, 4, closedRangeLink, reconciliationRepair), new Separator());
         ScrollPane headerScroll = scrollable(header, true);
         headerScroll.setId("journalWorkspaceFiltersScroll");
         headerScroll.setPrefHeight(155);
@@ -403,8 +409,12 @@ public final class JournalWorkspacePanel implements AppPanel
             if (column != null) lineTable.scrollToColumn(column);
             lineTable.requestFocus();
         });
-        validationMessage.textProperty().addListener((o, a, b) -> Wizard.show(goToInvalidLine, false));
-        VBox content = new VBox(8, editorMode, form, totals, validationMessage, goToInvalidLine);
+        validationMessage.textProperty().addListener((o, a, b) -> {
+            Wizard.show(goToInvalidLine, false);
+            entryReconciliationRepair.clear();
+            ErrorAction.mark(validationMessage, false);
+        });
+        VBox content = new VBox(8, editorMode, form, totals, validationMessage, goToInvalidLine, entryReconciliationRepair);
         content.setPadding(new Insets(6));
         content.setMinSize(Region.USE_PREF_SIZE, 0);
         ScrollPane scroll = scrollable(content, true);
@@ -1217,7 +1227,7 @@ public final class JournalWorkspacePanel implements AppPanel
             return;
         }
 
-        String operationDatabase = PeriodCloseNavigation.database();
+        var operationScope = CoaJsonReviewPane.Scope.current();
         TransactionEntryService service = UiServiceRegistry.transactionEntry();
         Long targetId = editTransactionId;
         UUID requestId = createRequestId;
@@ -1254,7 +1264,11 @@ public final class JournalWorkspacePanel implements AppPanel
                         String message = "Save failed: " + UiErrors.safeMessage(ex);
                         validationMessage.setText(message);
                         publishSaveResult(false, message);
-                        PeriodCloseNavigation.showFailure(closedRangeLink, ex, operationDatabase);
+                        PeriodCloseNavigation.showFailure(closedRangeLink, ex, operationScope.database());
+                        BankImportNavigationContext.offerProtection(entryReconciliationRepair, ex, operationScope);
+                        if (entryReconciliationRepair.isVisible()) workPanes.getSelectionModel().select(1);
+                        ErrorAction.mark(status, true);
+                        ErrorAction.mark(validationMessage, true);
                     }
                     finally
                     {
@@ -1577,7 +1591,7 @@ public final class JournalWorkspacePanel implements AppPanel
             status.setText("Select or load a saved transaction before deleting or reversing.");
             return;
         }
-        String operationDatabase = PeriodCloseNavigation.database();
+        var operationScope = CoaJsonReviewPane.Scope.current();
         CorrectionMethod method = MainWindow.sharedSessionState().preferences().correctionMethod();
         if (method == CorrectionMethod.DIRECT_EDIT)
         {
@@ -1604,7 +1618,9 @@ public final class JournalWorkspacePanel implements AppPanel
                         status.setText("Deleted transaction #" + deletedId + ".");
                     },
                     ex -> { status.setText("Delete failed for transaction #" + targetId + ": " + UiErrors.safeMessage(ex));
-                        PeriodCloseNavigation.showFailure(closedRangeLink, ex, operationDatabase); });
+                        PeriodCloseNavigation.showFailure(closedRangeLink, ex, operationScope.database());
+                        BankImportNavigationContext.offerProtection(reconciliationRepair, ex, operationScope);
+                        ErrorAction.mark(status, true); });
         }
         else
         {
@@ -1629,7 +1645,9 @@ public final class JournalWorkspacePanel implements AppPanel
                                 + " for original transaction #" + targetId + ".");
                     },
                     ex -> { status.setText("Reversal failed for transaction #" + targetId + ": " + UiErrors.safeMessage(ex));
-                        PeriodCloseNavigation.showFailure(closedRangeLink, ex, operationDatabase); });
+                        PeriodCloseNavigation.showFailure(closedRangeLink, ex, operationScope.database());
+                        BankImportNavigationContext.offerProtection(reconciliationRepair, ex, operationScope);
+                        ErrorAction.mark(status, true); });
         }
     }
 

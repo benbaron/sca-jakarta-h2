@@ -1,17 +1,68 @@
 ---
-plan_version: 584
-active_phase: P19
-active_slice: P19-C6
+plan_version: 588
+active_phase: P27
+active_slice: P27-C40
 active_status: VERIFYING
-active_branch: codex/P19-C6-delete-setup-companies
-active_pull_request: null
-active_head: 0e6bda9620f215a0ffd18ddbd017bc65016c2bda
-next_action: "On publication authorization, open a pull request for P19-C6 and verify GitHub CI."
+active_branch: codex/P27-C40-actionable-error-remedies
+active_pull_request: 471
+active_head: 95e9a59375230a2f42337e44fadb518943b69c7e
+next_action: "Verify GitHub CI for PR #471 and complete Windows visual acceptance."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P19-C6 Deleting inactive companies with chart setup
+### P27-C40 Actionable recovery for the follow-up audit
+
+Implement the 13 remedies in the [actionable error survey](actionable-error-survey.md#follow-up-audit-after-the-chart-import-fix).
+Reuse existing record editors and reviews, preserve drafts, and keep the
+business-rule checks and company authorization in place. This slice builds on
+the local C39 chart-import recovery branch.
+
+Implemented in `0a15b276` with budget-conflict assertions in `8be05a01`.
+Updated the survey and the Troubleshooting section of the Word manual.
+Five JavaFX desktop tests and 17 focused service tests passed. The final
+Java 17 Maven verification passed with 1,458 tests reported, zero failures or
+errors, and 244 headless skips. Parallel verification used an isolated test
+home for each worker. The Accounting Readiness regression and the full
+Budget Plan service tests passed. Native Windows visual acceptance remains.
+Published C39 and C40 together in [PR #471](https://github.com/benbaron/sca-jakarta-h2/pull/471).
+[GitHub CI](https://github.com/benbaron/sca-jakarta-h2/actions/runs/50209317302)
+passed headless verification and Windows presentation. The Linux production
+JavaFX step reported one Surefire error. The Budget Editor test cast the
+center node directly to a split pane after the conflict review added a
+container. The test now finds the workspace split by its stable ID and
+still checks that it has two panes. The original exception reproduced locally,
+and the corrected Budget Editor test passed under Xvfb.
+
+### P27-C39 Recoverable chart JSON normal-balance errors
+
+Keep proposals with missing or invalid normal balances in the chart JSON
+review. Show the blocker in red and route to the affected account’s Normal
+balance field. Keep import blocked until a valid choice or removal is reviewed.
+Source format errors that prevent a preview offer a route back to file selection.
+Baseline compilation passed on main `94b50809`.
+
+Implemented in `b74dc64d`. The initial focused run passed 36 tests. Both
+recovery scenarios passed again under Xvfb on the final UI, including red
+rendered messages, focus on the exact account field, and a committed corrected
+value after explicit review. The final backend regression confirms that
+missing, invalid text, and invalid numeric balances stay blocked before write.
+The Word manual and chart JSON guide cover the remedy paths.
+
+Final Java 17 `mvn clean verify` passed with 1,457 tests reported, zero
+failures or errors, and 243 headless skips. The branch is local. Native desktop
+acceptance can repeat the Company Setup chart import with a missing
+`increaseSide` and follow the red blocker to Normal balance.
+
+The owner also requested a broader source audit. The follow-up
+[actionable error survey](actionable-error-survey.md#follow-up-audit-after-the-chart-import-fix)
+records 13 gaps, their handler and validation sources, and the proposed
+destinations. The audit changes documentation and leaves those implementation
+items available for separate selection.
+
+### P19-C6 Deleting inactive companies with chart setup — done in #470
+
+GitHub main includes the PR merge at `94b50809`.
 
 The Company Setup clone writes chart definitions, import mappings and a clone
 audit even when Journal and financial history are excluded. Allow an

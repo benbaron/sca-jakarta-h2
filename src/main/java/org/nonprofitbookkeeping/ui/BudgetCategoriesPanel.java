@@ -36,6 +36,8 @@ import java.util.function.BooleanSupplier;
 /** Company-owned, stable-ID Budget Category maintenance. */
 public final class BudgetCategoriesPanel implements AppPanel
 {
+    @Override public void openRepairRecord(long id) { search.clear(); reload(id); }
+
     private final VBox root = new VBox(8);
     private final TableView<BudgetCategoryView> table = new TableView<>();
     private final ObservableList<BudgetCategoryView> categories = FXCollections.observableArrayList();

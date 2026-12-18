@@ -65,6 +65,7 @@ final class CoaJsonReviewPane extends Wizard
     private Step step = Step.FILE;
     private final Runnable returnToAccounts;
     private final Button choose = new Button("Choose JSON…");
+    private final Button reviewSource = new Button("Choose a corrected JSON file");
     private final Button copy = new Button("Copy Selected");
     private final Node modePage;
     private final SplitPane proposalPage;
@@ -127,6 +128,8 @@ final class CoaJsonReviewPane extends Wizard
         this.chooseFile = chooseFile;
         this.returnToAccounts = back;
         this.format = format;
+        status.textProperty().addListener((observable, previous, current) ->
+                status.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, false));
         keepNavigationVisible();
         root().setId("coaJsonReviewPane");
         this.back.setId("coaReviewPrevious");
@@ -137,6 +140,13 @@ final class CoaJsonReviewPane extends Wizard
         pause.setOnAction(event -> { if (!busy) returnToAccounts.run(); });
         choose.setId("coaReviewChooseFile");
         choose.setOnAction(event -> chooseSource());
+        reviewSource.setId("coaReviewFixSource");
+        reviewSource.setOnAction(event ->
+        {
+            showStep(Step.FILE);
+            focus(choose);
+        });
+        show(reviewSource, false);
         refresh.setId("coaReviewRefresh");
         refresh.setOnAction(event -> revalidate());
         reviewed.setId("coaReviewAcknowledged");
@@ -149,6 +159,7 @@ final class CoaJsonReviewPane extends Wizard
         summary.setWrapText(true);
         blockingMessage.setId("coaReviewBlockingMessage");
         blockingMessage.setWrapText(true);
+        blockingMessage.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, true);
         blocker.setVisible(false);
         blocker.managedProperty().bind(blocker.visibleProperty());
         VBox header = new VBox(6, blocker, new FlowPane(8, 6, refresh, pause), sourceLabel, summary, reviewed, opening);
@@ -408,6 +419,15 @@ final class CoaJsonReviewPane extends Wizard
     {
         diagnostics.setId("coaJsonValidationMessages");
         diagnostics.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        diagnostics.setRowFactory(table -> new TableRow<>()
+        {
+            @Override protected void updateItem(InterchangeValidationMessage message, boolean empty)
+            {
+                super.updateItem(message, empty);
+                pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT,
+                        !empty && message != null && message.blocking());
+            }
+        });
         column(diagnostics,"Severity",m -> m.severity().name(),85);
         column(diagnostics,"Code",InterchangeValidationMessage::code,230);
         column(diagnostics,"Location",InterchangeValidationMessage::path,220);
@@ -416,6 +436,7 @@ final class CoaJsonReviewPane extends Wizard
         diagnostics.getSelectionModel().selectedItemProperty().addListener((o,a,b) ->
         {
             selectedMessage.setText(b == null ? "" : b.path() + " — " + b.message());
+            selectedMessage.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, b != null && b.blocking());
             if (b != null && b.blocking()) showBlocker(b);
         });
         Button show = new Button("Show Account");
@@ -455,7 +476,7 @@ final class CoaJsonReviewPane extends Wizard
             }
             case MODE -> {
                 stepTitle.setText("2. Import Mode");
-                page.getChildren().add(modePage);
+                page.getChildren().addAll(reviewSource, modePage);
             }
             case PROPOSALS -> {
                 stepTitle.setText("3. Proposed Accounts");
@@ -512,6 +533,7 @@ final class CoaJsonReviewPane extends Wizard
     @Override protected void cancelWizard()
     {
         if (busy || hasUnsavedChanges() && !confirmDiscardReview()) return;
+        if (validationUnavailable) resultListener.accept(new RunCommandResult(true, ""));
         clearReview();
         returnToAccounts.run();
     }
@@ -543,6 +565,7 @@ final class CoaJsonReviewPane extends Wizard
         originalText.clear();
         summary.setText("");
         status.setText("");
+        show(reviewSource, false);
         showBlocker(null);
         showStep(Step.FILE);
     }
@@ -552,12 +575,13 @@ final class CoaJsonReviewPane extends Wizard
         if (busy) return;
         chooseFile.get().ifPresent(path ->
         {
-            if (draft == null && Objects.equals(source, path)) return;
+            if (draft == null && Objects.equals(source, path) && !validationUnavailable) return;
             if (draft != null && !confirmDiscardReview()) return;
             clearReview();
             source = path;
             sourceLabel.setText("Source: " + source);
             status.setText("Choose Next to set the import mode.");
+            resultListener.accept(new RunCommandResult(true, ""));
             availability();
         });
     }
@@ -721,15 +745,18 @@ final class CoaJsonReviewPane extends Wizard
             currency.setText(Objects.toString(value.currency(),""));
             description.setText(Objects.toString(value.description(),""));
             compatibility.setText("Fund IDs: " + value.associatedFundIds() + "\nSupplemental kinds: " + value.supplementalLineKinds() + "\nUnsupported fields: " + value.unsupportedFields());
-            editorValidation.setText(accounts.getItems().stream().filter(row -> Objects.equals(row.sourceRow(), editingRow))
-                .map(Row::validation).findFirst().orElse(""));
+            Row row = accounts.getItems().stream().filter(item -> Objects.equals(item.sourceRow(), editingRow))
+                    .findFirst().orElse(null);
+            editorValidation.setText(row == null ? "" : row.validation());
+            editorValidation.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, row != null && row.invalid());
             int ordinal = editingRow == null ? -1 : draft.rows().indexOf(editingRow);
             Map<String,ComboBox<?>> lookupFields = Map.of("type",type,"function",function,"subtype",subtype,"normalBalance",balance);
             lookupFields.forEach((field,combo) ->
             {
                 combo.getButtonCell().getStyleClass().remove("import-source-suggestion");
                 if (preview.messages().stream().anyMatch(message -> message.blocking()
-                        && message.path().equals("$.accounts[" + ordinal + "]." + field)))
+                        && Objects.equals(diagnosticIndex(message), ordinal)
+                        && editorField(message).equals("." + field)))
                 {
                     combo.getButtonCell().getStyleClass().add("import-source-suggestion");
                 }
@@ -841,7 +868,7 @@ final class CoaJsonReviewPane extends Wizard
             {
                 validationUnavailable = true;
                 diagnostics.getItems().setAll(result.messages());
-                status.setText("Import rolled back: " + result.messages().stream().filter(InterchangeValidationMessage::blocking)
+                showError("Import rolled back: " + result.messages().stream().filter(InterchangeValidationMessage::blocking)
                     .map(InterchangeValidationMessage::message).reduce((a,b) -> b).orElse("No accounts saved."));
                 resultListener.accept(new RunCommandResult(false,status.getText()));
                 return;
@@ -859,6 +886,7 @@ final class CoaJsonReviewPane extends Wizard
     private <T> void run(String task, Supplier<T> action, Consumer<T> completed)
     {
         busy = true;
+        show(reviewSource, false);
         status.setText("Working…");
         availability();
         Scope started = Scope.current();
@@ -868,10 +896,11 @@ final class CoaJsonReviewPane extends Wizard
             if (!started.currentScope())
             {
                 validationUnavailable = true;
-                status.setText("Company/database changed; the original review was retained. Return to its original scope and refresh before continuing.");
+                showError("Company/database changed. Return to the original company and database, then refresh the review.");
                 availability();
                 return;
             }
+            if (validationUnavailable) resultListener.accept(new RunCommandResult(true, ""));
             completed.accept(result);
             availability();
         },error ->
@@ -880,6 +909,7 @@ final class CoaJsonReviewPane extends Wizard
             validationUnavailable = true;
             reviewed.setSelected(false);
             fail(error);
+            show(reviewSource, step == Step.MODE && error instanceof ChartOfAccountsJsonService.SourceFormatException);
             resultListener.accept(new RunCommandResult(false,status.getText()));
             availability();
         });
@@ -889,6 +919,12 @@ final class CoaJsonReviewPane extends Wizard
     {
         var match = java.util.regex.Pattern.compile("^\\$\\.(?:accounts|chartOfAccounts)\\[(\\d+)\\]").matcher(message.path());
         return match.find() ? Integer.valueOf(match.group(1)) : null;
+    }
+
+    private static String editorField(InterchangeValidationMessage message)
+    {
+        String field = message.path().substring(message.path().indexOf(']') + 1);
+        return field.equals(".increaseSide") ? ".normalBalance" : field;
     }
 
     private void showBlocker(InterchangeValidationMessage message)
@@ -913,6 +949,15 @@ final class CoaJsonReviewPane extends Wizard
                 remedy("coaReviewMergeConflict", "Review merge into existing chart", () -> openTargetRepair(matching.get(0)));
             }
         }
+        else if (Set.of("COA_DONOR_ACCOUNTS_MISMATCH", "COA_DONOR_NAMES_MISMATCH",
+                "COA_DONOR_ROOTS_TYPE", "COA_DONOR_ROOTS_MISMATCH", "COA_DONOR_EFFECTIVE_SIDE").contains(message.code()))
+        {
+            remedy("coaReviewChooseCorrectedSource", "Choose a corrected JSON file", () -> {
+                if (editorDirty) return;
+                showStep(Step.FILE);
+                focus(choose);
+            });
+        }
         else if (message.path().startsWith("target."))
         {
             remedy("coaReviewFixSetup", "Open Import Setup", () ->
@@ -926,7 +971,7 @@ final class CoaJsonReviewPane extends Wizard
             Integer index = diagnosticIndex(message);
             if (index != null && index < draft.rows().size())
             {
-                String field = message.path().substring(message.path().indexOf(']') + 1);
+                String field = editorField(message);
                 boolean postingParent = "COA_POSTING_PARENT".equals(message.code());
                 remedy("coaReviewFixAccount", postingParent ? "Edit child" : "Edit affected account", () -> openAccount(index, field));
                 if (postingParent)
@@ -1010,7 +1055,7 @@ final class CoaJsonReviewPane extends Wizard
         Integer index = diagnosticIndex(selected);
         if (index != null)
         {
-            openAccount(index, selected.path().substring(selected.path().indexOf(']') + 1));
+            openAccount(index, editorField(selected));
         }
         else if ("COA_TARGET_CHART_CONFLICT".equals(selected.code()))
         {
@@ -1106,8 +1151,14 @@ final class CoaJsonReviewPane extends Wizard
 
     private void fail(Throwable error)
     {
-        status.setText(UiErrors.safeMessage(error));
+        showError(UiErrors.safeMessage(error));
         availability();
+    }
+
+    private void showError(String message)
+    {
+        status.setText(message);
+        status.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, true);
     }
 
     @Override

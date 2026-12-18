@@ -73,7 +73,8 @@ class BudgetPlanningPanelTest
             assertNotNull(editor.root().lookup("#budgetEditorFundScope"));
             assertNotNull(editor.root().lookup("#budgetEditorEventScope"));
             assertNotNull(editor.root().lookup("#budgetEditorSaveDraftAmountButton"));
-            assertEquals(2, ((SplitPane) ((javafx.scene.layout.BorderPane) editor.root()).getCenter()).getItems().size());
+            SplitPane workspace = assertInstanceOf(SplitPane.class, editor.root().lookup("#budgetEditorSplitPane"));
+            assertEquals(2, workspace.getItems().size());
             stage.close();
 
             BudgetVsActualPanel comparison = new BudgetVsActualPanel();

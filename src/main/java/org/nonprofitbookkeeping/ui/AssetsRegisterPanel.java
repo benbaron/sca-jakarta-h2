@@ -52,6 +52,19 @@ import java.util.function.Function;
 /** H2-backed fixed asset register panel. */
 public class AssetsRegisterPanel implements AppPanel
 {
+    private void offerConfigurationRepair(Throwable failure)
+    {
+        ErrorAction.mark(status, true);
+        ErrorAction.configuration(chooseConfiguration, openConfiguration, failure, field -> switch (field)
+        {
+            case "Asset account" -> assetAccount;
+            case "Accumulated depreciation account" -> accumulatedDepreciationAccount;
+            case "Depreciation expense account" -> depreciationExpenseAccount;
+            case "Fund" -> fund;
+            default -> null;
+        });
+    }
+
     private final BorderPane root = new BorderPane();
     private final TableView<FixedAssetView> table = new TableView<>();
     private final TableView<FixedAssetLifecycleEventView> lifecycleTable = new TableView<>();
@@ -71,6 +84,8 @@ public class AssetsRegisterPanel implements AppPanel
     private final TextField salvageValue = new TextField("0.00");
     private final TextField openingAccumulatedDepreciation = new TextField("0.00");
     private final TextArea notes = new TextArea();
+    private final ErrorAction chooseConfiguration = new ErrorAction("fixedAssetChooseConfiguration");
+    private final ErrorAction openConfiguration = new ErrorAction("fixedAssetOpenConfiguration");
     private final Label status = new Label();
     private final BooleanProperty busy = new SimpleBooleanProperty(false);
     private final CompanyUiFormat companyFormat = CompanyUiFormat.activeCompany();
@@ -98,6 +113,11 @@ public class AssetsRegisterPanel implements AppPanel
     {
         root.setPadding(new Insets(8));
         root.setMinSize(0, 0);
+        status.textProperty().addListener((observable, previous, current) -> {
+            chooseConfiguration.clear();
+            openConfiguration.clear();
+            ErrorAction.mark(status, false);
+        });
         status.setWrapText(true);
         name.setId("assetName"); assetAccount.setId("assetAccount");
         accumulatedDepreciationAccount.setId("assetAccumulatedAccount");
@@ -176,7 +196,7 @@ public class AssetsRegisterPanel implements AppPanel
         actionScroll.setMaxHeight(104);
         actionScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         actionScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        root.setTop(new VBox(6, title, actionScroll, status, new Separator()));
+        root.setTop(new VBox(6, title, actionScroll, status, new javafx.scene.layout.FlowPane(8, 4, chooseConfiguration, openConfiguration), new Separator()));
         configureTable();
         configureLifecycleTable();
         configureChoices();
@@ -474,6 +494,23 @@ public class AssetsRegisterPanel implements AppPanel
         usefulLifeMonths.getSelectionModel().select(Integer.valueOf(60));
     }
 
+    @Override public void openRepairRecord(long id)
+    {
+        if (busy.get() || dirtyState.isDirty())
+        {
+            status.setText("Save or discard the current asset edit, then open the requested asset again.");
+            return;
+        }
+        selectedAssetId = id;
+        reload();
+    }
+
+    @Override public void onPanelShown()
+    {
+        BankImportNavigationContext.recordId(DrillThroughCoordinator.consumeContext(AppPanelId.ASSETS_REGISTER),
+                "asset:record=").ifPresent(this::openRepairRecord);
+    }
+
     private void reload()
     {
         reload(null);
@@ -621,6 +658,7 @@ public class AssetsRegisterPanel implements AppPanel
     {
         busy.set(false);
         status.setText("Could not save asset; draft retained: " + UiErrors.safeMessage(failure));
+        offerConfigurationRepair(failure);
     }
 
     private void updateAcquisitionControls()
@@ -798,12 +836,14 @@ public class AssetsRegisterPanel implements AppPanel
                                     status.setText("Could not record fixed-asset lifecycle event: "
                                             + UiErrors.safeMessage(ex)
                                             + " No partial accounting was retained.");
+                                    offerConfigurationRepair(ex);
                                 });
                     },
                     ex -> {
                         busy.set(false);
                         status.setText("Could not preview fixed-asset lifecycle event: "
                                 + UiErrors.safeMessage(ex) + " No accounting changed.");
+                        offerConfigurationRepair(ex);
                     });
         }
         catch (RuntimeException ex)
@@ -811,6 +851,7 @@ public class AssetsRegisterPanel implements AppPanel
             busy.set(false);
             status.setText("Could not record fixed-asset lifecycle event: "
                     + UiErrors.safeMessage(ex) + " No partial accounting was retained.");
+            offerConfigurationRepair(ex);
         }
     }
 
@@ -961,12 +1002,14 @@ public class AssetsRegisterPanel implements AppPanel
                                     status.setText("Could not reverse fixed-asset lifecycle event: "
                                             + UiErrors.safeMessage(ex)
                                             + " No partial accounting was retained.");
+                                    offerConfigurationRepair(ex);
                                 });
                     },
                     ex -> {
                         busy.set(false);
                         status.setText("Could not preview fixed-asset lifecycle reversal: "
                                 + UiErrors.safeMessage(ex) + " No accounting changed.");
+                        offerConfigurationRepair(ex);
                     });
         }
         catch (RuntimeException ex)
@@ -974,6 +1017,7 @@ public class AssetsRegisterPanel implements AppPanel
             busy.set(false);
             status.setText("Could not reverse fixed-asset lifecycle event: "
                     + UiErrors.safeMessage(ex) + " No partial accounting was retained.");
+            offerConfigurationRepair(ex);
         }
     }
 

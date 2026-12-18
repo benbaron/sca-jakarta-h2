@@ -121,20 +121,20 @@ public final class SupplementalRecognitionService
             Account destination = em.find(Account.class, request.destinationAccountId());
             if (destination == null)
             {
-                throw new PostingException("Recognition destination account was not found.");
+                throw new ConfigurationFailure.Posting(null, "Destination account", "Recognition destination account was not found.");
             }
             new CompanyOwnershipService(jpa).requireOwnedBy(company, destination, "Recognition destination account");
             AccountType requiredType = request.kind() == SupplementalOpenItemQueryService.Kind.PREPAID_EXPENSE
                     ? AccountType.EXPENSE : AccountType.INCOME;
             if (destination.getAccountType() != requiredType)
             {
-                throw new PostingException(request.kind() == SupplementalOpenItemQueryService.Kind.PREPAID_EXPENSE
+                throw new ConfigurationFailure.Posting(destination.getId(), "Destination account", request.kind() == SupplementalOpenItemQueryService.Kind.PREPAID_EXPENSE
                         ? "Prepaid recognition requires an EXPENSE destination account."
                         : "Deferred-revenue recognition requires an INCOME destination account.");
             }
             if (!destination.isPosting() || !destination.isActive())
             {
-                throw new PostingException("Recognition destination must be an active posting account.");
+                throw new ConfigurationFailure.Posting(destination.getId(), "Destination account", "Recognition destination must be an active posting account.");
             }
             if (request.kind() == SupplementalOpenItemQueryService.Kind.PREPAID_EXPENSE
                     && request.expenseFunction() == null)
@@ -333,7 +333,7 @@ public final class SupplementalRecognitionService
         if (account.getEffectiveFrom() != null && date.isBefore(account.getEffectiveFrom())
                 || account.getEffectiveTo() != null && date.isAfter(account.getEffectiveTo()))
         {
-            throw new PostingException("Recognition destination account is not effective on " + date + ".");
+            throw new ConfigurationFailure.Posting(account.getId(), "Destination account", "Recognition destination account is not effective on " + date + ".");
         }
     }
 

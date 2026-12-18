@@ -21,6 +21,8 @@ import java.util.function.*;
 /** Chart maintenance and its inline JSON proposal review share one workspace tab. */
 public final class ChartOfAccountsInterchangePanel implements AppPanel
 {
+    @Override public void openRepairRecord(long id) { showAccounts(); delegate.openRepairRecord(id); }
+
     private final BorderPane root = new BorderPane();
     private final ChartOfAccountsPanel delegate;
     private final Button importJson = new Button("Import Chart JSON…");
@@ -34,6 +36,7 @@ public final class ChartOfAccountsInterchangePanel implements AppPanel
     private Predicate<ChartDeletionPreview> chartDeleteConfirmation = this::confirmChartDeletion;
     private final Button cloneChart = new Button("Clone Chart");
     private final Label nativeHint = new Label();
+    private final MenuButton chartReferences = new MenuButton("Open referencing records");
     private final ProgressIndicator progress = new ProgressIndicator();
     private final Label interchangeStatus = new Label("JSON export uses the viewed chart.");
     private final BooleanProperty busy = new SimpleBooleanProperty(false);
@@ -90,7 +93,9 @@ public final class ChartOfAccountsInterchangePanel implements AppPanel
         nativeEditor = new NativeChartEditorPane(UiServiceRegistry::chartAdmin,this::chartSaved,this::showAccounts,id -> saveExistingChart(id, false));
         nativeEditor.setCommandCapabilitiesChangedListener(this::changed);
         review.setCommandCapabilitiesChangedListener(this::changed);
-        review.setCommandResultListener(result -> interchangeStatus.setText(result.message()));
+        review.setCommandResultListener(this::publishReviewResult);
+        interchangeStatus.textProperty().addListener((observable, previous, current) ->
+                interchangeStatus.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, false));
         delegate.setCommandCapabilitiesChangedListener(this::changed);
         busy.addListener((o,a,b) -> changed());
         importJson.setId("coaImportJsonButton");
@@ -132,7 +137,10 @@ public final class ChartOfAccountsInterchangePanel implements AppPanel
         ResizablePanelHeader.keepCompact(root);
         interchangeStatus.prefWidthProperty().bind(root.widthProperty().subtract(24));
         nativeHint.prefWidthProperty().bind(root.widthProperty().subtract(24));
-        VBox header = new VBox(6,toolbar,nativeHint,interchangeStatus,new Separator());
+        chartReferences.setId("chartDraftDeletionReferences");
+        chartReferences.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(chartReferences.getItems()));
+        chartReferences.managedProperty().bind(chartReferences.visibleProperty());
+        VBox header = new VBox(6,toolbar,nativeHint,interchangeStatus,chartReferences,new Separator());
         header.setMinHeight(Region.USE_PREF_SIZE);
         ScrollPane headerScroll = new ScrollPane(header);
         headerScroll.setId("coaChartToolbarScroll");
@@ -310,6 +318,21 @@ public final class ChartOfAccountsInterchangePanel implements AppPanel
             if (!preview.canDelete())
             {
                 setBusy(false,"Cannot delete draft chart: "+String.join("; ",preview.blockers()));
+                ErrorAction.mark(interchangeStatus, true);
+                preview.references().forEach(reference -> {
+                    MenuItem item = new MenuItem(reference.label());
+                    item.setOnAction(event -> {
+                        if (!scope.currentScope()) return;
+                        switch (reference.kind())
+                        {
+                            case CHILD -> openRepairRecord(reference.id());
+                            case JOURNAL -> DrillThroughCoordinator.openTransactionEditorWithContext("Txn #" + reference.id());
+                            case BANK_ACCOUNT -> DrillThroughCoordinator.openPanelWithContext(
+                                    AppPanelId.BANKING, "banking:review-account=" + reference.id());
+                        }
+                    });
+                    chartReferences.getItems().add(item);
+                });
                 return;
             }
             if (!chartDeleteConfirmation.test(preview))
@@ -455,6 +478,7 @@ public final class ChartOfAccountsInterchangePanel implements AppPanel
     private void setBusy(boolean value, String message)
     {
         busy.set(value);
+        chartReferences.getItems().clear();
         interchangeStatus.setText(message);
     }
 
@@ -569,12 +593,14 @@ public final class ChartOfAccountsInterchangePanel implements AppPanel
     {
         resultListener = listener;
         delegate.setCommandResultListener(listener);
-        review.setCommandResultListener(result ->
-        {
-            interchangeStatus.setText(result.message());
-            listener.accept(result);
-        });
         nativeEditor.setCommandResultListener(listener);
+    }
+
+    private void publishReviewResult(RunCommandResult result)
+    {
+        interchangeStatus.setText(result.message());
+        interchangeStatus.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, !result.handled());
+        resultListener.accept(result);
     }
     CoaJsonReviewPane reviewForTests() { return review; }
 
