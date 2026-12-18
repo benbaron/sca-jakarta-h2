@@ -1,12 +1,12 @@
 ---
-plan_version: 586
+plan_version: 587
 active_phase: P27
 active_slice: P27-C40
 active_status: VERIFYING
 active_branch: codex/P27-C40-actionable-error-remedies
-active_pull_request: null
-active_head: 8be05a01b257160aaaa8f92f8f6e4e2c2cf27413
-next_action: "On publication authorization, open a pull request and verify CI for C39 and C40."
+active_pull_request: 471
+active_head: 224311ec1134490bb1e0aea96e8bae362457e695
+next_action: "Verify GitHub CI for PR #471 and complete Windows visual acceptance."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -25,7 +25,8 @@ Java 17 Maven verification passed with 1,458 tests reported, zero failures or
 errors, and 244 headless skips. Parallel verification used an isolated test
 home for each worker. The Accounting Readiness regression and the full
 Budget Plan service tests passed. Native Windows visual acceptance remains.
-The branch is local.
+Published C39 and C40 together in [PR #471](https://github.com/benbaron/sca-jakarta-h2/pull/471).
+GitHub queued [Maven PR Tests](https://github.com/benbaron/sca-jakarta-h2/actions/runs/50209258419) for the opening head `224311ec`.
 
 ### P27-C39 Recoverable chart JSON normal-balance errors
 
