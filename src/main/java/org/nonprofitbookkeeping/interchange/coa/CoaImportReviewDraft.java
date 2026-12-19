@@ -190,7 +190,7 @@ public final class CoaImportReviewDraft
         var initial = original.request();
         return new CoaImportRequest(initial.sourceFile(), initial.mode(), initial.targetChartName(),
             initial.targetChartVersion(), mappings, openingConfirmed,
-            new CoaReviewEdits(original.sourceSha256(), original.scope(), replacements, excluded, List.copyOf(copies.values())), initial.targetChartId());
+            new CoaReviewEdits(original.sourceSha256(), original.scope(), replacements, excluded, List.copyOf(copies.values())), initial.targetChartId(), initial.sourceFormat());
     }
 
     public static CoaAccountData definition(CoaAccountData source, String code, String name,

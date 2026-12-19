@@ -22,7 +22,7 @@ contains a group, bank accounts, and a credit-normal contra-asset.
 | `normal_balance` | Required. `DEBIT` or `CREDIT`. Credit-normal assets include accumulated depreciation. Bank accounts require `DEBIT`. |
 | `parent_code` | Optional. Code of a group account in this file or in the merge destination. A blank cell places the account at the top level. |
 | `posting` | Optional. `true` for a posting account or `false` for a group that can have children. A blank cell uses the current setting or defaults to `true` for new accounts. |
-| `subtype` | Optional. `RECEIVABLE`, `PAYABLE`, `PREPAID`, `DEFERRED_REVENUE`, `INVENTORY`, `FIXED_ASSET`, `OTHER_ASSET`, `OTHER_LIABILITY`, or `CASH`. A blank cell clears the subtype. The `BANK` shorthand sets the Bank function on an asset account. |
+| `subtype` | Optional. `RECEIVABLE`, `PAYABLE`, `PREPAID`, `DEFERRED_REVENUE`, `INVENTORY`, `FIXED_ASSET`, `OTHER_ASSET`, `OTHER_LIABILITY`, or `CASH`. A blank cell clears the subtype. The `BANK` shorthand sets the Bank function on an asset account and preserves its existing subtype on merge. |
 
 Headers and enumerated values are case-insensitive. Referenced groups can appear
 before or after their children. An omitted optional column retains the existing

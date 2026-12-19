@@ -78,7 +78,7 @@ final class SimpleCoaCsv
                 case "true" -> true;
                 case "false" -> false;
                 default -> {
-                    problem(record, path + ".posting", "posting must be true or false", messages);
+                    problem(record, path + ".posting", "an invalid posting value. Use true or false", messages);
                     yield null;
                 }
             };

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.nonprofitbookkeeping.model.Account;
 import org.nonprofitbookkeeping.model.AccountFunction;
+import org.nonprofitbookkeeping.model.AccountSubtype;
 import org.nonprofitbookkeeping.model.ChartStatus;
 import org.nonprofitbookkeeping.model.NormalBalance;
 import org.nonprofitbookkeeping.persistence.Jpa;
@@ -36,12 +37,21 @@ class SimpleCoaCsvImportTest
                     """;
             Path source = Files.writeString(directory.resolve("chart.CSV"), "\uFEFF" + csv.replace("\n", "\r\n"));
             var service = new ChartOfAccountsJsonService(jpa, () -> "DEFAULT");
-            var request = new CoaImportRequest(source, CoaImportMode.CREATE_NEW_CHART, "CSV draft", "1", Map.of(), false);
+            var request = new CoaImportRequest(source, CoaImportMode.CREATE_NEW_CHART, "CSV draft", "1", Map.of(), false, null, null, CoaImportRequest.SourceFormat.CSV);
             var preview = service.preview(request);
             assertFalse(preview.hasBlockingErrors(), preview.messages().toString());
             assertEquals(3, preview.counts().created());
             assertEquals(csv.replace("\n", "\r\n"), service.sourceText(preview));
             assertTrue(new ChartOfAccountsJsonImportService(jpa, () -> "DEFAULT").commit(preview).committed());
+
+            Path compatibilitySource = Files.writeString(directory.resolve("donor.csv"), """
+                    {"chartOfAccounts":[{"accountNumber":"1000","name":"Checking","accountType":"BANK",
+                      "increaseSide":"DEBIT","currency":"USD"}]}
+                    """);
+            var compatibility = service.preview(new CoaImportRequest(
+                    compatibilitySource, CoaImportMode.CREATE_NEW_CHART, "Compatibility", "1", Map.of(), false));
+            assertFalse(compatibility.hasBlockingErrors(), compatibility.messages().toString());
+            assertEquals(CoaChartData.SourceFamily.DONOR_COMPATIBILITY, compatibility.chart().sourceFamily());
 
             try (var em = jpa.em())
             {
@@ -78,17 +88,18 @@ class SimpleCoaCsvImportTest
                 code = account.getCode();
                 chartId = account.getChart().getId();
                 account.setActive(false);
+                account.setSubtype(AccountSubtype.CASH);
                 account.setDescription("Existing definition");
                 account.setEffectiveFrom(LocalDate.of(2024, 1, 1));
                 account.setOpeningBalance(new BigDecimal("25.00"));
                 em.getTransaction().commit();
             }
 
-            String csv = "code,name,type,normal_balance\n" + code + ",Renamed checking,ASSET,DEBIT\n";
+            String csv = "code,name,type,normal_balance,subtype\n" + code + ",Renamed checking,ASSET,DEBIT,BANK\n";
             Path source = Files.writeString(directory.resolve("changes.csv"), csv);
             var service = new ChartOfAccountsJsonService(jpa, () -> "DEFAULT");
             var commit = new ChartOfAccountsJsonImportService(jpa, () -> "DEFAULT");
-            var request = new CoaImportRequest(source, CoaImportMode.MERGE_BY_CODE, "", "", Map.of(), false, null, chartId);
+            var request = new CoaImportRequest(source, CoaImportMode.MERGE_BY_CODE, "", "", Map.of(), false, null, chartId, CoaImportRequest.SourceFormat.CSV);
             var preview = service.preview(request);
             assertFalse(preview.hasBlockingErrors(), preview.messages().toString());
             assertEquals(CoaPreviewItem.Disposition.UPDATE, preview.items().get(0).disposition());
@@ -102,14 +113,14 @@ class SimpleCoaCsvImportTest
                     rowBeforeSwitch.effectiveFrom(), rowBeforeSwitch.effectiveTo(), rowBeforeSwitch.openingBalance(),
                     rowBeforeSwitch.description(), null));
             var createTarget = service.preview(new CoaImportRequest(
-                    source, CoaImportMode.CREATE_NEW_CHART, "Other chart", "1", Map.of(), false));
+                    source, CoaImportMode.CREATE_NEW_CHART, "Other chart", "1", Map.of(), false, null, null, CoaImportRequest.SourceFormat.CSV));
             var retargeted = draft.retarget(createTarget).account(0);
             assertEquals("Reviewed name", retargeted.name());
             assertTrue(retargeted.active());
             assertEquals(BigDecimal.ZERO, retargeted.openingBalance());
             assertNull(retargeted.description());
 
-            Files.writeString(source, csv + "8000,New,EXPENSE,DEBIT\n");
+            Files.writeString(source, csv + "8000,New,EXPENSE,DEBIT,\n");
             assertThrows(IllegalStateException.class, () -> commit.commit(preview));
             Files.writeString(source, csv);
             assertTrue(commit.commit(preview).committed());
@@ -118,6 +129,7 @@ class SimpleCoaCsvImportTest
                 var existing = em.find(Account.class, fixture.bank());
                 assertEquals("Renamed checking", existing.getName());
                 assertEquals(AccountFunction.BANK, existing.getAccountFunction());
+                assertEquals(AccountSubtype.CASH, existing.getSubtype());
                 assertFalse(existing.isActive());
                 assertEquals(0, new BigDecimal("25.00").compareTo(existing.getOpeningBalance()));
                 assertEquals(LocalDate.of(2024, 1, 1), existing.getEffectiveFrom());

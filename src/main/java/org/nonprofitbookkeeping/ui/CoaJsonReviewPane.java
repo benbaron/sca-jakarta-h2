@@ -614,12 +614,6 @@ final class CoaJsonReviewPane extends Wizard
         if (busy) return;
         chooseFile.apply(csvFormat).ifPresent(path ->
         {
-            if (ChartOfAccountsJsonService.isCsv(path) != csvFormat)
-            {
-                fail(new IllegalArgumentException(csvFormat ? "Choose a file with a .csv extension."
-                        : "Use Import Chart CSV for a .csv file."));
-                return;
-            }
             if (draft == null && Objects.equals(source, path) && !validationUnavailable) return;
             if (draft != null && !confirmDiscardReview()) return;
             clearReview();
@@ -642,7 +636,8 @@ final class CoaJsonReviewPane extends Wizard
             }
             Long target = mode.getValue() == CoaImportMode.CREATE_NEW_CHART ? null : targetChart.getValue().id();
             CoaImportRequest request = new CoaImportRequest(source,mode.getValue(),chartName.getText(),chartVersion.getText(),
-                csvFormat ? Map.of() : ChartOfAccountsInterchangePanel.parseMappings(mappings.getText()),false,null,target);
+                csvFormat ? Map.of() : ChartOfAccountsInterchangePanel.parseMappings(mappings.getText()), false, null, target,
+                csvFormat ? CoaImportRequest.SourceFormat.CSV : CoaImportRequest.SourceFormat.JSON);
             Scope requestedScope = Scope.current();
             CoaImportReviewDraft previous = draft;
             if (previous != null && (editorDirty || !scope.currentScope()))

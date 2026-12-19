@@ -183,7 +183,7 @@ public final class ChartOfAccountsJsonService
         ownership.requireNoOpenOwnershipIssues();
 
         SourceBytes source = readSource(request.sourceFile());
-        boolean csv = isCsv(request.sourceFile());
+        boolean csv = request.sourceFormat() == CoaImportRequest.SourceFormat.CSV;
         List<InterchangeValidationMessage> messages = new ArrayList<>();
         if (source.bomStripped())
         {
@@ -200,7 +200,7 @@ public final class ChartOfAccountsJsonService
             SimpleCoaCsv.Document csvDocument = csv ? parseCsv(source.text(), messages) : null;
             CoaChartData jsonChart = csv ? null : parseJson(source.text(), messages);
             TargetContext target = targetContext(em, company, request, messages);
-            CoaChartData originalChart = csv ? csvChart(csvDocument, target, request) : jsonChart;
+            CoaChartData originalChart = csv ? csvChart(csvDocument, target) : jsonChart;
             if (originalChart.accounts().size() > MAX_ACCOUNT_COUNT)
             {
                 messages.add(error("COA_ACCOUNT_LIMIT", "$.accounts", "Chart of Accounts contains "
@@ -249,11 +249,6 @@ public final class ChartOfAccountsJsonService
         }
     }
 
-    public static boolean isCsv(Path source)
-    {
-        return source.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".csv");
-    }
-
     private CoaChartData parseJson(String text, List<InterchangeValidationMessage> messages)
     {
         try
@@ -285,16 +280,15 @@ public final class ChartOfAccountsJsonService
         }
     }
 
-    private static CoaChartData csvChart(SimpleCoaCsv.Document document, TargetContext target, CoaImportRequest request)
+    private static CoaChartData csvChart(SimpleCoaCsv.Document document, TargetContext target)
     {
         List<CoaAccountData> accounts = document.rows().stream().map(row -> {
-            String targetCode = request.mode() == CoaImportMode.MAP_CODES
-                    ? request.codeMappings().getOrDefault(row.sourceCode(), "") : row.code();
-            var existing = target.existingAccounts().get(targetCode);
+            var existing = target.existingAccounts().get(row.code());
             String parent = document.hasParent() || existing == null ? row.parent() : existing.parentCode();
             boolean posting = row.posting() == null ? existing == null || existing.posting() : row.posting();
             AccountFunction function = row.bank() ? AccountFunction.BANK : existing == null ? null : existing.function();
-            AccountSubtype subtype = document.hasSubtype() || existing == null ? row.subtype() : existing.subtype();
+            AccountSubtype subtype = existing != null && (!document.hasSubtype() || row.bank())
+                    ? existing.subtype() : row.subtype();
             return new CoaAccountData(row.sourceCode(), row.code(), row.name(), row.type(), function, subtype,
                     row.balance(), parent, posting, existing == null || existing.active(),
                     existing == null ? null : existing.effectiveFrom(), existing == null ? null : existing.effectiveTo(),
@@ -892,7 +886,7 @@ public final class ChartOfAccountsJsonService
                 .anyMatch(item -> {
                     var current = existing.get(item.targetCode());
                     BigDecimal opening = item.account().openingBalance();
-                    return opening.signum() != 0 && (!isCsv(request.sourceFile()) || current == null
+                    return opening.signum() != 0 && (request.sourceFormat() != CoaImportRequest.SourceFormat.CSV || current == null
                             || current.openingBalance().compareTo(opening) != 0);
                 });
         if (!openingBalanceChange)
