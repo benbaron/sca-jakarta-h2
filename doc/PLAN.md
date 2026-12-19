@@ -1,12 +1,12 @@
 ---
-plan_version: 590
+plan_version: 591
 active_phase: P27
 active_slice: P27-C41
 active_status: VERIFYING
 active_branch: codex/P27-C41-chart-csv-import
-active_pull_request: null
-active_head: 086d3608e7bd1a03d6cb4b4cb6dc6abefb70b456
-next_action: "On publication authorization, open a pull request for P27-C41 and verify CI."
+active_pull_request: 472
+active_head: fde7ae0aeaef9873af4e2c6e80745e3f47ca609d
+next_action: "Verify GitHub CI and owner review for PR #472."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -28,7 +28,9 @@ retention, source drift, retargeted edits, and CSV and JSON wizard recovery.
 The earlier regression run passed the seven tests for the legacy CSV importer,
 the 11 JSON review service tests, and the related desktop checks. Java 17
 `mvn clean verify` passed with 1,461 tests reported, zero errors or failures,
-and 245 headless skips. The branch is local.
+and 245 headless skips. Published as [PR #472](https://github.com/benbaron/sca-jakarta-h2/pull/472).
+GitHub queued [Maven PR Tests](https://github.com/benbaron/sca-jakarta-h2/actions/runs/50528000361)
+for the opening head `fde7ae0a`.
 
 ### P27-C40 Actionable recovery for the follow-up audit — merged in #471
 
