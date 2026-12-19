@@ -2,11 +2,11 @@
 plan_version: 590
 active_phase: P27
 active_slice: P27-C41
-active_status: IN_PROGRESS
+active_status: VERIFYING
 active_branch: codex/P27-C41-chart-csv-import
 active_pull_request: null
-active_head: null
-next_action: "Implement the simple CSV account review, then verify it through Chart of Accounts."
+active_head: 086d3608e7bd1a03d6cb4b4cb6dc6abefb70b456
+next_action: "On publication authorization, open a pull request for P27-C41 and verify CI."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -21,6 +21,14 @@ passed. The [CSV contract and sample](data-exchange/chart-of-accounts-csv.md)
 define optional-column merge behavior and the BANK shorthand. Shared account
 validation accepts credit-normal contra-assets and retains the debit-normal
 rule for BANK accounts.
+
+Implemented in `1d582ded` and `086d3608`. The final build passed four
+focused checks under Xvfb, covering CSV create and merge, original source
+retention, source drift, retargeted edits, and CSV and JSON wizard recovery.
+The earlier regression run passed the seven tests for the legacy CSV importer,
+the 11 JSON review service tests, and the related desktop checks. Java 17
+`mvn clean verify` passed with 1,461 tests reported, zero errors or failures,
+and 245 headless skips. The branch is local.
 
 ### P27-C40 Actionable recovery for the follow-up audit — merged in #471
 
