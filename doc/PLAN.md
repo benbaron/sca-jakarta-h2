@@ -1,17 +1,38 @@
 ---
-plan_version: 588
+plan_version: 591
 active_phase: P27
-active_slice: P27-C40
+active_slice: P27-C41
 active_status: VERIFYING
-active_branch: codex/P27-C40-actionable-error-remedies
-active_pull_request: 471
-active_head: 95e9a59375230a2f42337e44fadb518943b69c7e
-next_action: "Verify GitHub CI for PR #471 and complete Windows visual acceptance."
+active_branch: codex/P27-C41-chart-csv-import
+active_pull_request: 472
+active_head: fde7ae0aeaef9873af4e2c6e80745e3f47ca609d
+next_action: "Verify GitHub CI and owner review for PR #472."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C40 Actionable recovery for the follow-up audit
+### P27-C41 Simple Chart of Accounts CSV import
+
+Add the approved simple CSV format to the Chart of Accounts review wizard.
+Use the same company-scoped preview, editable proposals, and atomic commit as
+the JSON wizard. Preserve account fields outside the CSV format during merge.
+This slice starts at merged PR #471 on main `9d933a0f`. The baseline compile
+passed. The [CSV contract and sample](data-exchange/chart-of-accounts-csv.md)
+define optional-column merge behavior and the BANK shorthand. Shared account
+validation accepts credit-normal contra-assets and retains the debit-normal
+rule for BANK accounts.
+
+Implemented in `1d582ded` and `086d3608`. The final build passed four
+focused checks under Xvfb, covering CSV create and merge, original source
+retention, source drift, retargeted edits, and CSV and JSON wizard recovery.
+The earlier regression run passed the seven tests for the legacy CSV importer,
+the 11 JSON review service tests, and the related desktop checks. Java 17
+`mvn clean verify` passed with 1,461 tests reported, zero errors or failures,
+and 245 headless skips. Published as [PR #472](https://github.com/benbaron/sca-jakarta-h2/pull/472).
+GitHub queued [Maven PR Tests](https://github.com/benbaron/sca-jakarta-h2/actions/runs/50528000361)
+for the opening head `fde7ae0a`.
+
+### P27-C40 Actionable recovery for the follow-up audit — merged in #471
 
 Implement the 13 remedies in the [actionable error survey](actionable-error-survey.md#follow-up-audit-after-the-chart-import-fix).
 Reuse existing record editors and reviews, preserve drafts, and keep the

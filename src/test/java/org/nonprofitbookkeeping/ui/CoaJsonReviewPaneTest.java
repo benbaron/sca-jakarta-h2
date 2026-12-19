@@ -701,6 +701,59 @@ class CoaJsonReviewPaneTest
         await(() -> button("coaReviewChooseFile") != null && button("coaReviewChooseFile").isFocused());
     }
 
+    @Test
+    void csvButtonUsesTheSameRedBlockerAndCommitsTheReviewedCorrection() throws Exception
+    {
+        file = Files.writeString(directory.resolve("simple.csv"), """
+                code,name,type,normal_balance,subtype
+                0910,CSV Checking,ASSET,,BANK
+                """);
+        FxTestSupport.onFx(() ->
+        {
+            approveDiscardDialog();
+            button("coaImportCsvButton").fire();
+            assertEquals("Choose CSV…", button("coaReviewChooseFile").getText());
+            button("coaReviewNext").fire();
+            assertFalse(combo("coaJsonImportMode").getItems().contains(CoaImportMode.MAP_CODES));
+            combo("coaJsonImportMode").setValue(CoaImportMode.CREATE_NEW_CHART);
+            button("coaReviewNext").fire();
+            return null;
+        });
+        await(() -> button("coaReviewFixAccount") != null && !button("coaReviewFixAccount").isDisabled());
+        FxTestSupport.onFx(() ->
+        {
+            assertRed((Label) panel.root().lookup("#coaReviewBlockingMessage"));
+            button("coaReviewFixAccount").fire();
+            assertEquals("0910", field("coaReviewCode").getText());
+            combo("coaReviewNormalBalance").setValue(NormalBalance.DEBIT);
+            button("coaReviewApply").fire();
+            return null;
+        });
+        await(() -> status().startsWith("Account changes applied"));
+        FxTestSupport.onFx(() ->
+        {
+            check("coaReviewAcknowledged").setSelected(true);
+            button("coaReviewNext").fire();
+            button("coaReviewCommit").fire();
+            return null;
+        });
+        await(() -> panel.interchangeStatusForTests().getText().startsWith("Imported reviewed accounts"));
+        try (Jpa jpa = new Jpa(database); var em = jpa.em())
+        {
+            assertEquals(org.nonprofitbookkeeping.model.AccountFunction.BANK, em.createQuery(
+                    "select a.accountFunction from Account a where a.code = '0910'",
+                    org.nonprofitbookkeeping.model.AccountFunction.class).getSingleResult());
+        }
+    }
+
+    private static void approveDiscardDialog()
+    {
+        Platform.runLater(() -> Window.getWindows().stream().filter(Window::isShowing)
+                .map(window -> window.getScene().getRoot()).filter(DialogPane.class::isInstance)
+                .map(DialogPane.class::cast).findFirst()
+                .ifPresent(dialog -> ((Button) dialog.lookupButton(ButtonType.OK)).fire()));
+    }
+
     private void reviewNewChartSource(String source) throws Exception
     {
         file = Files.writeString(directory.resolve("new-company-chart.json"), source);
@@ -708,10 +761,7 @@ class CoaJsonReviewPaneTest
         {
             button("coaReviewPrevious").fire();
             button("coaReviewPrevious").fire();
-            Platform.runLater(() -> Window.getWindows().stream().filter(Window::isShowing)
-                    .map(window -> window.getScene().getRoot()).filter(DialogPane.class::isInstance)
-                    .map(DialogPane.class::cast).findFirst()
-                    .ifPresent(dialog -> ((Button) dialog.lookupButton(ButtonType.OK)).fire()));
+            approveDiscardDialog();
             button("coaReviewChooseFile").fire();
             button("coaReviewNext").fire();
             combo("coaJsonImportMode").setValue(CoaImportMode.CREATE_NEW_CHART);

@@ -10,6 +10,8 @@ The existing inline review and format rules remain authoritative for files.
 Native draft/account editing and cross-company, zero-opening cloning require no
 JSON round-trip. See [native chart maintenance](../P27-C21-native-chart-maintenance.md).
 
+For spreadsheet account definitions, see [Chart of Accounts CSV import](chart-of-accounts-csv.md).
+
 ## 1. Purpose and authority
 
 Chart of Accounts JSON transfers account definitions and hierarchy. It does not transfer transactions, funds as independent master data, bank statements, other company records, or an H2 database.

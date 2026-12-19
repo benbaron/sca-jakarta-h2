@@ -60,7 +60,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
- * Parses, previews, and deterministically exports the governed Chart of Accounts JSON formats.
+ * Previews governed Chart of Accounts JSON and CSV sources and exports JSON.
  * Preview is non-mutating; commit support is added only through the later atomic import boundary.
  */
 public final class ChartOfAccountsJsonService
@@ -183,6 +183,7 @@ public final class ChartOfAccountsJsonService
         ownership.requireNoOpenOwnershipIssues();
 
         SourceBytes source = readSource(request.sourceFile());
+        boolean csv = request.sourceFormat() == CoaImportRequest.SourceFormat.CSV;
         List<InterchangeValidationMessage> messages = new ArrayList<>();
         if (source.bomStripped())
         {
@@ -192,40 +193,20 @@ public final class ChartOfAccountsJsonService
                     "A UTF-8 BOM was stripped before parsing."));
         }
 
-        CoaChartData parsed;
-        try
-        {
-            JsonNode root = mapper.readTree(source.jsonText());
-            if (root == null || !root.isObject())
-            {
-                throw new IllegalArgumentException("Chart of Accounts JSON root must be an object.");
-            }
-            parsed = parseDocument((ObjectNode) root, messages);
-        }
-        catch (IOException ex)
-        {
-            throw new SourceFormatException("Malformed Chart of Accounts JSON: " + ex.getMessage(), ex);
-        }
-        catch (IllegalArgumentException ex)
-        {
-            throw new SourceFormatException(ex.getMessage(), ex);
-        }
-
-        if (parsed.accounts().size() > MAX_ACCOUNT_COUNT)
-        {
-            messages.add(error(
-                    "COA_ACCOUNT_LIMIT",
-                    "$.accounts",
-                    "Chart of Accounts JSON contains " + parsed.accounts().size()
-                            + " accounts; the supported maximum is " + MAX_ACCOUNT_COUNT + "."));
-        }
-
-        CoaChartData originalChart = parsed;
-        parsed = applyReview(parsed, request.reviewEdits(), source.sha256(), messages);
         try (EntityManager em = jpa.em())
         {
             Company company = ownership.requireCompany(em, companyCodeSupplier.get());
+            // Parse before target messages so malformed source files lead back to file selection.
+            SimpleCoaCsv.Document csvDocument = csv ? parseCsv(source.text(), messages) : null;
+            CoaChartData jsonChart = csv ? null : parseJson(source.text(), messages);
             TargetContext target = targetContext(em, company, request, messages);
+            CoaChartData originalChart = csv ? csvChart(csvDocument, target) : jsonChart;
+            if (originalChart.accounts().size() > MAX_ACCOUNT_COUNT)
+            {
+                messages.add(error("COA_ACCOUNT_LIMIT", "$.accounts", "Chart of Accounts contains "
+                        + originalChart.accounts().size() + " accounts; the supported maximum is " + MAX_ACCOUNT_COUNT + "."));
+            }
+            CoaChartData parsed = applyReview(originalChart, request.reviewEdits(), source.sha256(), messages);
             CoaImportScope scope = scope(em, company, target);
             if (request.reviewEdits() != null && !request.reviewEdits().scope().equals(scope))
             {
@@ -233,7 +214,7 @@ public final class ChartOfAccountsJsonService
             }
             List<CoaPreviewItem> items = validateAndClassify(
                     em, company, target, parsed, request, messages);
-            List<InterchangeConfirmation> confirmations = confirmations(items, request);
+            List<InterchangeConfirmation> confirmations = confirmations(items, request, target.existingAccounts());
             long warnings = messages.stream()
                     .filter(message -> message.severity() == InterchangeMessageSeverity.WARNING)
                     .count();
@@ -268,6 +249,55 @@ public final class ChartOfAccountsJsonService
         }
     }
 
+    private CoaChartData parseJson(String text, List<InterchangeValidationMessage> messages)
+    {
+        try
+        {
+            JsonNode root = mapper.readTree(text);
+            if (root == null || !root.isObject())
+                throw new IllegalArgumentException("Chart of Accounts JSON root must be an object.");
+            return parseDocument((ObjectNode) root, messages);
+        }
+        catch (IOException ex)
+        {
+            throw new SourceFormatException("Malformed Chart of Accounts JSON: " + ex.getMessage(), ex);
+        }
+        catch (IllegalArgumentException ex)
+        {
+            throw new SourceFormatException(ex.getMessage(), ex);
+        }
+    }
+
+    private static SimpleCoaCsv.Document parseCsv(String text, List<InterchangeValidationMessage> messages)
+    {
+        try
+        {
+            return SimpleCoaCsv.parse(text, MAX_ACCOUNT_COUNT, messages);
+        }
+        catch (IllegalArgumentException ex)
+        {
+            throw new SourceFormatException(ex.getMessage(), ex);
+        }
+    }
+
+    private static CoaChartData csvChart(SimpleCoaCsv.Document document, TargetContext target)
+    {
+        List<CoaAccountData> accounts = document.rows().stream().map(row -> {
+            var existing = target.existingAccounts().get(row.code());
+            String parent = document.hasParent() || existing == null ? row.parent() : existing.parentCode();
+            boolean posting = row.posting() == null ? existing == null || existing.posting() : row.posting();
+            AccountFunction function = row.bank() ? AccountFunction.BANK : existing == null ? null : existing.function();
+            AccountSubtype subtype = existing != null && (!document.hasSubtype() || row.bank())
+                    ? existing.subtype() : row.subtype();
+            return new CoaAccountData(row.sourceCode(), row.code(), row.name(), row.type(), function, subtype,
+                    row.balance(), parent, posting, existing == null || existing.active(),
+                    existing == null ? null : existing.effectiveFrom(), existing == null ? null : existing.effectiveTo(),
+                    existing == null ? BigDecimal.ZERO : existing.openingBalance(),
+                    existing == null ? null : existing.description(), null, List.of(), List.of(), Map.of());
+        }).toList();
+        return new CoaChartData(CoaChartData.SourceFamily.SIMPLE_CSV_1_0, "1.0", "", "", ChartStatus.DRAFT, "", accounts);
+    }
+
     /** Source structure could not be read into editable proposals. */
     public static final class SourceFormatException extends IllegalArgumentException
     {
@@ -283,9 +313,9 @@ public final class ChartOfAccountsJsonService
         SourceBytes source = readSource(preview.sourceFile());
         if (!source.sha256().equals(preview.sourceSha256()))
         {
-            throw new IllegalStateException("Chart of Accounts JSON changed after preview; start a new review.");
+            throw new IllegalStateException("Chart of Accounts source changed after preview; start a new review.");
         }
-        return source.jsonText();
+        return source.text();
     }
 
     private CoaImportScope scope(EntityManager em, Company company, TargetContext target)
@@ -321,7 +351,7 @@ public final class ChartOfAccountsJsonService
         if (edits == null) return original;
         if (!sourceHash.equals(edits.sourceSha256()))
         {
-            throw new IllegalStateException("Chart of Accounts JSON changed after preview; start a new review.");
+            throw new IllegalStateException("Chart of Accounts source changed after preview; start a new review.");
         }
         int size = original.accounts().size();
         Set<Integer> referenced = new HashSet<>(edits.replacements().keySet());
@@ -354,8 +384,10 @@ public final class ChartOfAccountsJsonService
             var match = pathPattern.matcher(message.path());
             if (match.matches())
             {
-                Integer newRow = retained.get(Integer.parseInt(match.group(2)));
-                if (newRow == null) continue;
+                int originalRow = Integer.parseInt(match.group(2));
+                Integer newRow = retained.get(originalRow);
+                if (newRow == null || SimpleCoaCsv.EDITABLE_VALUE.equals(message.code())
+                        && edits.replacements().containsKey(originalRow)) continue;
                 rebased.add(new InterchangeValidationMessage(message.severity(), message.code(),
                         match.group(1) + newRow + match.group(3), message.message(), message.blocking()));
             }
@@ -648,7 +680,14 @@ public final class ChartOfAccountsJsonService
                         "Parent account " + parentTarget + " does not exist in the source graph or target chart."));
             }
         }
-        validateCycles(parentByTarget, rowByTarget, messages);
+        if (chart.sourceFamily() == CoaChartData.SourceFamily.SIMPLE_CSV_1_0)
+        {
+            validateCsvMergeHierarchy(existing, parentByTarget, rowByTarget, chart.accounts(), messages);
+        }
+        else
+        {
+            validateCycles(parentByTarget, rowByTarget, messages);
+        }
         validatePostingParents(chart.accounts(), effectiveCodes, parentByTarget, rowByTarget, messages);
 
         List<CoaPreviewItem> items = new ArrayList<>();
@@ -664,7 +703,7 @@ public final class ChartOfAccountsJsonService
                         account, "", CoaPreviewItem.Disposition.BLOCKED, null, false));
                 continue;
             }
-            if (account.normalBalance() == null)
+            if (account.normalBalance() == null || account.type() == null)
             {
                 items.add(new CoaPreviewItem(account, targetCode, CoaPreviewItem.Disposition.BLOCKED,
                         current == null ? null : current.id(), current != null && current.hasHistory()));
@@ -710,7 +749,7 @@ public final class ChartOfAccountsJsonService
                             "COA_HISTORY_STRUCTURAL_CONFLICT",
                             "$.accounts[" + index + "]",
                             "Account " + targetCode
-                                    + " has transaction history and cannot change type, normal balance, parent, or posting state through Chart of Accounts JSON."));
+                                    + " has transaction history and cannot change type, normal balance, parent, or posting state through chart import."));
                 }
                 if (openingConflict)
                 {
@@ -839,13 +878,17 @@ public final class ChartOfAccountsJsonService
 
     private static List<InterchangeConfirmation> confirmations(
             List<CoaPreviewItem> items,
-            CoaImportRequest request)
+            CoaImportRequest request, Map<String, ExistingAccount> existing)
     {
         boolean openingBalanceChange = items.stream()
                 .filter(item -> item.disposition() == CoaPreviewItem.Disposition.CREATE
                         || item.disposition() == CoaPreviewItem.Disposition.UPDATE)
-                .map(CoaPreviewItem::account)
-                .anyMatch(account -> account.openingBalance().compareTo(BigDecimal.ZERO) != 0);
+                .anyMatch(item -> {
+                    var current = existing.get(item.targetCode());
+                    BigDecimal opening = item.account().openingBalance();
+                    return opening.signum() != 0 && (request.sourceFormat() != CoaImportRequest.SourceFormat.CSV || current == null
+                            || current.openingBalance().compareTo(opening) != 0);
+                });
         if (!openingBalanceChange)
         {
             return List.of();
@@ -921,15 +964,15 @@ public final class ChartOfAccountsJsonService
         Path source = sourceFile.toAbsolutePath().normalize();
         if (!Files.isRegularFile(source))
         {
-            throw new IllegalArgumentException("Chart of Accounts JSON source does not exist: " + source);
+            throw new SourceFormatException("Chart of Accounts source does not exist: " + source, null);
         }
         try
         {
             long size = Files.size(source);
             if (size <= 0 || size > MAX_FILE_BYTES)
             {
-                throw new IllegalArgumentException(
-                        "Chart of Accounts JSON size is outside the supported range: " + size + " bytes.");
+                throw new SourceFormatException(
+                        "Chart of Accounts source size is outside the supported range: " + size + " bytes.", null);
             }
             byte[] original = Files.readAllBytes(source);
             boolean bom = original.length >= 3
@@ -948,13 +991,13 @@ public final class ChartOfAccountsJsonService
             }
             catch (CharacterCodingException ex)
             {
-                throw new IllegalArgumentException("Chart of Accounts JSON must be valid UTF-8.", ex);
+                throw new SourceFormatException("Chart of Accounts source must be valid UTF-8.", ex);
             }
             return new SourceBytes(original, text, sha256(original), bom);
         }
         catch (IOException ex)
         {
-            throw new IllegalStateException("Could not read Chart of Accounts JSON: " + source, ex);
+            throw new SourceFormatException("Could not read Chart of Accounts source: " + source, ex);
         }
     }
 
@@ -1035,7 +1078,11 @@ public final class ChartOfAccountsJsonService
                     "Account " + account.sourceCode() + " — " + account.name()
                             + " needs a normal balance. Choose Debit or Credit in Edit Account."));
         }
-        else if (!normalBalanceCompatible(account.type(), account.normalBalance()))
+        else if (account.function() == AccountFunction.BANK && account.normalBalance() != NormalBalance.DEBIT)
+        {
+            messages.add(error("COA_BANK_NORMAL_BALANCE", path + ".normalBalance", "BANK accounts require a debit normal balance."));
+        }
+        else if (account.type() != null && !normalBalanceCompatible(account.type(), account.normalBalance()))
         {
             messages.add(error(
                     "COA_NORMAL_BALANCE_INCOMPATIBLE",
@@ -1089,6 +1136,36 @@ public final class ChartOfAccountsJsonService
         }
     }
 
+    private static void validateCsvMergeHierarchy(Map<String, ExistingAccount> existing,
+            Map<String, String> proposedParents, Map<String, Integer> rowByTarget,
+            List<CoaAccountData> accounts, List<InterchangeValidationMessage> messages)
+    {
+        Map<String, String> parents = new LinkedHashMap<>(proposedParents);
+        for (ExistingAccount account : existing.values())
+        {
+            if (!proposedParents.containsKey(account.code())) parents.put(account.code(), account.parentCode());
+        }
+        validateCycles(parents, rowByTarget, messages);
+
+        for (var entry : parents.entrySet())
+        {
+            String parent = entry.getValue();
+            if (parent == null) continue;
+            Integer childRow = rowByTarget.get(entry.getKey());
+            Integer parentRow = rowByTarget.get(parent);
+            if (childRow != null && parentRow == null && existing.containsKey(parent) && existing.get(parent).posting())
+            {
+                messages.add(error("COA_CSV_EXISTING_POSTING_PARENT", "$.accounts[" + childRow + "].parentCode",
+                        "Existing account " + parent + " is a posting account. Choose a group account as parent."));
+            }
+            else if (childRow == null && parentRow != null && accounts.get(parentRow).posting())
+            {
+                messages.add(error("COA_CSV_PARENT_HAS_EXISTING_CHILD", "$.accounts[" + parentRow + "].posting",
+                        "Existing child " + entry.getKey() + " uses this account as its parent. Clear Posting."));
+            }
+        }
+    }
+
     private static void validateCycles(
             Map<String, String> parentByCode,
             Map<String, Integer> rowByTarget,
@@ -1111,11 +1188,17 @@ public final class ChartOfAccountsJsonService
                     int first = cycle.indexOf(current);
                     String chain = String.join(" → ", cycle.subList(first, Math.min(first + 10, cycle.size())));
                     chain += cycle.size() - first > 10 ? " → … → " + current : " → " + current;
-                    messages.add(error(
-                            "COA_HIERARCHY_CYCLE",
-                            "$.accounts[" + rowByTarget.get(current) + "].parentCode",
-                            "Parent links form a cycle: " + chain + ". Change one incorrect parent link."));
-                    return;
+                    Integer affectedRow = cycle.stream().skip(first).map(rowByTarget::get).filter(Objects::nonNull)
+                            .findFirst().orElse(null);
+                    if (affectedRow != null)
+                    {
+                        messages.add(error(
+                                "COA_HIERARCHY_CYCLE",
+                                "$.accounts[" + affectedRow + "].parentCode",
+                                "Parent links form a cycle: " + chain + ". Change one incorrect parent link."));
+                        return;
+                    }
+                    break;
                 }
                 if (complete.contains(current))
                 {
@@ -1627,7 +1710,7 @@ public final class ChartOfAccountsJsonService
                 true);
     }
 
-    private record SourceBytes(byte[] originalBytes, String jsonText, String sha256, boolean bomStripped)
+    private record SourceBytes(byte[] originalBytes, String text, String sha256, boolean bomStripped)
     {
         private SourceBytes
         {

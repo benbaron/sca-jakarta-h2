@@ -22,7 +22,8 @@ public final class AccountClassification
         if (type == null || balance == null) return false;
         return switch (type)
         {
-            case ASSET, EXPENSE -> balance == NormalBalance.DEBIT;
+            case ASSET -> true; // Credit-normal contra-assets include accumulated depreciation.
+            case EXPENSE -> balance == NormalBalance.DEBIT;
             case LIABILITY, EQUITY, INCOME -> balance == NormalBalance.CREDIT;
         };
     }

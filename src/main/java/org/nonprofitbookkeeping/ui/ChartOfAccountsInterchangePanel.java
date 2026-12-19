@@ -25,6 +25,7 @@ public final class ChartOfAccountsInterchangePanel implements AppPanel
 
     private final BorderPane root = new BorderPane();
     private final ChartOfAccountsPanel delegate;
+    private final Button importCsv = new Button("Import Chart CSV…");
     private final Button importJson = new Button("Import Chart JSON…");
     private final Button exportJson = new Button("Export Chart JSON…");
     private final Button newChart = new Button("New Chart");
@@ -98,12 +99,15 @@ public final class ChartOfAccountsInterchangePanel implements AppPanel
                 interchangeStatus.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, false));
         delegate.setCommandCapabilitiesChangedListener(this::changed);
         busy.addListener((o,a,b) -> changed());
+        importCsv.setId("coaImportCsvButton");
         importJson.setId("coaImportJsonButton");
         exportJson.setId("coaExportJsonButton");
         importJson.disableProperty().bind(working.or(chartLoading).or(UiPermissionGate.deniedProperty(ApplicationPermission.BOOKKEEPING_WRITE)));
         exportJson.setTooltip(new Tooltip("Export saved definitions from View chart, including a draft, without activating it."));
         UiPermissionGate.gate(exportJson, ApplicationPermission.EXPORT, "Export the viewed Chart of Accounts to JSON");
-        importJson.setOnAction(event -> requestImport());
+        importCsv.disableProperty().bind(importJson.disabledProperty());
+        importJson.setOnAction(event -> requestImport(false));
+        importCsv.setOnAction(event -> requestImport(true));
         exportJson.setOnAction(event -> requestExport());
         newChart.setId("coaNewChart");
         editChart.setId("coaEditChart");
@@ -129,7 +133,7 @@ public final class ChartOfAccountsInterchangePanel implements AppPanel
         interchangeStatus.setId("coaInterchangeStatus");
         interchangeStatus.setWrapText(true);
         progress.setMaxSize(18,18);
-        FlowPane toolbar = new FlowPane(8,6,newChart,editChart,cloneChart,deleteChart,importJson,exportJson,saveChart,saveChartAndReturn,progress);
+        FlowPane toolbar = new FlowPane(8,6,newChart,editChart,cloneChart,deleteChart,importJson,importCsv,exportJson,saveChart,saveChartAndReturn,progress);
         toolbar.setPadding(new Insets(8));
         toolbar.setMinWidth(0);
         root.setMinSize(0,0);
@@ -160,10 +164,11 @@ public final class ChartOfAccountsInterchangePanel implements AppPanel
         }
     }
 
-    private void requestImport()
+    private void requestImport(boolean csv)
     {
         if (working.get() || delegate.loadingCharts() && !review.hasUnsavedChanges()
             || !UiPermissionGate.allows(ApplicationPermission.BOOKKEEPING_WRITE)) return;
+        if (!review.selectFormat(csv)) return;
         if (!delegate.loadingCharts())
         {
             review.configureTargets(delegate.chartChoices(), delegate.selectedChart() == null ? null : delegate.selectedChart().id());
@@ -402,15 +407,20 @@ public final class ChartOfAccountsInterchangePanel implements AppPanel
         }, error -> setBusy(false, "Chart of Accounts JSON export failed: " + UiErrors.safeMessage(error)));
     }
 
-    private Optional<Path> chooseImportFile()
+    private Optional<Path> chooseImportFile(boolean csv)
     {
         Window owner = ownerWindow();
         if (owner == null)
         {
-            interchangeStatus.setText("Chart of Accounts JSON import is unavailable until the window is shown.");
+            interchangeStatus.setText("Chart import is unavailable until the window is shown.");
             return Optional.empty();
         }
-        FileChooser chooser = jsonFileChooser("Import Chart of Accounts JSON");
+        FileChooser chooser = csv ? new FileChooser() : jsonFileChooser("Import Chart of Accounts JSON");
+        if (csv)
+        {
+            chooser.setTitle("Import Chart of Accounts CSV");
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Chart of Accounts CSV", "*.csv", "*.CSV"));
+        }
         File selected = this.chooser.apply(chooser,owner);
         return selected == null ? Optional.empty() : Optional.of(selected.toPath().toAbsolutePath().normalize());
     }

@@ -19,7 +19,7 @@ import java.time.LocalDate;
 import java.util.*;
 import java.util.function.*;
 
-/** Inline, transient Chart JSON review over the existing parser and atomic commit service. */
+/** Inline, transient chart import review with an atomic commit. */
 final class CoaJsonReviewPane extends Wizard
 {
     record Scope(String database, String company)
@@ -45,12 +45,13 @@ final class CoaJsonReviewPane extends Wizard
     {
     }
     private final Operations operations;
-    private final Supplier<Optional<Path>> chooseFile;
+    private final Function<Boolean, Optional<Path>> chooseFile;
     private final CompanyUiFormat format;
     private final TabPane pages = new TabPane();
     private final TableView<Row> accounts = new TableView<>();
     private final TableView<InterchangeValidationMessage> diagnostics = new TableView<>();
     private final TextArea originalText = new TextArea();
+    private final Tab originalEvidence = new Tab("Original JSON", originalText);
     private final Label sourceLabel = new Label("No file selected.");
     private final Label summary = new Label();
     private final Label selectedMessage = new Label();
@@ -61,6 +62,7 @@ final class CoaJsonReviewPane extends Wizard
     private final TextField chartName = text("coaJsonTargetChartName");
     private final TextField chartVersion = text("coaJsonTargetChartVersion");
     private final TextArea mappings = new TextArea();
+    private final Label mappingsLabel = new Label("Code mappings");
     private enum Step { FILE, MODE, PROPOSALS, CONFIRM }
     private Step step = Step.FILE;
     private final Runnable returnToAccounts;
@@ -104,6 +106,7 @@ final class CoaJsonReviewPane extends Wizard
     private final GridPane editor = new GridPane();
     private final GridPane setupForm = new GridPane();
     private Path source;
+    private boolean csvFormat;
     private Scope scope;
     private CoaImportReviewDraft draft;
     private CoaImportPreview preview;
@@ -121,7 +124,7 @@ final class CoaJsonReviewPane extends Wizard
     {
     };
     private final javafx.beans.value.ChangeListener<Boolean> permissionChanged = (o, a, b) -> availability();
-    CoaJsonReviewPane(Operations operations, Supplier<Optional<Path>> chooseFile, Runnable back, CompanyUiFormat format)
+    CoaJsonReviewPane(Operations operations, Function<Boolean, Optional<Path>> chooseFile, Runnable back, CompanyUiFormat format)
     {
         super("coaReview");
         this.operations = operations;
@@ -237,7 +240,7 @@ final class CoaJsonReviewPane extends Wizard
         grid.addRow(1,targetChartLabel,targetChart);
         grid.addRow(2,new Label("New chart name"),chartName);
         grid.addRow(3,new Label("New chart version"),chartVersion);
-        grid.addRow(4,new Label("Code mappings"),mappings);
+        grid.addRow(4,mappingsLabel,mappings);
         Label help = new Label("Choose Next to preview the selected mode. Review the proposed changes before importing.");
         help.setWrapText(true);
         grid.add(help,0,5,2,1);
@@ -263,6 +266,8 @@ final class CoaJsonReviewPane extends Wizard
         targetChart.setDisable(!existing);
         chartName.setDisable(existing);
         chartVersion.setDisable(mode.getValue() != CoaImportMode.CREATE_NEW_CHART);
+        show(mappingsLabel, !csvFormat);
+        show(mappings, !csvFormat);
         mappings.setDisable(mode.getValue() != CoaImportMode.MAP_CODES);
     }
     /** Refresh owned target choices without redirecting a retained review to another chart. */
@@ -330,7 +335,13 @@ final class CoaJsonReviewPane extends Wizard
         column(accounts,"Target code",r -> r.item().targetCode(),110);
         column(accounts,"Name",r -> r.item().account().name(),230);
         column(accounts,"Status",r -> rowStatus(r),130);
-        column(accounts,"Action",r -> r.item().disposition().name(),100);
+        column(accounts,"Action",r -> csvFormat ? switch (r.item().disposition())
+        {
+            case CREATE -> "Create";
+            case UPDATE -> "Update";
+            case IDENTICAL -> "Unchanged";
+            case BLOCKED -> "Blocked";
+        } : r.item().disposition().name(),100);
         column(accounts,"Type",r -> Objects.toString(r.item().account().type(),""),100);
         column(accounts,"Function",r -> Objects.toString(r.item().account().function(),""),100);
         column(accounts,"Subtype",r -> Objects.toString(r.item().account().subtype(),""),125);
@@ -447,7 +458,7 @@ final class CoaJsonReviewPane extends Wizard
         originalText.setId("coaReviewOriginalSource");
         originalText.setEditable(false);
         originalText.setWrapText(false);
-        TabPane evidence = new TabPane(new Tab("Validation Messages",messageBox), new Tab("Original JSON",originalText));
+        TabPane evidence = new TabPane(new Tab("Validation Messages",messageBox), originalEvidence);
         evidence.setId("coaReviewEvidencePages");
         evidence.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         return evidence;
@@ -471,8 +482,9 @@ final class CoaJsonReviewPane extends Wizard
         switch (step)
         {
             case FILE -> {
-                stepTitle.setText("1. Import Chart JSON");
-                page.getChildren().addAll(label("Choose the Chart of Accounts JSON file to review."), sourceLabel, choose);
+                String formatName = csvFormat ? "CSV" : "JSON";
+                stepTitle.setText("1. Import Chart " + formatName);
+                page.getChildren().addAll(label("Choose the Chart of Accounts " + formatName + " file to review."), sourceLabel, choose);
             }
             case MODE -> {
                 stepTitle.setText("2. Import Mode");
@@ -570,10 +582,37 @@ final class CoaJsonReviewPane extends Wizard
         showStep(Step.FILE);
     }
 
+    boolean selectFormat(boolean csv)
+    {
+        if (csvFormat == csv) return true;
+        if (hasUnsavedChanges() && !confirmDiscardReview()) return false;
+        csvFormat = csv;
+        String name = csv ? "CSV" : "JSON";
+        choose.setText("Choose " + name + "…");
+        reviewSource.setText("Choose a corrected " + name + " file");
+        originalEvidence.setText("Original " + name);
+        configuringTargets = true;
+        try
+        {
+            var modes = csv ? List.of(CoaImportMode.CREATE_NEW_CHART, CoaImportMode.MERGE_BY_CODE)
+                            : List.of(CoaImportMode.values());
+            CoaImportMode previous = mode.getValue();
+            mode.getItems().setAll(modes);
+            mode.setValue(modes.contains(previous) ? previous : CoaImportMode.CREATE_NEW_CHART);
+        }
+        finally
+        {
+            configuringTargets = false;
+        }
+        clearReview();
+        setupVisibility();
+        return true;
+    }
+
     void chooseSource()
     {
         if (busy) return;
-        chooseFile.get().ifPresent(path ->
+        chooseFile.apply(csvFormat).ifPresent(path ->
         {
             if (draft == null && Objects.equals(source, path) && !validationUnavailable) return;
             if (draft != null && !confirmDiscardReview()) return;
@@ -597,7 +636,8 @@ final class CoaJsonReviewPane extends Wizard
             }
             Long target = mode.getValue() == CoaImportMode.CREATE_NEW_CHART ? null : targetChart.getValue().id();
             CoaImportRequest request = new CoaImportRequest(source,mode.getValue(),chartName.getText(),chartVersion.getText(),
-                ChartOfAccountsInterchangePanel.parseMappings(mappings.getText()),false,null,target);
+                csvFormat ? Map.of() : ChartOfAccountsInterchangePanel.parseMappings(mappings.getText()), false, null, target,
+                csvFormat ? CoaImportRequest.SourceFormat.CSV : CoaImportRequest.SourceFormat.JSON);
             Scope requestedScope = Scope.current();
             CoaImportReviewDraft previous = draft;
             if (previous != null && (editorDirty || !scope.currentScope()))
@@ -1180,7 +1220,7 @@ final class CoaJsonReviewPane extends Wizard
     @Override
     public String title()
     {
-        return "Chart JSON Review";
+        return csvFormat ? "Chart CSV Review" : "Chart JSON Review";
     }
 
     @Override

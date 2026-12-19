@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /** Transient applied proposals; the original document and database are never edited here. */
@@ -62,10 +63,34 @@ public final class CoaImportReviewDraft
                 }
             });
         }
-        result.replacements.putAll(replacements);
+        if (target.originalChart().sourceFamily() == CoaChartData.SourceFamily.SIMPLE_CSV_1_0)
+        {
+            replacements.forEach((row, edited) -> result.replacements.put(row, retainCsvEdits(
+                    original.originalChart().accounts().get(row), target.originalChart().accounts().get(row), edited)));
+        }
+        else result.replacements.putAll(replacements);
         result.excluded.addAll(excluded);
         result.updated.addAll(updated);
         return result;
+    }
+
+    private static CoaAccountData retainCsvEdits(CoaAccountData previous, CoaAccountData target, CoaAccountData edited)
+    {
+        return definition(target, edited.code(), edited.name(), edited.type(),
+                editedValue(previous.function(), target.function(), edited.function()),
+                editedValue(previous.subtype(), target.subtype(), edited.subtype()), edited.normalBalance(),
+                editedValue(previous.parentCode(), target.parentCode(), edited.parentCode()),
+                editedValue(previous.posting(), target.posting(), edited.posting()),
+                editedValue(previous.active(), target.active(), edited.active()),
+                editedValue(previous.effectiveFrom(), target.effectiveFrom(), edited.effectiveFrom()),
+                editedValue(previous.effectiveTo(), target.effectiveTo(), edited.effectiveTo()),
+                editedValue(previous.openingBalance(), target.openingBalance(), edited.openingBalance()),
+                editedValue(previous.description(), target.description(), edited.description()), edited.currency());
+    }
+
+    private static <T> T editedValue(T previous, T target, T edited)
+    {
+        return Objects.equals(previous, edited) ? target : edited;
     }
 
     public List<Integer> rows()
@@ -165,7 +190,7 @@ public final class CoaImportReviewDraft
         var initial = original.request();
         return new CoaImportRequest(initial.sourceFile(), initial.mode(), initial.targetChartName(),
             initial.targetChartVersion(), mappings, openingConfirmed,
-            new CoaReviewEdits(original.sourceSha256(), original.scope(), replacements, excluded, List.copyOf(copies.values())), initial.targetChartId());
+            new CoaReviewEdits(original.sourceSha256(), original.scope(), replacements, excluded, List.copyOf(copies.values())), initial.targetChartId(), initial.sourceFormat());
     }
 
     public static CoaAccountData definition(CoaAccountData source, String code, String name,

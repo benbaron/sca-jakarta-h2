@@ -30,6 +30,7 @@ public record CoaChartData(
     public enum SourceFamily
     {
         DONOR_COMPATIBILITY,
-        SCA_COA_1_0
+        SCA_COA_1_0,
+        SIMPLE_CSV_1_0
     }
 }
