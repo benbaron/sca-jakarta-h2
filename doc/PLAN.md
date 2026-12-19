@@ -1,17 +1,28 @@
 ---
-plan_version: 588
+plan_version: 590
 active_phase: P27
-active_slice: P27-C40
-active_status: VERIFYING
-active_branch: codex/P27-C40-actionable-error-remedies
-active_pull_request: 471
-active_head: 95e9a59375230a2f42337e44fadb518943b69c7e
-next_action: "Verify GitHub CI for PR #471 and complete Windows visual acceptance."
+active_slice: P27-C41
+active_status: IN_PROGRESS
+active_branch: codex/P27-C41-chart-csv-import
+active_pull_request: null
+active_head: null
+next_action: "Implement the simple CSV account review, then verify it through Chart of Accounts."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C40 Actionable recovery for the follow-up audit
+### P27-C41 Simple Chart of Accounts CSV import
+
+Add the approved simple CSV format to the Chart of Accounts review wizard.
+Use the same company-scoped preview, editable proposals, and atomic commit as
+the JSON wizard. Preserve account fields outside the CSV format during merge.
+This slice starts at merged PR #471 on main `9d933a0f`. The baseline compile
+passed. The [CSV contract and sample](data-exchange/chart-of-accounts-csv.md)
+define optional-column merge behavior and the BANK shorthand. Shared account
+validation accepts credit-normal contra-assets and retains the debit-normal
+rule for BANK accounts.
+
+### P27-C40 Actionable recovery for the follow-up audit — merged in #471
 
 Implement the 13 remedies in the [actionable error survey](actionable-error-survey.md#follow-up-audit-after-the-chart-import-fix).
 Reuse existing record editors and reviews, preserve drafts, and keep the

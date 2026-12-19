@@ -34,7 +34,7 @@ import java.util.TreeMap;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
-/** One-transaction commit boundary for a previously reviewed Chart of Accounts JSON preview. */
+/** One-transaction commit boundary for a previously reviewed Chart of Accounts import. */
 public final class ChartOfAccountsJsonImportService
 {
     private final Jpa jpa;
@@ -91,7 +91,7 @@ public final class ChartOfAccountsJsonImportService
             authorizationGuard.require(
                     ApplicationPermission.BOOKKEEPING_WRITE,
                     frozenCompany,
-                    "commit Chart of Accounts JSON import");
+                    "commit Chart of Accounts import");
         }
         Objects.requireNonNull(approvedPreview, "approvedPreview");
         ChartOfAccountsJsonService fixedJson = new ChartOfAccountsJsonService(jpa, () -> frozenCompany);
@@ -103,15 +103,15 @@ public final class ChartOfAccountsJsonImportService
         if (!approvedPreview.sourceSha256().equals(current.sourceSha256()))
         {
             throw new IllegalStateException(
-                    "Chart of Accounts JSON changed after preview; preview the file again before importing.");
+                    "Chart of Accounts source changed after preview; preview the file again before importing.");
         }
         if (current.hasBlockingErrors())
         {
-            throw new IllegalStateException("Chart of Accounts JSON has blocking validation errors.");
+            throw new IllegalStateException("Chart of Accounts import has blocking validation errors.");
         }
         if (!current.confirmationsSatisfied())
         {
-            throw new IllegalStateException("Required Chart of Accounts JSON confirmations are not satisfied.");
+            throw new IllegalStateException("Required Chart of Accounts import confirmations are not satisfied.");
         }
 
         ownership.requireNoOpenOwnershipIssues();
@@ -177,6 +177,7 @@ public final class ChartOfAccountsJsonImportService
                 }
 
                 em.flush();
+                InterchangeFormat format = format(current);
                 String sourceSystem = sourceSystem(current);
                 boolean reviewedMerge = current.request().reviewEdits() != null
                         && current.request().mode() != CoaImportMode.CREATE_NEW_CHART;
@@ -189,6 +190,7 @@ public final class ChartOfAccountsJsonImportService
                             em,
                             company,
                             reviewedMerge,
+                            format,
                             sourceSystem + "/chart/" + targetChart.getPortableId(),
                             "ACCOUNT",
                             item.account().sourceCode(),
@@ -199,6 +201,7 @@ public final class ChartOfAccountsJsonImportService
                         em,
                         company,
                         reviewedMerge,
+                        format,
                         sourceSystem,
                         "CHART",
                         chartExternalId(current, targetChart),
@@ -249,19 +252,19 @@ public final class ChartOfAccountsJsonImportService
     }
 
     private void recordIdentity(
-            EntityManager em, Company company, boolean reviewedMerge, String sourceSystem,
+            EntityManager em, Company company, boolean reviewedMerge, InterchangeFormat format, String sourceSystem,
             String entityType, String externalId, String hash, String localId)
     {
         if (reviewedMerge)
         {
             // A reviewed merge accepts revised content for the same local record.
             identityService.acceptSourceConflict(
-                    em, company, InterchangeFormat.COA_JSON, sourceSystem, entityType, externalId, hash, localId);
+                    em, company, format, sourceSystem, entityType, externalId, hash, localId);
         }
         else
         {
             identityService.record(
-                    em, company, InterchangeFormat.COA_JSON, sourceSystem, entityType, externalId, hash, localId);
+                    em, company, format, sourceSystem, entityType, externalId, hash, localId);
         }
     }
 
@@ -284,7 +287,7 @@ public final class ChartOfAccountsJsonImportService
         ChartOfAccounts target = targetId == null ? null : em.find(ChartOfAccounts.class, targetId, LockModeType.PESSIMISTIC_WRITE);
         if (target == null) throw new IllegalStateException("The reviewed target chart no longer exists. Start a new review.");
         ownership.requireOwnedBy(company, target, "Target Chart of Accounts");
-        if (target.getStatus() == ChartStatus.RETIRED) throw new IllegalStateException("Retired charts cannot accept JSON merges.");
+        if (target.getStatus() == ChartStatus.RETIRED) throw new IllegalStateException("Retired charts cannot accept imports.");
         return target;
     }
 
@@ -401,9 +404,15 @@ public final class ChartOfAccountsJsonImportService
         ordered.add(item);
     }
 
+    private static InterchangeFormat format(CoaImportPreview preview)
+    {
+        return preview.chart().sourceFamily() == CoaChartData.SourceFamily.SIMPLE_CSV_1_0
+                ? InterchangeFormat.COA_CSV : InterchangeFormat.COA_JSON;
+    }
+
     private static String sourceSystem(CoaImportPreview preview)
     {
-        return "COA_JSON/"
+        return format(preview) + "/"
                 + preview.chart().sourceFamily().name()
                 + "/"
                 + preview.chart().sourceVersion()

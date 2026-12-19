@@ -1,0 +1,8 @@
+code,name,type,normal_balance,parent_code,posting,subtype
+1000,Cash and Bank,ASSET,DEBIT,,false,
+1010,Operating Checking,ASSET,DEBIT,1000,true,BANK
+1020,Savings,ASSET,DEBIT,1000,true,BANK
+1500,Furniture and Equipment,ASSET,DEBIT,,true,FIXED_ASSET
+1590,Accumulated Depreciation,ASSET,CREDIT,,true,FIXED_ASSET
+4000,Contributions,INCOME,CREDIT,,true,
+5100,"Printing, Postage and Supplies",EXPENSE,DEBIT,,true,

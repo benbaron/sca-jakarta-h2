@@ -21,7 +21,7 @@ public final class AccountDefinitionRules
         {
             throw new IllegalArgumentException("Normal balance is incompatible with account type " + type + ".");
         }
-        if (function == AccountFunction.BANK && type != AccountType.ASSET)
+        if (function == AccountFunction.BANK && (type != AccountType.ASSET || normal != NormalBalance.DEBIT))
         {
             throw new IllegalArgumentException("BANK function requires an ASSET account with a DEBIT normal balance.");
         }
