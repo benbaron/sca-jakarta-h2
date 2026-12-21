@@ -140,41 +140,45 @@ public final class ReportExecutionService
                                 request.startDate(),
                                 request.endDate(),
                                 request.fundCode());
-                yield new ReportResult(
-                        request,
+                var table = CoreFinancialReportTableBuilder.balanceSheet(opening, closing, periodIncome,
+                        displayFormat, presentationMetadata);
+                yield new ReportResult(request,
                         FinancialReportRenderer.renderBalanceSheetText(closing, displayFormat),
-                        FinancialReportRenderer.renderBalanceSheetCsv(closing),
-                        null,
-                        null,
-                        CoreFinancialReportTableBuilder.balanceSheet(
-                                opening,
-                                closing,
-                                periodIncome,
-                                displayFormat,
-                                presentationMetadata));
+                        FinancialReportRenderer.renderBalanceSheetCsv(closing), null, null, table)
+                        .withForm(ExchequerStatementForms.balance(table, request, openingDate,
+                                presentationMetadata, displayFormat));
             }
             case INCOME_STATEMENT -> {
                 FinancialReportService.IncomeStatementReport report =
-                        reports.incomeStatement(
-                                request.startDate(),
-                                request.endDate(),
-                                request.fundCode());
+                        reports.incomeStatement(request.startDate(), request.endDate(), request.fundCode());
                 FinancialReportService.BalanceSheetReport opening =
                         reports.balanceSheet(previousDay(request.startDate()), request.fundCode());
                 FinancialReportService.BalanceSheetReport closing =
                         reports.balanceSheet(request.endDate(), request.fundCode());
-                yield new ReportResult(
-                        request,
+                var table = CoreFinancialReportTableBuilder.incomeStatement(report, opening, closing,
+                        displayFormat, presentationMetadata);
+                yield new ReportResult(request,
                         FinancialReportRenderer.renderIncomeStatementText(report, displayFormat),
-                        FinancialReportRenderer.renderIncomeStatementCsv(report),
-                        null,
-                        null,
-                        CoreFinancialReportTableBuilder.incomeStatement(
-                                report,
-                                opening,
-                                closing,
-                                displayFormat,
-                                presentationMetadata));
+                        FinancialReportRenderer.renderIncomeStatementCsv(report), null, null, table)
+                        .withForm(ExchequerStatementForms.income(table, request, presentationMetadata, displayFormat));
+            }
+            case CHECKS_AND_TRANSFERS -> {
+                if (semanticQueries == null) throw new IllegalStateException("Bank payment reporting is unavailable.");
+                var account = (ReportDomainFilter.AccountSelection) request.domainFilter();
+                yield ChecksAndTransfersForm.result(request,
+                        semanticQueries.outgoingPayments(request.asOfDate(), account.accountId()),
+                        presentationMetadata, displayFormat);
+            }
+            case WORKBOOK_TABLES -> {
+                if (semanticQueries == null || assetInventoryQueries == null || supplementalQueries == null)
+                {
+                    throw new IllegalStateException("WorkbookTables requires company-scoped reporting services.");
+                }
+                yield new WorkbookTablesReport(request, displayFormat, presentationMetadata)
+                        .result(supplementalQueries,
+                                semanticQueries.statementActivity(request.startDate(), request.endDate()),
+                                schedule -> schedule.definition().source() == ReportDefinition.ReportSource.SUPPLEMENTAL
+                                        ? executeSupplemental(schedule).tableModel() : semanticSchedule(schedule));
             }
             default -> throw new IllegalArgumentException(
                     "Report is not a core report: " + request.definition().displayName());
@@ -234,5 +238,12 @@ public final class ReportExecutionService
                         template,
                         values,
                         displayFormat));
+    }
+
+    private ReportTableModel semanticSchedule(ReportRequest request)
+    {
+        var semantic = new WorkbookSemanticReportService(reports, semanticQueries, assetInventoryQueries);
+        return SemanticReportTableModelBuilder.build(semantic.loadTemplate(request.definition().templateId()),
+                semantic.loadValues(request), displayFormat, true);
     }
 }

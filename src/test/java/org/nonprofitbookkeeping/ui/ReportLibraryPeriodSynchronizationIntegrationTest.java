@@ -4,17 +4,27 @@ import javafx.application.Platform;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ListView;
 import javafx.scene.control.Label;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.nonprofitbookkeeping.report.ReportDefinition;
+import org.nonprofitbookkeeping.service.FinancialReportExportFormat;
+
+import java.nio.file.Path;
+import java.nio.file.Files;
 import org.nonprofitbookkeeping.service.FiscalPeriodRange;
 
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -126,6 +136,113 @@ class ReportLibraryPeriodSynchronizationIntegrationTest
             String refreshed = awaitPreview(panel);
             assertTrue(refreshed.contains(CompanyUiFormat.activeCompany().formatDate(end)), refreshed);
             assertFalse(prior.equals(refreshed));
+        }
+        finally
+        {
+            FxTestSupport.onFx(() -> {
+                panel.root().getScene().getWindow().hide();
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void workbookLayoutUsesReportLibraryPreviewAndPdfExport(@TempDir Path directory) throws Exception
+    {
+        var panel = FxTestSupport.onFx(() -> {
+            Platform.setImplicitExit(false);
+            var report = new ReportLibraryPanel();
+            var stage = new Stage();
+            stage.setScene(new Scene((Parent) report.root(), 1000, 720));
+            stage.show();
+            @SuppressWarnings("unchecked")
+            var catalog = (ListView<ReportDefinition>) report.root().lookup("#reportLibraryReportList");
+            catalog.getSelectionModel().select(ReportDefinition.BALANCE_SHEET);
+            ((Button) report.root().lookup("#reportLibraryRun")).fire();
+            return report;
+        });
+        try
+        {
+            awaitPreview(panel);
+            Path destination = directory.resolve("balance-form.pdf");
+            FxTestSupport.onFx(() -> {
+                var toggle = (CheckBox) panel.root().lookup("#reportLibraryWorkbookLayout");
+                assertTrue(toggle.isVisible());
+                toggle.fire();
+                panel.root().applyCss();
+                assertNotNull(panel.root().lookup("#reportLibraryWorkbookForm"));
+                panel.setExportFormatForTests(FinancialReportExportFormat.PDF);
+                panel.exportReportToPathForTests(destination);
+                return null;
+            });
+            var reader = new com.lowagie.text.pdf.PdfReader(Files.readAllBytes(destination));
+            try
+            {
+                assertTrue(reader.getPageSizeWithRotation(1).getHeight() > reader.getPageSize(1).getWidth());
+            }
+            finally
+            {
+                reader.close();
+            }
+        }
+        finally
+        {
+            FxTestSupport.onFx(() -> {
+                panel.root().getScene().getWindow().hide();
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void workbookTablesOpenEachScheduleInItsOwnTab(@TempDir Path directory) throws Exception
+    {
+        var panel = FxTestSupport.onFx(() -> {
+            Platform.setImplicitExit(false);
+            DateRange original = DateRangeContext.get();
+            try
+            {
+                DateRangeContext.set(new DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 3, 31)));
+                var report = new ReportLibraryPanel();
+                var stage = new Stage();
+                stage.setScene(new Scene((Parent) report.root(), 960, 620));
+                stage.show();
+                @SuppressWarnings("unchecked")
+                var catalog = (ListView<ReportDefinition>) report.root().lookup("#reportLibraryReportList");
+                catalog.getSelectionModel().select(ReportDefinition.WORKBOOK_TABLES);
+                ((Button) report.root().lookup("#reportLibraryRun")).fire();
+                return report;
+            }
+            finally
+            {
+                DateRangeContext.set(original);
+            }
+        });
+        try
+        {
+            awaitPreview(panel);
+            var destination = directory.resolve("schedules.xlsx");
+            FxTestSupport.onFx(() -> {
+                var root = (Parent) panel.root();
+                root.applyCss();
+                var tabs = (TabPane) root.lookup("#reportLibraryWorkbookSchedules");
+                assertNotNull(tabs);
+                assertEquals("Schedules", tabs.getSelectionModel().getSelectedItem().getText());
+                var inventory = tabs.getTabs().stream().filter(tab -> tab.getText().equals("Inventory"))
+                        .findFirst().orElseThrow();
+                tabs.getSelectionModel().select(inventory);
+                root.applyCss();
+                root.layout();
+                assertNotNull(root.lookup("#report-table-inventory-on-hand-valuation"));
+                panel.setExportFormatForTests(FinancialReportExportFormat.XLSX);
+                panel.exportReportToPathForTests(destination);
+                return null;
+            });
+            try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(Files.newInputStream(destination)))
+            {
+                assertNotNull(workbook.getSheet("Inventory"));
+                assertNotNull(workbook.getSheet("Expense Detail"));
+            }
         }
         finally
         {

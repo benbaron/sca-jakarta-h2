@@ -140,7 +140,7 @@ public final class SupplementalOpenItemReportBuilder
         return out.toString();
     }
 
-    private static ReportTableModel table(
+    static ReportTableModel table(
             ReportRequest request,
             SupplementalOpenItemQueryService.Result projection,
             List<SupplementalOpenItemQueryService.Row> rows)

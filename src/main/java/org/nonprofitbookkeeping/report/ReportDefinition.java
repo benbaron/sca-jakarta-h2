@@ -47,6 +47,9 @@ public enum ReportDefinition
             DateMode.RANGE,
             true,
             false),
+    WORKBOOK_TABLES(
+            "workbook-tables", "WorkbookTables", ReportSource.CORE,
+            null, DateMode.RANGE, false, false),
     TRANSACTIONS_LIST(
             "transactions-list",
             "TransactionsList (SCA workbook)",
@@ -64,6 +67,9 @@ public enum ReportDefinition
             DateMode.RANGE,
             true,
             true),
+    CHECKS_AND_TRANSFERS(
+            "checks-and-transfers", "Checks and Transfers", ReportSource.CORE,
+            null, DateMode.RANGE, false, false, DomainFilterMode.ACCOUNT),
     FUND_TRANSFERS(
             "fund-transfers",
             "FundTransfers (SCA workbook)",

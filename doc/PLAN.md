@@ -1,17 +1,50 @@
 ---
-plan_version: 591
+plan_version: 595
 active_phase: P27
-active_slice: P27-C41
+active_slice: P27-C42
 active_status: VERIFYING
-active_branch: codex/P27-C41-chart-csv-import
-active_pull_request: 472
-active_head: fde7ae0aeaef9873af4e2c6e80745e3f47ca609d
-next_action: "Verify GitHub CI and owner review for PR #472."
+active_branch: codex/P27-C42-exchequer-report-layouts
+active_pull_request: 473
+active_head: 79667d241954eb20e34d3880e0d220946a7aafe1
+next_action: "Review the Maven PR Tests results and complete desktop acceptance for PR #473."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C41 Simple Chart of Accounts CSV import
+### P27-C42 Approved Exchequer report layouts
+
+The owner approved the portrait Balance Statement and Income Statement and
+the landscape Checks and Transfers PDF layouts. Implement the three forms using
+typed report results, company and date scope, and existing accounting sources.
+The owner added WorkbookTables as a collection of independent schedules.
+Use the existing scoped ledger and operational projections. Preserve separate
+headings, dates and controls in preview, PDF and separate XLSX worksheets.
+Document source coverage for workbook-only classifications.
+Start from merged PR #472 on main `3b73c7c1`.
+
+Implemented in `ba3d874f`. Report Library has the two optional workbook
+statement layouts, the Checks and Transfers report, and a WorkbookTables
+index with 15 separately headed schedules. Each schedule has its own
+preview tab and XLSX worksheet. PDF starts each schedule on a fresh page.
+The index identifies workbook categories that still need source mappings.
+Report execution binds the company at panel creation so the queries in a
+single report retain their company scope. Updated the
+[Report Library guide](reporting/report-library.md#workbooktables-schedules)
+and Word manual.
+
+Thirty focused Java 17 tests passed under Xvfb, including both new Report
+Library preview/export paths, the company-scoped wiring guard, canonical
+totals, typed XLSX cells and independent PDF schedule boundaries. Reviewed
+the PDF and XLSX produced with synthetic data. Java 17 `mvn clean verify`
+passed on the final source with 1,464 tests reported, zero failures or errors,
+and 245 headless skips. The source-inspection guard now checks the
+company-bound service wiring. Native Windows acceptance remains pending.
+Published as [PR #473](https://github.com/benbaron/sca-jakarta-h2/pull/473)
+against main. GitHub queued
+[Maven PR Tests](https://github.com/benbaron/sca-jakarta-h2/actions/runs/50715498708)
+for opening head `79667d24`.
+
+### P27-C41 Simple Chart of Accounts CSV import — merged in #472
 
 Add the approved simple CSV format to the Chart of Accounts review wizard.
 Use the same company-scoped preview, editable proposals, and atomic commit as

@@ -4,6 +4,7 @@ import javafx.animation.PauseTransition;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
@@ -82,11 +83,12 @@ public class ReportLibraryPanel implements AppPanel
             ReportRequest.MAX_ROW_LIMIT,
             ReportRequest.DEFAULT_ROW_LIMIT,
             100);
+    private final CheckBox workbookLayout = new CheckBox("Workbook layout");
     private final ComboBox<FinancialReportExportFormat> exportFormat = new ComboBox<>();
     private final Map<FinancialReportExportFormat, FinancialReportExportAdapter> adapters =
             new EnumMap<>(FinancialReportExportFormat.class);
     private final CompanyUiPreferencesService preferencesService = UiServiceRegistry.companyUiPreferences();
-    private final String companyCode = activeCompanyCode();
+    private final String companyCode = UiServiceRegistry.activeCompanyCode();
     private final CompanyReportingDefaults reportingDefaults =
             preferencesService.loadReportingDefaults(companyCode);
     private final CompanyUiFormat companyFormat = new CompanyUiFormat(preferencesService.load(companyCode));
@@ -96,13 +98,7 @@ public class ReportLibraryPanel implements AppPanel
     private final AssetInventoryReportQueryService assetInventoryReportService =
             UiServiceRegistry.assetInventoryReports();
     private final ReportExecutionService executionService =
-            new ReportExecutionService(
-                    UiServiceRegistry.financialReports(),
-                    companyFormat,
-                    UiServiceRegistry.semanticAccountingReports(),
-                    assetInventoryReportService,
-                    UiServiceRegistry.supplementalOpenItems(),
-                    reportPresentationMetadata);
+            UiServiceRegistry.reportLibraryExecution(companyCode, companyFormat, reportPresentationMetadata);
     private final PauseTransition dividerSaveDelay = new PauseTransition(Duration.millis(350));
 
     private SplitPane workspaceSplit;
@@ -139,7 +135,14 @@ public class ReportLibraryPanel implements AppPanel
         exportFormat.getItems().setAll(FinancialReportExportFormat.values());
         exportFormat.getSelectionModel().select(reportingDefaults.defaultExportFormat());
         exportFormat.setPrefWidth(160);
-        HBox actions = new HBox(8, run, export, drillLedger, new Label("Export format:"), exportFormat);
+        workbookLayout.setId("reportLibraryWorkbookLayout");
+        setVisibleManaged(workbookLayout, false);
+        ControlHelp.tip(workbookLayout, "Preview the Exchequer form and use it when exporting PDF.");
+        workbookLayout.selectedProperty().addListener((obs, previous, current) -> {
+            if (currentResult != null) setPreview(currentResult);
+        });
+        var actions = new javafx.scene.layout.FlowPane(8, 6,
+                run, export, drillLedger, new Label("Export format:"), exportFormat, workbookLayout);
 
         var corePacket = new CorePacketExportAction(UiServiceRegistry::coreAccountingPacket,
                 packetStartDate::getValue, packetEndDate::getValue, status::setText,
@@ -435,7 +438,8 @@ public class ReportLibraryPanel implements AppPanel
                                 .map(account -> new ReportAccountOption(
                                         account.getId(),
                                         account.getCode() + " — " + account.getName()
-                                                + (account.isActive() ? "" : " (inactive)")))
+                                                + (account.isActive() ? "" : " (inactive)"),
+                                        org.nonprofitbookkeeping.model.AccountClassification.isBankLedgerAccount(account)))
                                 .toList(),
                         UiServiceRegistry.activityLookup().listAllActivities().stream()
                                 .map(event -> new AssetInventoryReportQueryService.FilterOption(event.id(),
@@ -456,6 +460,8 @@ public class ReportLibraryPanel implements AppPanel
 
     private void refreshParameterVisibility(ReportDefinition definition)
     {
+        setVisibleManaged(workbookLayout, definition == ReportDefinition.BALANCE_SHEET
+                || definition == ReportDefinition.INCOME_STATEMENT);
         boolean range = definition.dateMode() == ReportDefinition.DateMode.RANGE;
         setVisibleManaged(startLabel, range);
         setVisibleManaged(startDate, range);
@@ -502,10 +508,13 @@ public class ReportLibraryPanel implements AppPanel
         }
         else if (mode == ReportDefinition.DomainFilterMode.ACCOUNT)
         {
-            domainAccountLabel.setText("Account:");
-            domainAccount.setPromptText("All accounts");
-            domainAccount.getItems().add(new ReportAccountOption(null, "All accounts"));
-            domainAccount.getItems().addAll(reportAccounts);
+            boolean bankOnly = reportList.getSelectionModel().getSelectedItem() == ReportDefinition.CHECKS_AND_TRANSFERS;
+            String all = bankOnly ? "All bank accounts" : "All accounts";
+            domainAccountLabel.setText(bankOnly ? "Bank account:" : "Account:");
+            domainAccount.setPromptText(all);
+            domainAccount.getItems().add(new ReportAccountOption(null, all));
+            domainAccount.getItems().addAll(bankOnly ? reportAccounts.stream().filter(ReportAccountOption::bank).toList()
+                    : reportAccounts);
             domainAccount.getSelectionModel().selectFirst();
         }
         else if (mode == ReportDefinition.DomainFilterMode.FIXED_ASSET)
@@ -653,6 +662,11 @@ public class ReportLibraryPanel implements AppPanel
 
     private void setPreview(ReportResult result)
     {
+        if (usesWorkbookForm(result))
+        {
+            previewHost.setCenter(new FormattedReportFxRenderer(companyFormat).render(result.form()));
+            return;
+        }
         if (result.semantic())
         {
             previewHost.setCenter(new SemanticReportFxRenderer(companyFormat).render(
@@ -675,6 +689,12 @@ public class ReportLibraryPanel implements AppPanel
             preview.setText(result.text());
             previewHost.setCenter(preview);
         }
+    }
+
+    private boolean usesWorkbookForm(ReportResult result)
+    {
+        return result.form() != null && (result.request().definition() == ReportDefinition.CHECKS_AND_TRANSFERS
+                || result.form().separateSections() || workbookLayout.isSelected());
     }
 
     private void drillToJournal()
@@ -793,10 +813,22 @@ public class ReportLibraryPanel implements AppPanel
             case TEXT -> Files.writeString(path, result.text(), StandardCharsets.UTF_8);
             case CSV -> Files.writeString(path, result.csv(), StandardCharsets.UTF_8);
             case PDF, XLSX -> {
+                if (format == FinancialReportExportFormat.PDF && usesWorkbookForm(result))
+                {
+                    Files.write(path, new org.nonprofitbookkeeping.service.ExchequerPdfFormRenderer(companyFormat)
+                            .render(result.form()));
+                    return;
+                }
                 FinancialReportExportAdapter adapter = adapters.get(format);
                 if (adapter == null)
                 {
                     throw new IllegalStateException("No export adapter configured for format: " + format);
+                }
+                if (adapter instanceof PoiXlsxFinancialReportAdapter xlsx
+                        && result.form() != null && result.form().separateSections())
+                {
+                    Files.write(path, xlsx.render(result.form()));
+                    return;
                 }
                 Files.write(path, adapter.render(
                         result.request().definition().displayName(),
@@ -831,15 +863,6 @@ public class ReportLibraryPanel implements AppPanel
         }
     }
 
-    private static String activeCompanyCode()
-    {
-        String company = MainWindow.sharedSessionState().multiCompany().activeCompanyCode();
-        String value = company == null || company.isBlank()
-                ? "DEFAULT"
-                : company.trim().toUpperCase(Locale.ROOT);
-        return value.replaceAll("[^A-Z0-9_-]", "_");
-    }
-
     static String buildReportExportFileName(
             String reportName,
             LocalDate date,
@@ -871,8 +894,13 @@ public class ReportLibraryPanel implements AppPanel
         }
     }
 
-    private record ReportAccountOption(Long id, String label)
+    private record ReportAccountOption(Long id, String label, boolean bank)
     {
+        private ReportAccountOption(Long id, String label)
+        {
+            this(id, label, false);
+        }
+
         private ReportAccountOption
         {
             if (id != null && id <= 0)

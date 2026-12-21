@@ -14,6 +14,7 @@ import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import org.nonprofitbookkeeping.report.ReportForm;
 import org.nonprofitbookkeeping.report.ReportTableModel;
 import org.nonprofitbookkeeping.service.FinancialReportDisplayFormat;
 
@@ -56,20 +57,7 @@ final class FormattedReportFxRenderer
         subtitle.setWrapText(true);
         subtitle.setTooltip(model.subtitle().isBlank() ? null : new Tooltip(model.subtitle()));
 
-        TableView<ReportTableModel.Row> table = new TableView<>();
-        table.setId("report-table-" + model.id());
-        table.getStyleClass().add("formatted-report-table");
-        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
-        table.setFixedCellSize(-1.0);
-        table.setPlaceholder(new Label("No rows for the selected report parameters."));
-        table.setRowFactory(ignored -> styledRow());
-
-        for (ReportTableModel.Column column : model.columns())
-        {
-            table.getColumns().add(tableColumn(column));
-        }
-        table.getItems().setAll(model.rows());
-
+        TableView<ReportTableModel.Row> table = createTable(model);
         VBox.setVgrow(table, Priority.ALWAYS);
         if (!model.headerLines().isEmpty())
         {
@@ -109,6 +97,67 @@ final class FormattedReportFxRenderer
             root.getChildren().addAll(title, subtitle, table);
         }
         return root;
+    }
+
+    Node render(ReportForm form)
+    {
+        if (form.separateSections())
+        {
+            var tabs = new WorkPaneTabs("reportLibraryWorkbookSchedules");
+            for (var schedule : form.sections())
+            {
+                var header = new ReportTableModel.HeaderLine(form.company(), form.scope(),
+                        ReportTableModel.HeaderStyle.SECONDARY);
+                tabs.addPane(schedule.title(), render(new ReportTableModel(schedule.id(), schedule.title(),
+                        schedule.subtitle(), List.of(header), schedule.columns(), schedule.rows())));
+            }
+            PanelViewport.prepare(tabs);
+            return tabs;
+        }
+        VBox content = new VBox(8, wrapped(form.company()), wrapped(form.title()), wrapped(form.scope()));
+        content.setPadding(new Insets(12));
+        content.setId("reportLibraryWorkbookForm");
+        content.getStyleClass().add("formatted-report-preview");
+        content.getChildren().get(1).getStyleClass().addAll("panel-title", "workbook-report-title");
+        if (!form.currency().isBlank()) content.getChildren().add(wrapped(form.currency()));
+        for (var section : form.sections())
+        {
+            Label title = wrapped(section.title());
+            title.getStyleClass().add("panel-title");
+            var table = createTable(section);
+            table.setPrefHeight(Math.min(420, 37 + section.rows().size() * 27));
+            table.setMinHeight(86);
+            content.getChildren().addAll(title, table);
+        }
+        form.notes().forEach(note -> content.getChildren().add(wrapped(note)));
+        if (form.printableSignOff()) content.getChildren().add(wrapped("The printed form includes blank sign-off lines."));
+        return PanelViewport.section(content);
+    }
+
+    private static Label wrapped(String text)
+    {
+        Label label = new Label(text);
+        label.setWrapText(true);
+        return label;
+    }
+
+    private TableView<ReportTableModel.Row> createTable(ReportTableModel model)
+    {
+        TableView<ReportTableModel.Row> table = new TableView<>();
+        table.setId("report-table-" + model.id());
+        table.getStyleClass().add("formatted-report-table");
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        table.setFixedCellSize(-1.0);
+        table.setPlaceholder(new Label("No rows for the selected report parameters."));
+        table.setRowFactory(ignored -> styledRow());
+
+        for (ReportTableModel.Column column : model.columns())
+        {
+            table.getColumns().add(tableColumn(column));
+        }
+        table.getItems().setAll(model.rows());
+
+        return table;
     }
 
     private static Long selectedTransaction(TableView<ReportTableModel.Row> table)

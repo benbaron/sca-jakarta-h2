@@ -36,13 +36,13 @@ P16-S6 aligns the default Report Library date request with fiscal authority. Whe
 - Trial Balance, Fixed Asset Register, Inventory On Hand & Valuation, Accounts Receivable, Accounts Payable, Prepaid Expenses, Deferred Revenue, Other Assets, and Other Liabilities use an as-of date.
 - Balance Sheet uses a comparative range: the beginning column is the day before the selected start and
   the ending column is the selected end date. Income Statement uses the same selected range.
-- General Ledger Detail, Income Statement, Workbook Summary, Transactions List, Bank Account Activity, Fund Transfers, Fixed Asset Depreciation History & Schedule, and Inventory Movement History use a date range.
+- General Ledger Detail, Income Statement, Workbook Summary, WorkbookTables, Transactions List, Bank Account Activity, Checks and Transfers, Fund Transfers, Fixed Asset Depreciation History & Schedule, and Inventory Movement History use a date range.
 - Fund filtering is available where the underlying report has a meaningful single-fund projection.
 - General Ledger and semantic ledger-list reports expose a maximum row count from 1 through 5000.
 - General Ledger Detail and Transactions List expose one active-company posting-account selector. The
   default is **All accounts**; choosing a specific active or inactive historical account retains its
   persisted ID and applies the same predicate to preview and export.
-- Fund Transfers intentionally uses all funds because comparison between funds is the subject of the report.
+- Fund Transfers, Checks and Transfers, and WorkbookTables use all funds so their company-wide schedules stay comparable.
 - The four asset/inventory reports expose optional control-account, asset/item, and current/as-of status filters. The UI choices are loaded from the active company only.
 
 ## Fixed-asset and inventory predicates
@@ -210,3 +210,69 @@ Accounts Receivable, Accounts Payable, Prepaid Expenses, Deferred Revenue, Other
 Filtered TEXT, CSV, and table output retains the opening Fund/Event and states that control-account reconciliation remains company-wide. This avoids presenting a partial dimension as a complete ledger tie-out when opening and settlement dimensions differ. Row limits apply after the item filter; filters never change canonical lifecycle or accounting facts. See [P26-S3](../P26-S3-event-fund-budgeting.md).
 
 P27-S4D3 contra-account correction: Balance Sheet signs follow the section’s accounting type: debit-positive Assets and credit-positive Liabilities/Equity. Opposite-normal-balance contra accounts reduce their section (for example accumulated depreciation reduces Assets). Trial Balance and General Ledger retain their existing natural debit/credit presentation. The [integrated portability gate](../P27-S4D3-integrated-portability.md) compares the same dated results before/after remapping and recovery.
+
+## Exchequer workbook layouts
+
+Select **Balance Sheet** or **Income Statement**, then enable **Workbook
+layout**. The option changes the preview and PDF export. TEXT, CSV, and XLSX
+continue to use the standard financial report output. The printed statements
+use Letter pages, normally portrait, with distinct tables for their sections.
+An Income Statement with additional expense allocation columns uses landscape.
+PDF tables repeat section and column headings across page breaks. Printed
+statements include optional blank sign-off lines.
+
+The Balance form uses the selected range for its beginning, ending, and change
+columns. It shows the existing cash-classified accounts, Assets, Liabilities,
+Net Worth, and the cross-statement check. The Income form shows Gross, Cost /
+Refunds, Net, expense allocation columns from the chart, and the same
+cross-statement difference. The amounts come from the core report model.
+Workbook-only classifications, including interest-bearing cash and inventory
+cost detail, require source data and are outside this layout slice.
+
+**Checks and Transfers** is a separate report. Select an inclusive reporting
+range and optionally a bank ledger account. **Outstanding at the report date**
+can contain prior-period payments. **Checks written and transfers sent during
+the reporting period** can contain payments that also appear in Outstanding.
+Both sections display their own total. The sent total excludes payments
+reversed through the cutoff. If an issue date is absent, the Journal date is
+shown. A payment can qualify when its outgoing bank allocations carry a
+structured CHECK or EFT method and a reference. Allocations with the same
+transaction, bank account, method, reference, and issue date roll up to one
+instrument. Incomplete classification or inconsistent clearing appears under
+review and is excluded from the totals. The report uses stored dated clearing
+facts and dated reversals, with the report end date as cutoff. The Bank Account
+Activity report remains available for a broader view of bank ledger movement.
+
+### WorkbookTables schedules
+
+Choose **WorkbookTables** in Report Library, set the start and end dates, then
+choose **Run**. The **Schedules** tab lists each form and its source. The forms
+that sit side by side in the original worksheet appear in separate preview tabs.
+PDF starts each schedule on a fresh landscape Letter page and repeats table
+headers on continuations. XLSX gives each schedule a named worksheet with
+dates and amounts in typed cells. CSV uses one row per populated field, with
+the schedule, source basis, and row number identifying that field. Export
+includes all schedules regardless of the preview tab.
+
+The report covers all funds in the selected company. Receivables, prepayments,
+other assets, deferred revenue, payables, and other liabilities use the
+end-date supplemental projections, with open amounts, ledger controls and
+unmatched allocations. Inventory and fixed assets show end-date valuations.
+Depreciation, inventory movements, property custody, NMR movements, and
+transfers between funds use the reporting range. Data capacity limits in the
+underlying supporting reports are called out at the affected schedule.
+
+Income Detail and Expense Detail use the active posting accounts, with posted
+amounts, account subtotals and recorded budget category, fund, event, and
+Journal split references. The Schedules tab identifies remaining workbook
+classifications. These include itemized gross receipts, refunds and transaction
+fees, cost of sales, recipient FEIN detail and internal/external branch
+transfers. In-company fund transfers have their own schedule. Report activity
+and controls come from the existing accounting projections.
+
+For desktop acceptance, run WorkbookTables at laptop width, use the tab
+overflow control to open the last schedule, and scroll a wide schedule in
+both directions. Compare an income subtotal against Income Statement for the
+same company and dates, and a supplemental control against its individual
+Report Library entry. Open the PDF and XLSX and confirm the same forms and
+scope appear on separate pages and worksheets.

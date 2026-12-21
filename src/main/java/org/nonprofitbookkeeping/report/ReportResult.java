@@ -15,8 +15,20 @@ public record ReportResult(
         String csv,
         JsonNode semanticTemplate,
         SemanticReportValueSet semanticValues,
-        ReportTableModel tableModel)
+        ReportTableModel tableModel,
+        ReportForm form)
 {
+    public ReportResult(ReportRequest request, String text, String csv, JsonNode semanticTemplate,
+            SemanticReportValueSet semanticValues, ReportTableModel tableModel)
+    {
+        this(request, text, csv, semanticTemplate, semanticValues, tableModel, null);
+    }
+
+    public ReportResult withForm(ReportForm reportForm)
+    {
+        return new ReportResult(request, text, csv, semanticTemplate, semanticValues, tableModel, reportForm);
+    }
+
     public ReportResult(
             ReportRequest request,
             String text,
