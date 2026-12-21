@@ -27,6 +27,15 @@ final class SemanticReportTableModelBuilder
             SemanticReportValueSet values,
             FinancialReportDisplayFormat displayFormat)
     {
+        return build(template, values, displayFormat, false);
+    }
+
+    static ReportTableModel build(
+            JsonNode template,
+            SemanticReportValueSet values,
+            FinancialReportDisplayFormat displayFormat,
+            boolean preserveValues)
+    {
         FinancialReportDisplayFormat format = displayFormat == null
                 ? FinancialReportDisplayFormat.plain()
                 : displayFormat;
@@ -37,7 +46,7 @@ final class SemanticReportTableModelBuilder
         String title = template.path("title").asText(templateId);
         String subtitle = template.path("subtitle").asText("");
         return "tableReport".equals(template.path("type").asText("sectionReport"))
-                ? tableReport(id, title, subtitle, template, values, format)
+                ? tableReport(id, title, subtitle, template, values, format, preserveValues)
                 : sectionReport(id, title, subtitle, template, values, format);
     }
 
@@ -47,7 +56,8 @@ final class SemanticReportTableModelBuilder
             String subtitle,
             JsonNode template,
             SemanticReportValueSet values,
-            FinancialReportDisplayFormat displayFormat)
+            FinancialReportDisplayFormat displayFormat,
+            boolean preserveValues)
     {
         List<ReportTableModel.Column> columns = new ArrayList<>();
         JsonNode definitions = template.path("columns");
@@ -73,10 +83,9 @@ final class SemanticReportTableModelBuilder
             for (JsonNode definition : definitions)
             {
                 String field = definition.path("field").asText();
-                row.put(field, format(
-                        source.get(field),
-                        definition.path("format").asText("text"),
-                        displayFormat));
+                Object value = source.get(field);
+                row.put(field, preserveValues ? value : format(value,
+                        definition.path("format").asText("text"), displayFormat));
             }
             rows.add(new ReportTableModel.Row(ReportTableModel.RowStyle.DETAIL, row));
         }

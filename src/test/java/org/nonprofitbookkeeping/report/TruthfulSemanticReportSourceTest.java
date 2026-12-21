@@ -36,9 +36,9 @@ class TruthfulSemanticReportSourceTest
         String execution = source(
                 "src/main/java/org/nonprofitbookkeeping/report/ReportExecutionService.java");
 
-        assertTrue(registry.contains("new SemanticAccountingReportQueryService("));
-        assertTrue(registry.contains("UiServiceRegistry::activeCompanyCode"));
-        assertTrue(panel.contains("UiServiceRegistry.semanticAccountingReports()"));
+        assertTrue(registry.contains("new SemanticAccountingReportQueryService(jpa, () -> company)"));
+        assertTrue(panel.contains("companyCode = UiServiceRegistry.activeCompanyCode()"));
+        assertTrue(panel.contains("UiServiceRegistry.reportLibraryExecution(companyCode,"));
         assertTrue(workbook.contains("requireSemanticQueries().bankAccountActivity("));
         assertTrue(workbook.contains("requireSemanticQueries().postedFundTransfers("));
         assertTrue(workbook.contains("ReportDomainFilter.AccountSelection"));

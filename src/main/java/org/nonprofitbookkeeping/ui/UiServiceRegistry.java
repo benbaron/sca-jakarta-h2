@@ -22,6 +22,8 @@ import org.nonprofitbookkeeping.repository.PeriodCloseRunRepository;
 import org.nonprofitbookkeeping.repository.ReconciliationRunRepository;
 import org.nonprofitbookkeeping.report.SemanticAccountingReportQueryService;
 import org.nonprofitbookkeeping.report.AssetInventoryReportQueryService;
+import org.nonprofitbookkeeping.report.ReportExecutionService;
+import org.nonprofitbookkeeping.report.ReportPresentationMetadata;
 import org.nonprofitbookkeeping.service.AccountAdminService;
 import org.nonprofitbookkeeping.service.ChartAdminService;
 import org.nonprofitbookkeeping.service.AccountLookupService;
@@ -49,6 +51,7 @@ import org.nonprofitbookkeeping.service.DatabaseAdministrationService;
 import org.nonprofitbookkeeping.service.DiagnosticsQueryService;
 import org.nonprofitbookkeeping.service.EventAccountingQueryService;
 import org.nonprofitbookkeeping.service.FinancialReportService;
+import org.nonprofitbookkeeping.service.FinancialReportDisplayFormat;
 import org.nonprofitbookkeeping.service.FixedAssetService;
 import org.nonprofitbookkeeping.service.FundAdminService;
 import org.nonprofitbookkeeping.service.FundBalanceService;
@@ -259,6 +262,17 @@ public final class UiServiceRegistry
     }
     public static SampleCompanyService sampleCompany() { return services().sampleCompany(); }
     public static FinancialReportService financialReports() { return services().financialReports(); }
+
+    static ReportExecutionService reportLibraryExecution(
+            String company, FinancialReportDisplayFormat format, ReportPresentationMetadata metadata)
+    {
+        var jpa = services().jpa();
+        return new ReportExecutionService(new FinancialReportService(jpa, () -> company), format,
+                new SemanticAccountingReportQueryService(jpa, () -> company),
+                new AssetInventoryReportQueryService(jpa, () -> company),
+                new SupplementalOpenItemQueryService(jpa, () -> company), metadata);
+    }
+
     public static org.nonprofitbookkeeping.service.CoreAccountingPacketService coreAccountingPacket()
     {
         Path database = DatabaseLocationService.resolveDatabasePath(
@@ -471,7 +485,7 @@ public final class UiServiceRegistry
                 new AuditHistoryService(jpa, UiServiceRegistry::activeCompanyCode));
     }
 
-    private static String activeCompanyCode()
+    static String activeCompanyCode()
     {
         String company = MainWindow.sharedSessionState().multiCompany().activeCompanyCode();
         return company == null || company.isBlank() ? "DEFAULT" : company.trim();

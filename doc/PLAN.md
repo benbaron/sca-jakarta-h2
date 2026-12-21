@@ -1,17 +1,28 @@
 ---
-plan_version: 591
+plan_version: 593
 active_phase: P27
-active_slice: P27-C41
-active_status: VERIFYING
-active_branch: codex/P27-C41-chart-csv-import
-active_pull_request: 472
-active_head: fde7ae0aeaef9873af4e2c6e80745e3f47ca609d
-next_action: "Verify GitHub CI and owner review for PR #472."
+active_slice: P27-C42
+active_status: IN_PROGRESS
+active_branch: codex/P27-C42-exchequer-report-layouts
+active_pull_request: null
+active_head: null
+next_action: "Implement and verify the approved Exchequer layouts and the WorkbookTables schedules in Report Library."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C41 Simple Chart of Accounts CSV import
+### P27-C42 Approved Exchequer report layouts
+
+The owner approved the portrait Balance Statement and Income Statement and
+the landscape Checks and Transfers PDF layouts. Implement the three forms using
+typed report results, company and date scope, and existing accounting sources.
+The owner added WorkbookTables as a collection of independent schedules.
+Use the existing scoped ledger and operational projections. Preserve separate
+headings, dates and controls in preview, PDF and separate XLSX worksheets.
+Document source coverage for workbook-only classifications.
+Start from merged PR #472 on main `3b73c7c1`.
+
+### P27-C41 Simple Chart of Accounts CSV import — merged in #472
 
 Add the approved simple CSV format to the Chart of Accounts review wizard.
 Use the same company-scoped preview, editable proposals, and atomic commit as
