@@ -1,12 +1,12 @@
 ---
-plan_version: 594
+plan_version: 595
 active_phase: P27
 active_slice: P27-C42
 active_status: VERIFYING
 active_branch: codex/P27-C42-exchequer-report-layouts
-active_pull_request: null
-active_head: ba3d874fd7a2edbe313a6fe52fae84e98368e83c
-next_action: "Review the sample exports and publish the local branch when authorized for PR and CI validation."
+active_pull_request: 473
+active_head: 79667d241954eb20e34d3880e0d220946a7aafe1
+next_action: "Review the Maven PR Tests results and complete desktop acceptance for PR #473."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -39,7 +39,10 @@ the PDF and XLSX produced with synthetic data. Java 17 `mvn clean verify`
 passed on the final source with 1,464 tests reported, zero failures or errors,
 and 245 headless skips. The source-inspection guard now checks the
 company-bound service wiring. Native Windows acceptance remains pending.
-The branch is local.
+Published as [PR #473](https://github.com/benbaron/sca-jakarta-h2/pull/473)
+against main. GitHub queued
+[Maven PR Tests](https://github.com/benbaron/sca-jakarta-h2/actions/runs/50715498708)
+for opening head `79667d24`.
 
 ### P27-C41 Simple Chart of Accounts CSV import — merged in #472
 
