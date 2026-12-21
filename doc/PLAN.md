@@ -1,12 +1,12 @@
 ---
-plan_version: 593
+plan_version: 594
 active_phase: P27
 active_slice: P27-C42
-active_status: IN_PROGRESS
+active_status: VERIFYING
 active_branch: codex/P27-C42-exchequer-report-layouts
 active_pull_request: null
-active_head: null
-next_action: "Implement and verify the approved Exchequer layouts and the WorkbookTables schedules in Report Library."
+active_head: ba3d874fd7a2edbe313a6fe52fae84e98368e83c
+next_action: "Review the sample exports and publish the local branch when authorized for PR and CI validation."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -21,6 +21,25 @@ Use the existing scoped ledger and operational projections. Preserve separate
 headings, dates and controls in preview, PDF and separate XLSX worksheets.
 Document source coverage for workbook-only classifications.
 Start from merged PR #472 on main `3b73c7c1`.
+
+Implemented in `ba3d874f`. Report Library has the two optional workbook
+statement layouts, the Checks and Transfers report, and a WorkbookTables
+index with 15 separately headed schedules. Each schedule has its own
+preview tab and XLSX worksheet. PDF starts each schedule on a fresh page.
+The index identifies workbook categories that still need source mappings.
+Report execution binds the company at panel creation so the queries in a
+single report retain their company scope. Updated the
+[Report Library guide](reporting/report-library.md#workbooktables-schedules)
+and Word manual.
+
+Thirty focused Java 17 tests passed under Xvfb, including both new Report
+Library preview/export paths, the company-scoped wiring guard, canonical
+totals, typed XLSX cells and independent PDF schedule boundaries. Reviewed
+the PDF and XLSX produced with synthetic data. Java 17 `mvn clean verify`
+passed on the final source with 1,464 tests reported, zero failures or errors,
+and 245 headless skips. The source-inspection guard now checks the
+company-bound service wiring. Native Windows acceptance remains pending.
+The branch is local.
 
 ### P27-C41 Simple Chart of Accounts CSV import — merged in #472
 
