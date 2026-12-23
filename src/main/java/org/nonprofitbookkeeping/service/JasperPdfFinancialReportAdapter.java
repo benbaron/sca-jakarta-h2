@@ -159,13 +159,16 @@ public class JasperPdfFinancialReportAdapter implements FinancialReportExportAda
         int y = 0;
         for (ReportTableModel.HeaderLine line : model.headerLines())
         {
-            int leftWidth = (int) Math.round(contentWidth * 0.66);
+            int leftWidth = line.right().isBlank() ? contentWidth : (int) Math.round(contentWidth * 0.66);
             int rightWidth = contentWidth - leftWidth;
             boolean primary = line.style() == ReportTableModel.HeaderStyle.PRIMARY;
             appendStaticText(xml, 0, y, leftWidth, 26, line.left(),
                     primary ? 10 : 9, primary, "Left", null);
-            appendStaticText(xml, leftWidth, y, rightWidth, 26, line.right(),
-                    primary ? 10 : 9, primary, "Right", null);
+            if (rightWidth > 0)
+            {
+                appendStaticText(xml, leftWidth, y, rightWidth, 26, line.right(),
+                        primary ? 10 : 9, primary, "Right", null);
+            }
             y += 28;
         }
         appendStaticText(xml, 0, y, contentWidth, 32, model.title(), 14, true, "Left", null);

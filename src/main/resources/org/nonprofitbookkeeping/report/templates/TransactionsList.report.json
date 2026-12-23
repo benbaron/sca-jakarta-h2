@@ -2,7 +2,7 @@
   "schemaVersion": "npbk-semantic-report-1",
   "templateId": "TransactionsList",
   "sourceSheet": "TransactionsList",
-  "title": "TransactionsList - SCA Workbook Modeled Transaction Listing",
+  "title": "Transactions List",
   "subtitle": "Transaction listing backed by live ledger detail.",
   "type": "tableReport",
   "tableKey": "transactionsList.rows",

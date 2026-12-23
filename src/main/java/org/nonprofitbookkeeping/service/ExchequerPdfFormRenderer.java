@@ -84,9 +84,12 @@ public final class ExchequerPdfFormRenderer
 
     private static void heading(Document document, ReportForm form) throws DocumentException
     {
-        paragraph(document, form.company(), 11, true, 8);
+        for (var line : form.heading().lines())
+        {
+            boolean primary = line.style() == ReportTableModel.HeaderStyle.PRIMARY;
+            paragraph(document, line.text(), primary ? 11 : 9, primary, 4);
+        }
         paragraph(document, form.title(), 23, true, 7);
-        paragraph(document, form.scope() + (form.currency().isBlank() ? "" : "  •  " + form.currency()), 9, false, 8);
     }
 
     private PdfPTable table(ReportTableModel section, boolean compact) throws DocumentException

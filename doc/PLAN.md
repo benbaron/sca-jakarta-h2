@@ -1,17 +1,42 @@
 ---
-plan_version: 595
+plan_version: 598
 active_phase: P27
-active_slice: P27-C42
+active_slice: P27-C43
 active_status: VERIFYING
-active_branch: codex/P27-C42-exchequer-report-layouts
-active_pull_request: 473
-active_head: 79667d241954eb20e34d3880e0d220946a7aafe1
-next_action: "Review the Maven PR Tests results and complete desktop acceptance for PR #473."
+active_branch: codex/P27-C43-report-headers
+active_pull_request: 474
+active_head: f7bc2de4c46663c614dc69a9b366d3d207181791
+next_action: "Review Maven PR Tests and native Windows output for PR #474."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C42 Approved Exchequer report layouts
+### P27-C43 Report headers and company-neutral labels
+
+Start from current main `e939416e` after PR #473. Audit every Report
+Library definition and its preview and export paths. Use a common company
+heading, report scope and optional editable lines. Remove fixed organization
+branding from catalog and template titles. Preserve CSV data contracts.
+
+Implemented in `3973293b`. Report Library Parameters accepts a company
+heading and optional caption lines with the dates and filters. The active
+company owns the query scope. Preview, PDF, text and Excel use the same
+validated heading parameters. WorkbookTables repeats the heading for each
+schedule. Report IDs, date predicates and CSV contracts are unchanged.
+The [Report Library guide](reporting/report-library.md#report-headings)
+and Word manual describe the controls and export behavior.
+
+The report regression pass ran 71 tests under Xvfb. The final focused pass
+ran 24 tests without skips, failures or errors, including all 25 catalog
+entries and the JavaFX preview/PDF/Excel/CSV workflow. Java 17
+`mvn clean verify` passed with 1,466 tests reported, no failures or errors,
+and 245 headless skips. Native Windows visual acceptance remains pending.
+Published as [PR #474](https://github.com/benbaron/sca-jakarta-h2/pull/474).
+GitHub queued [Maven PR Tests](https://github.com/benbaron/sca-jakarta-h2/actions/runs/51238651806)
+for opening head `f7bc2de4`. For desktop review, enter a company heading and two captions,
+run a statement and WorkbookTables, and compare the preview with PDF and Excel.
+
+### P27-C42 Approved Exchequer report layouts — merged in #473
 
 The owner approved the portrait Balance Statement and Income Statement and
 the landscape Checks and Transfers PDF layouts. Implement the three forms using

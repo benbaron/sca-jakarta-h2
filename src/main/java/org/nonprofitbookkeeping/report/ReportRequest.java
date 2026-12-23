@@ -10,7 +10,8 @@ public record ReportRequest(
         LocalDate endDate,
         ReportFundOption fund,
         int rowLimit,
-        ReportDomainFilter domainFilter)
+        ReportDomainFilter domainFilter,
+        ReportHeaderOptions headerOptions)
 {
     public static final int DEFAULT_ROW_LIMIT = 400;
     public static final int MAX_ROW_LIMIT = 5000;
@@ -25,12 +26,19 @@ public record ReportRequest(
         this(definition, startDate, endDate, fund, rowLimit, ReportDomainFilter.NONE);
     }
 
+    public ReportRequest(ReportDefinition definition, LocalDate startDate, LocalDate endDate,
+            ReportFundOption fund, int rowLimit, ReportDomainFilter domainFilter)
+    {
+        this(definition, startDate, endDate, fund, rowLimit, domainFilter, ReportHeaderOptions.DEFAULT);
+    }
+
     public ReportRequest
     {
         definition = Objects.requireNonNull(definition, "definition");
         endDate = Objects.requireNonNull(endDate, "endDate");
         fund = fund == null ? ReportFundOption.ALL_FUNDS : fund;
         domainFilter = normalizeDomainFilter(definition, domainFilter);
+        headerOptions = headerOptions == null ? ReportHeaderOptions.DEFAULT : headerOptions;
 
         if (definition.dateMode() == ReportDefinition.DateMode.AS_OF)
         {
@@ -81,13 +89,18 @@ public record ReportRequest(
 
     public String contextSummary(java.util.function.Function<LocalDate, String> formatDate)
     {
+        return definition.displayName() + " | " + reportingScope(formatDate);
+    }
+
+    public String reportingScope(java.util.function.Function<LocalDate, String> formatDate)
+    {
         String dates = definition.dateMode() == ReportDefinition.DateMode.AS_OF
-                ? "as of " + formatDate.apply(endDate)
+                ? "As of " + formatDate.apply(endDate)
                 : formatDate.apply(startDate) + " through " + formatDate.apply(endDate);
         String fundText = fund.allFunds() ? "all funds" : fund.displayLabel();
         String rows = definition.supportsRowLimit() ? ", max " + rowLimit + " rows" : "";
         String domain = domainFilter.summary().isBlank() ? "" : " | " + domainFilter.summary();
-        return definition.displayName() + " | " + dates + " | " + fundText + domain + rows;
+        return dates + " | " + fundText + domain + rows;
     }
 
     private static ReportDomainFilter normalizeDomainFilter(
