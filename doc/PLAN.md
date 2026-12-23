@@ -1,12 +1,12 @@
 ---
-plan_version: 596
+plan_version: 597
 active_phase: P27
 active_slice: P27-C43
-active_status: IN_PROGRESS
+active_status: VERIFYING
 active_branch: codex/P27-C43-report-headers
 active_pull_request: null
-active_head: null
-next_action: "Standardize company, period and optional header lines throughout Report Library."
+active_head: 3973293b385e9824db36c8b6ed836ce90eb9d4df
+next_action: "Open the report headings PR when authorized, confirm CI, and review native Windows output."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -17,6 +17,22 @@ Start from current main `e939416e` after PR #473. Audit every Report
 Library definition and its preview and export paths. Use a common company
 heading, report scope and optional editable lines. Remove fixed organization
 branding from catalog and template titles. Preserve CSV data contracts.
+
+Implemented in `3973293b`. Report Library Parameters accepts a company
+heading and optional caption lines with the dates and filters. The active
+company owns the query scope. Preview, PDF, text and Excel use the same
+validated heading parameters. WorkbookTables repeats the heading for each
+schedule. Report IDs, date predicates and CSV contracts are unchanged.
+The [Report Library guide](reporting/report-library.md#report-headings)
+and Word manual describe the controls and export behavior.
+
+The report regression pass ran 71 tests under Xvfb. The final focused pass
+ran 24 tests without skips, failures or errors, including all 25 catalog
+entries and the JavaFX preview/PDF/Excel/CSV workflow. Java 17
+`mvn clean verify` passed with 1,466 tests reported, no failures or errors,
+and 245 headless skips. Native Windows visual acceptance and publication
+remain pending. For desktop review, enter a company heading and two captions,
+run a statement and WorkbookTables, and compare the preview with PDF and Excel.
 
 ### P27-C42 Approved Exchequer report layouts — merged in #473
 
