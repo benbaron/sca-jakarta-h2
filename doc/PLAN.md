@@ -1,12 +1,12 @@
 ---
-plan_version: 597
+plan_version: 598
 active_phase: P27
 active_slice: P27-C43
 active_status: VERIFYING
 active_branch: codex/P27-C43-report-headers
-active_pull_request: null
-active_head: 3973293b385e9824db36c8b6ed836ce90eb9d4df
-next_action: "Open the report headings PR when authorized, confirm CI, and review native Windows output."
+active_pull_request: 474
+active_head: f7bc2de4c46663c614dc69a9b366d3d207181791
+next_action: "Review Maven PR Tests and native Windows output for PR #474."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -30,8 +30,10 @@ The report regression pass ran 71 tests under Xvfb. The final focused pass
 ran 24 tests without skips, failures or errors, including all 25 catalog
 entries and the JavaFX preview/PDF/Excel/CSV workflow. Java 17
 `mvn clean verify` passed with 1,466 tests reported, no failures or errors,
-and 245 headless skips. Native Windows visual acceptance and publication
-remain pending. For desktop review, enter a company heading and two captions,
+and 245 headless skips. Native Windows visual acceptance remains pending.
+Published as [PR #474](https://github.com/benbaron/sca-jakarta-h2/pull/474).
+GitHub queued [Maven PR Tests](https://github.com/benbaron/sca-jakarta-h2/actions/runs/51238651806)
+for opening head `f7bc2de4`. For desktop review, enter a company heading and two captions,
 run a statement and WorkbookTables, and compare the preview with PDF and Excel.
 
 ### P27-C42 Approved Exchequer report layouts — merged in #473
