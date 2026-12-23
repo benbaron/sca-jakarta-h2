@@ -80,15 +80,13 @@ public final class ReportExecutionService
     public ReportResult execute(ReportRequest request)
     {
         Objects.requireNonNull(request, "request");
-        if (request.definition().source() == ReportDefinition.ReportSource.SEMANTIC)
+        ReportResult result = switch (request.definition().source())
         {
-            return executeSemantic(request);
-        }
-        if (request.definition().source() == ReportDefinition.ReportSource.SUPPLEMENTAL)
-        {
-            return executeSupplemental(request);
-        }
-        return executeCore(request);
+            case SEMANTIC -> executeSemantic(request);
+            case SUPPLEMENTAL -> executeSupplemental(request);
+            case CORE -> executeCore(request);
+        };
+        return result.withHeading(ReportHeading.resolve(request, presentationMetadata, displayFormat), displayFormat);
     }
 
     private ReportResult executeCore(ReportRequest request)

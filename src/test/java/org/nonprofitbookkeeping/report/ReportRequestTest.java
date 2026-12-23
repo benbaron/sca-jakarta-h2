@@ -14,6 +14,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ReportRequestTest
 {
     @Test
+    void headerParametersAreImmutableAndPartOfReportIdentity()
+    {
+        var start = LocalDate.of(2026, 1, 1);
+        var end = LocalDate.of(2026, 3, 31);
+        var defaults = new ReportRequest(ReportDefinition.INCOME_STATEMENT, start, end, null, 400);
+        var source = new java.util.ArrayList<>(java.util.List.of(" Review copy ", " ", "Notes"));
+        var options = new ReportHeaderOptions(" Example Company ", source);
+        source.clear();
+        var custom = new ReportRequest(defaults.definition(), start, end, null, 400, ReportDomainFilter.NONE, options);
+        assertEquals("Example Company", custom.headerOptions().companyName());
+        assertEquals(java.util.List.of("Review copy", "Notes"), custom.headerOptions().lines());
+        assertFalse(defaults.equals(custom));
+        assertThrows(IllegalArgumentException.class,
+                () -> new ReportHeaderOptions("", java.util.List.of("1", "2", "3", "4", "5")));
+    }
+
+    @Test
     void catalogHasOnlyRealAuthoritativeDefinitions()
     {
         assertEquals(25, ReportDefinition.catalog().size());

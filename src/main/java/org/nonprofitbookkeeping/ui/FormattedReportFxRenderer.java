@@ -106,20 +106,18 @@ final class FormattedReportFxRenderer
             var tabs = new WorkPaneTabs("reportLibraryWorkbookSchedules");
             for (var schedule : form.sections())
             {
-                var header = new ReportTableModel.HeaderLine(form.company(), form.scope(),
-                        ReportTableModel.HeaderStyle.SECONDARY);
                 tabs.addPane(schedule.title(), render(new ReportTableModel(schedule.id(), schedule.title(),
-                        schedule.subtitle(), List.of(header), schedule.columns(), schedule.rows())));
+                        schedule.subtitle(), form.heading().lines(), schedule.columns(), schedule.rows())));
             }
             PanelViewport.prepare(tabs);
             return tabs;
         }
-        VBox content = new VBox(8, wrapped(form.company()), wrapped(form.title()), wrapped(form.scope()));
+        Label heading = wrapped(form.title());
+        heading.getStyleClass().addAll("panel-title", "workbook-report-title");
+        VBox content = new VBox(8, metadataHeader(form.heading().lines()), heading);
         content.setPadding(new Insets(12));
         content.setId("reportLibraryWorkbookForm");
         content.getStyleClass().add("formatted-report-preview");
-        content.getChildren().get(1).getStyleClass().addAll("panel-title", "workbook-report-title");
-        if (!form.currency().isBlank()) content.getChildren().add(wrapped(form.currency()));
         for (var section : form.sections())
         {
             Label title = wrapped(section.title());
@@ -166,7 +164,7 @@ final class FormattedReportFxRenderer
         return row != null && row.value("transaction") instanceof Number id && id.longValue() > 0 ? id.longValue() : null;
     }
 
-    private static GridPane metadataHeader(List<ReportTableModel.HeaderLine> lines)
+    static GridPane metadataHeader(List<ReportTableModel.HeaderLine> lines)
     {
         GridPane header = new GridPane();
         header.getStyleClass().add("formatted-report-metadata");
@@ -186,8 +184,15 @@ final class FormattedReportFxRenderer
             ReportTableModel.HeaderLine line = lines.get(row);
             Label leftLabel = metadataLabel(line.left(), line.style(), Pos.CENTER_LEFT);
             Label rightLabel = metadataLabel(line.right(), line.style(), Pos.CENTER_RIGHT);
-            header.add(leftLabel, 0, row);
-            header.add(rightLabel, 1, row);
+            if (line.right().isBlank())
+            {
+                header.add(leftLabel, 0, row, 2, 1);
+            }
+            else
+            {
+                header.add(leftLabel, 0, row);
+                header.add(rightLabel, 1, row);
+            }
         }
         return header;
     }

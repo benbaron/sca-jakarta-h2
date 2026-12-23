@@ -28,6 +28,7 @@ P16-S6 aligns the default Report Library date request with fiscal authority. Whe
 - an All Funds selection or a persisted fund ID/code/name;
 - a bounded row limit where applicable.
 - a typed `None`, `AccountSelection`, `FixedAssetSelection`, or `InventorySelection` domain filter. Account, asset/item, and control-account choices retain persisted IDs; status remains the domain enum.
+- optional company heading and additional header lines for human-readable output.
 
 `ReportExecutionService` executes that request through `FinancialReportService` or `WorkbookSemanticReportService` and returns one `ReportResult`. Export reuses the current result when its request still matches the controls; otherwise it executes the newly validated request once.
 
@@ -44,6 +45,30 @@ P16-S6 aligns the default Report Library date request with fiscal authority. Whe
   persisted ID and applies the same predicate to preview and export.
 - Fund Transfers, Checks and Transfers, and WorkbookTables use all funds so their company-wide schedules stay comparable.
 - The four asset/inventory reports expose optional control-account, asset/item, and current/as-of status filters. The UI choices are loaded from the active company only.
+
+### Report headings
+
+All Report Library reports show the active company name and the selected date
+scope, with fund and other filters when applicable. In **Parameters**, enter a
+**Company heading** to change the printed name for this session, or leave it
+blank to use the active company's display name. Use **Header lines** for up to
+four optional captions, such as the reporting organization or review status.
+Choose **Run** to refresh the preview. Export uses the same validated
+parameters. Company selection and authorization still determine the figures.
+
+The header appears in the preview, PDF, text, and Excel output. WorkbookTables
+applies it to each schedule. CSV retains its existing column headers and
+machine-readable rows. The Accounting Packet uses its own dates and retains
+the selected company's identity in its manifest. Report titles are generic.
+The active company's data or a user-entered heading can include an
+organization's name.
+
+The format review covered the core statements and ledger reports, the workbook
+summary and activity reports, banking and transfers, fixed assets and inventory,
+property, supplemental open items, NMR, merchant receivables, functional
+expenses, and the WorkbookTables schedules. The standard preview and PDF still
+use each report's appropriate table or printable form. The common headings
+identify the same company and date scope across them.
 
 ## Fixed-asset and inventory predicates
 

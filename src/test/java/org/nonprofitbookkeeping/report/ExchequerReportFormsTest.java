@@ -102,6 +102,38 @@ class ExchequerReportFormsTest
     }
 
     @Test
+    void everyReportUsesTheSameCompanyAndScopeParameters(@TempDir Path directory) throws Exception
+    {
+        try (var jpa = new Jpa(directory.resolve("catalog")))
+        {
+            FundTransferTestFixture.seed(jpa);
+            var execution = new ReportExecutionService(new FinancialReportService(jpa, () -> "DEFAULT"), FORMAT,
+                    new SemanticAccountingReportQueryService(jpa, () -> "DEFAULT"),
+                    new AssetInventoryReportQueryService(jpa, () -> "DEFAULT"),
+                    new SupplementalOpenItemQueryService(jpa, () -> "DEFAULT"), METADATA);
+            for (var definition : ReportDefinition.catalog())
+            {
+                var options = new ReportHeaderOptions("Example Foundation", List.of("Quarterly review", "Finance committee"));
+                var request = new ReportRequest(definition, START, END, ReportFundOption.ALL_FUNDS, 400,
+                        ReportDomainFilter.NONE, options);
+                var result = execution.execute(request);
+                var heading = result.headerLines().stream().map(ReportTableModel.HeaderLine::text).toList();
+                String expectedScope = definition.dateMode() == ReportDefinition.DateMode.AS_OF
+                        ? "As of " + END : START + " through " + END;
+                assertEquals(List.of("Example Foundation", "Quarterly review", "Finance committee"),
+                        heading.subList(0, 3), definition.id());
+                assertTrue(heading.get(3).startsWith(expectedScope), definition.id());
+                assertTrue(result.text().startsWith(String.join("\n", heading)), definition.id());
+                assertFalse(definition.displayName().contains("SCA"), definition.id());
+                if (result.semantic())
+                {
+                    assertFalse(result.semanticTemplate().path("title").asText().contains("SCA"), definition.id());
+                }
+            }
+        }
+    }
+
+    @Test
     void workbookTablesUseSeparateSchedulesAndRetainTheRecordedAccountAndCategory(@TempDir Path directory) throws Exception
     {
         try (var jpa = new Jpa(directory.resolve("schedules")))
@@ -128,7 +160,10 @@ class ExchequerReportFormsTest
                     new SemanticAccountingReportQueryService(jpa, () -> "DEFAULT"),
                     new AssetInventoryReportQueryService(jpa, () -> "DEFAULT"),
                     new SupplementalOpenItemQueryService(jpa, () -> "DEFAULT"), METADATA);
-            var result = execution.execute(request(ReportDefinition.WORKBOOK_TABLES));
+            var defaultResult = execution.execute(request(ReportDefinition.WORKBOOK_TABLES));
+            var custom = new ReportHeaderOptions("Example Branch — Reports", List.of("Treasurer's packet", "Review copy"));
+            var result = execution.execute(new ReportRequest(ReportDefinition.WORKBOOK_TABLES, START, END,
+                    ReportFundOption.ALL_FUNDS, 400, ReportDomainFilter.NONE, custom));
             var form = result.form();
             assertTrue(form.separateSections());
             assertEquals("Schedules", form.sections().get(0).title());
@@ -139,10 +174,12 @@ class ExchequerReportFormsTest
             assertAmount("30.00", last(expense).value("amount"));
             assertTrue(expense.rows().get(0).value("dimensions").toString().contains("Printing"));
             assertTrue(result.csv().startsWith("Company,Scope,Currency,Schedule,Basis,Row,Field,Value"));
+            assertEquals(defaultResult.csv(), result.csv());
             assertTrue(result.csv().contains("Transfers Between Funds"));
             assertFalse(result.csv().contains("Future purchase"));
             assertTrue(result.text().contains("Cost of sales"));
             assertTrue(result.text().contains("As of " + FORMAT.formatDate(END)));
+            assertTrue(result.text().startsWith("Example Branch — Reports\nTreasurer's packet\nReview copy\n"));
 
             var pdf = new PdfReader(new ExchequerPdfFormRenderer(FORMAT).render(form));
             try
@@ -156,7 +193,8 @@ class ExchequerReportFormsTest
                     String content = text.getTextFromPage(page);
                     if (content.contains("ACCOUNTS RECEIVABLE"))
                     {
-                        receivablesStart = content.contains("Example Branch") && content.contains("As of");
+                        receivablesStart = content.contains("Example Branch") && content.contains("As of")
+                                && content.contains("Treasurer's packet") && content.contains("Review copy");
                         break;
                     }
                 }
@@ -170,10 +208,14 @@ class ExchequerReportFormsTest
             {
                 assertEquals(form.sections().size(), workbook.getNumberOfSheets());
                 var sheet = workbook.getSheet("Expense Detail");
-                assertEquals("Date", sheet.getRow(3).getCell(1).getStringCellValue());
-                assertEquals(CellType.NUMERIC, sheet.getRow(4).getCell(1).getCellType());
-                assertEquals(START.plusDays(5), sheet.getRow(4).getCell(1).getLocalDateTimeCellValue().toLocalDate());
-                assertEquals("Printed programs", sheet.getRow(4).getCell(4).getStringCellValue());
+                assertEquals("Example Branch — Reports", sheet.getRow(0).getCell(0).getStringCellValue());
+                assertEquals("Treasurer's packet", sheet.getRow(1).getCell(0).getStringCellValue());
+                assertEquals("Review copy", sheet.getRow(2).getCell(0).getStringCellValue());
+                assertEquals("Expense Detail", sheet.getRow(4).getCell(0).getStringCellValue());
+                assertEquals("Date", sheet.getRow(6).getCell(1).getStringCellValue());
+                assertEquals(CellType.NUMERIC, sheet.getRow(7).getCell(1).getCellType());
+                assertEquals(START.plusDays(5), sheet.getRow(7).getCell(1).getLocalDateTimeCellValue().toLocalDate());
+                assertEquals("Printed programs", sheet.getRow(7).getCell(4).getStringCellValue());
                 assertEquals(30.0, sheet.getRow(sheet.getLastRowNum()).getCell(5).getNumericCellValue());
                 assertNotNull(workbook.getSheet("NMR Movements"));
             }

@@ -11,6 +11,7 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.nonprofitbookkeeping.report.template.SemanticReportValueSet;
+import org.nonprofitbookkeeping.report.ReportTableModel;
 import org.nonprofitbookkeeping.service.FinancialReportDisplayFormat;
 
 import java.math.BigDecimal;
@@ -40,9 +41,18 @@ public class SemanticReportFxRenderer
 
     public Node render(JsonNode template, SemanticReportValueSet values)
     {
+        return render(template, values, List.of());
+    }
+
+    Node render(JsonNode template, SemanticReportValueSet values, List<ReportTableModel.HeaderLine> headerLines)
+    {
         VBox root = new VBox(10);
         root.setPadding(new Insets(12));
         root.setStyle("-fx-background-color: white;");
+        if (!headerLines.isEmpty())
+        {
+            root.getChildren().add(FormattedReportFxRenderer.metadataHeader(headerLines));
+        }
 
         Label title = new Label(template.path("title").asText(template.path("templateId").asText("Report")));
         title.getStyleClass().addAll("panel-title", "workbook-report-title");
@@ -52,6 +62,7 @@ public class SemanticReportFxRenderer
         if (template.hasNonNull("subtitle"))
         {
             Label subtitle = new Label(template.path("subtitle").asText());
+            subtitle.setWrapText(true);
             subtitle.getStyleClass().add("muted");
             subtitle.setStyle("-fx-text-fill: #5f6b7a;");
             root.getChildren().add(subtitle);

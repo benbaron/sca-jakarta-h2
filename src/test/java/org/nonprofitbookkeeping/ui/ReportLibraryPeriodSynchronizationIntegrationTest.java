@@ -9,6 +9,7 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.Label;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -184,6 +185,82 @@ class ReportLibraryPeriodSynchronizationIntegrationTest
             {
                 reader.close();
             }
+        }
+        finally
+        {
+            FxTestSupport.onFx(() -> {
+                panel.root().getScene().getWindow().hide();
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void headerEditsRefreshSemanticPreviewAndCarryIntoExports(@TempDir Path directory) throws Exception
+    {
+        var panel = FxTestSupport.onFx(() -> {
+            Platform.setImplicitExit(false);
+            var report = new ReportLibraryPanel();
+            var stage = new Stage();
+            stage.setScene(new Scene((Parent) report.root(), 960, 640));
+            stage.show();
+            @SuppressWarnings("unchecked")
+            var catalog = (ListView<ReportDefinition>) report.root().lookup("#reportLibraryReportList");
+            catalog.getSelectionModel().select(ReportDefinition.WORKBOOK_SUMMARY);
+            ((Button) report.root().lookup("#reportLibraryRun")).fire();
+            return report;
+        });
+        try
+        {
+            awaitPreview(panel);
+            FxTestSupport.onFx(() -> {
+                var tabs = (TabPane) panel.root().lookup("#reportLibraryWorkPanes");
+                tabs.getSelectionModel().select(0);
+                var root = (Parent) panel.root();
+                root.applyCss();
+                root.layout();
+                ((TextField) root.lookup("#reportLibraryCompanyHeading")).setText("Example Foundation");
+                ((TextArea) root.lookup("#reportLibraryHeaderLines")).setText("Finance Committee\nReview Copy");
+                assertEquals("Report parameters changed. Choose Run to refresh the preview.", status(panel));
+                ((Button) root.lookup("#reportLibraryRun")).fire();
+                return null;
+            });
+            awaitPreview(panel);
+            var xlsx = directory.resolve("summary.xlsx");
+            var pdf = directory.resolve("summary.pdf");
+            var csv = directory.resolve("summary.csv");
+            FxTestSupport.onFx(() -> {
+                panel.root().applyCss();
+                assertTrue(panel.root().lookupAll(".formatted-report-metadata-primary").stream()
+                        .anyMatch(node -> node instanceof Label label && label.getText().equals("Example Foundation")));
+                panel.setExportFormatForTests(FinancialReportExportFormat.XLSX);
+                panel.exportReportToPathForTests(xlsx);
+                panel.setExportFormatForTests(FinancialReportExportFormat.PDF);
+                panel.exportReportToPathForTests(pdf);
+                panel.setExportFormatForTests(FinancialReportExportFormat.CSV);
+                panel.exportReportToPathForTests(csv);
+                return null;
+            });
+            try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(Files.newInputStream(xlsx)))
+            {
+                var sheet = workbook.getSheetAt(0);
+                assertEquals("Example Foundation", sheet.getRow(0).getCell(0).getStringCellValue());
+                assertEquals("Finance Committee", sheet.getRow(1).getCell(0).getStringCellValue());
+                assertEquals("Review Copy", sheet.getRow(2).getCell(0).getStringCellValue());
+            }
+            var reader = new com.lowagie.text.pdf.PdfReader(Files.readAllBytes(pdf));
+            try
+            {
+                String printed = new com.lowagie.text.pdf.parser.PdfTextExtractor(reader).getTextFromPage(1);
+                assertTrue(printed.contains("Example Foundation"), printed);
+                assertTrue(printed.contains("Finance Committee"), printed);
+                assertTrue(printed.contains("Review Copy"), printed);
+            }
+            finally
+            {
+                reader.close();
+            }
+            assertFalse(Files.readString(csv).contains("Review Copy"));
         }
         finally
         {

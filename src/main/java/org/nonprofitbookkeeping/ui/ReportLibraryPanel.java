@@ -27,6 +27,7 @@ import org.nonprofitbookkeeping.report.AssetInventoryReportQueryService;
 import org.nonprofitbookkeeping.report.ReportDomainFilter;
 import org.nonprofitbookkeeping.report.ReportExecutionService;
 import org.nonprofitbookkeeping.report.ReportFundOption;
+import org.nonprofitbookkeeping.report.ReportHeaderOptions;
 import org.nonprofitbookkeeping.report.ReportPresentationMetadata;
 import org.nonprofitbookkeeping.report.ReportRequest;
 import org.nonprofitbookkeeping.report.ReportResult;
@@ -64,6 +65,8 @@ public class ReportLibraryPanel implements AppPanel
     private final Label status = new Label();
     private final Label startLabel = new Label("Start date:");
     private final Label endLabel = new Label("End date:");
+    private final javafx.scene.control.TextField companyHeading = new javafx.scene.control.TextField();
+    private final TextArea reportHeaderLines = new TextArea();
     private final Label fundLabel = new Label("Fund:");
     private final Label rowLimitLabel = new Label("Maximum rows:");
     private final Label domainAccountLabel = new Label("Control account:");
@@ -190,6 +193,15 @@ public class ReportLibraryPanel implements AppPanel
         endDate.setId("reportLibraryEndDate");
         fund.setId("reportLibraryFund");
         domainSubject.setId("reportLibrarySubject");
+        companyHeading.setId("reportLibraryCompanyHeading");
+        companyHeading.setPromptText(reportPresentationMetadata.companyHeading());
+        reportHeaderLines.setId("reportLibraryHeaderLines");
+        reportHeaderLines.setPromptText("One optional heading per line");
+        reportHeaderLines.setPrefRowCount(3);
+        reportHeaderLines.setPrefColumnCount(24);
+        reportHeaderLines.setWrapText(true);
+        companyHeading.textProperty().addListener((obs, oldValue, newValue) -> parametersChanged());
+        reportHeaderLines.textProperty().addListener((obs, oldValue, newValue) -> parametersChanged());
         DateRange defaults = DateRangeContext.get();
         followActivePeriodDefaults = defaults.isAll();
         if (followActivePeriodDefaults)
@@ -353,6 +365,18 @@ public class ReportLibraryPanel implements AppPanel
         parameters.add(domainSubject, 1, 5);
         parameters.add(domainStatusLabel, 0, 6);
         parameters.add(domainStatus, 1, 6);
+        var companyLabel = new Label("Company heading");
+        companyLabel.setLabelFor(companyHeading);
+        var headersLabel = new Label("Header lines");
+        headersLabel.setLabelFor(reportHeaderLines);
+        var headingHelp = new Label("Leave the company heading blank to use the active company name. "
+                + "You can add up to four lines. These fields affect presentation.");
+        headingHelp.setWrapText(true);
+        parameters.addRow(7, companyLabel, companyHeading);
+        parameters.addRow(8, headersLabel, reportHeaderLines);
+        parameters.add(headingHelp, 1, 9);
+        GridPane.setHgrow(companyHeading, Priority.ALWAYS);
+        GridPane.setHgrow(reportHeaderLines, Priority.ALWAYS);
 
         VBox parameterRegion = new VBox(8,
                 new Label("Report Parameters"),
@@ -614,7 +638,8 @@ public class ReportLibraryPanel implements AppPanel
                 endDate.getValue(),
                 selectedFund,
                 rowLimit.getValue(),
-                selectedDomain);
+                selectedDomain,
+                new ReportHeaderOptions(companyHeading.getText(), reportHeaderLines.getText().lines().toList()));
     }
 
     private static Long selectedId(
@@ -671,7 +696,8 @@ public class ReportLibraryPanel implements AppPanel
         {
             previewHost.setCenter(new SemanticReportFxRenderer(companyFormat).render(
                     result.semanticTemplate(),
-                    result.semanticValues()));
+                    result.semanticValues(),
+                    result.headerLines()));
         }
         else if (result.tabular())
         {
@@ -824,10 +850,11 @@ public class ReportLibraryPanel implements AppPanel
                 {
                     throw new IllegalStateException("No export adapter configured for format: " + format);
                 }
-                if (adapter instanceof PoiXlsxFinancialReportAdapter xlsx
-                        && result.form() != null && result.form().separateSections())
+                if (adapter instanceof PoiXlsxFinancialReportAdapter xlsx)
                 {
-                    Files.write(path, xlsx.render(result.form()));
+                    Files.write(path, result.form() != null && result.form().separateSections()
+                            ? xlsx.render(result.form()) : xlsx.renderWithHeading(result.request().definition().displayName(),
+                                    result.csv(), result.headerLines()));
                     return;
                 }
                 Files.write(path, adapter.render(

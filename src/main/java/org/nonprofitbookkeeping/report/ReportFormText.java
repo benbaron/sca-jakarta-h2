@@ -18,7 +18,7 @@ final class ReportFormText
         var output = new StringBuilder();
         if (csv) output.append("Section,").append(columns.stream().map(c -> quote(c.label()))
                 .collect(Collectors.joining(","))).append('\n');
-        else output.append(form.title()).append('\n').append(form.scope()).append('\n');
+        else appendHeading(output, form);
         for (var section : form.sections())
         {
             if (!csv) output.append('\n').append(section.title()).append('\n');
@@ -37,7 +37,7 @@ final class ReportFormText
     {
         var output = new StringBuilder();
         if (csv) output.append("Company,Scope,Currency,Schedule,Basis,Row,Field,Value\n");
-        else output.append(form.company()).append('\n').append(form.title()).append('\n').append(form.scope()).append('\n');
+        else appendHeading(output, form);
         for (var schedule : form.sections())
         {
             if (!csv)
@@ -46,7 +46,8 @@ final class ReportFormText
                 output.append(schedule.columns().stream().map(ReportTableModel.Column::label)
                         .collect(Collectors.joining(" | "))).append('\n');
             }
-            String prefix = String.join(",", quote(form.company()), quote(form.scope()), quote(form.currency()),
+            var heading = form.heading();
+            String prefix = String.join(",", quote(heading.companyName()), quote(heading.scope()), quote(heading.currency()),
                     quote(schedule.title()), quote(schedule.subtitle())) + ",";
             int index = 0;
             for (var row : schedule.rows())
@@ -74,6 +75,12 @@ final class ReportFormText
             }
         }
         return output.toString();
+    }
+
+    private static void appendHeading(StringBuilder output, ReportForm form)
+    {
+        form.heading().lines().forEach(line -> output.append(line.text()).append('\n'));
+        output.append(form.title()).append('\n');
     }
 
     private static String value(Object value, FinancialReportDisplayFormat format, boolean csv)

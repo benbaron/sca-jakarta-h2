@@ -61,8 +61,8 @@ class TruthfulSemanticReportSourceTest
         String transfers = source(
                 "src/main/resources/org/nonprofitbookkeeping/report/templates/FundTransfers.report.json");
 
-        assertTrue(definition.contains("Bank Account Activity (SCA workbook)"));
-        assertFalse(definition.contains("AllChecksTfrs (SCA workbook)"));
+        assertTrue(definition.contains("\"Bank Account Activity\""));
+        assertFalse(definition.contains("(SCA workbook)"));
         assertTrue(bank.contains("\"title\": \"Bank Account Activity\""));
         assertTrue(bank.contains("bank-function account splits only"));
         assertFalse(bank.contains("First-pass"));

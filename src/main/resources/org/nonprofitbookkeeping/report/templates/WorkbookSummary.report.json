@@ -2,7 +2,7 @@
   "schemaVersion": "npbk-semantic-report-1",
   "templateId": "WorkbookSummary",
   "sourceSheet": "WorkbookSummary",
-  "title": "WorkbookSummary - SCA Workbook Modeled Summary",
+  "title": "Workbook Summary",
   "subtitle": "Summary page adapted from the workbook support/report page.",
   "type": "sectionReport",
   "sections": [

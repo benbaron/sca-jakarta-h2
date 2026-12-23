@@ -51,7 +51,7 @@ class TruthfulSemanticReportIntegrationTest
             List<Map<String, Object>> rows =
                     result.semanticValues().table("allChecksTfrs.rows");
 
-            assertEquals("Bank Account Activity (SCA workbook)", request.definition().displayName());
+            assertEquals("Bank Account Activity", request.definition().displayName());
             assertEquals(4, rows.size());
             assertTrue(rows.stream().anyMatch(row -> Long.valueOf(fixture.bankTransactionId())
                     .equals(row.get("txnId"))));

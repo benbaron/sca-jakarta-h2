@@ -58,6 +58,11 @@ public record ReportTableModel(
             right = right == null ? "" : right;
             style = style == null ? HeaderStyle.SECONDARY : style;
         }
+
+        public String text()
+        {
+            return left.isBlank() ? right : right.isBlank() ? left : left + " | " + right;
+        }
     }
 
     public record Column(

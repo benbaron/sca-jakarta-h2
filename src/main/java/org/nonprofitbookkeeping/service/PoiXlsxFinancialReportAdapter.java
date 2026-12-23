@@ -5,6 +5,7 @@ import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.nonprofitbookkeeping.report.ReportForm;
 import org.nonprofitbookkeeping.report.ReportTableModel;
@@ -50,21 +51,22 @@ public class PoiXlsxFinancialReportAdapter implements FinancialReportExportAdapt
             for (var schedule : form.sections())
             {
                 var sheet = workbook.createSheet(schedule.title());
-                metadata(sheet, 0, form.company(), schedule.columns().size());
-                metadata(sheet, 1, form.scope() + (form.currency().isBlank() ? "" : " | " + form.currency()),
-                        schedule.columns().size());
-                metadata(sheet, 2, schedule.subtitle(), schedule.columns().size());
-                var headers = sheet.createRow(3);
                 for (int index = 0; index < schedule.columns().size(); index++)
                 {
                     var definition = schedule.columns().get(index);
-                    headers.createCell(index).setCellValue(definition.label());
-                    headers.getCell(index).setCellStyle(heading);
                     double characters = Math.max(definition.label().length() + 2, definition.preferredWidth() / 6);
                     sheet.setColumnWidth(index, (int)(Math.min(72, characters) * 256));
                 }
-                sheet.createFreezePane(0, 4);
-                int rowIndex = 4;
+                int rowIndex = writeHeading(sheet, form.heading().lines(), schedule.title(), schedule.subtitle(),
+                        schedule.columns().size());
+                var headers = sheet.createRow(rowIndex++);
+                for (int index = 0; index < schedule.columns().size(); index++)
+                {
+                    var cell = headers.createCell(index);
+                    cell.setCellValue(schedule.columns().get(index).label());
+                    cell.setCellStyle(heading);
+                }
+                sheet.createFreezePane(0, rowIndex);
                 for (var record : schedule.rows())
                 {
                     Row row = sheet.createRow(rowIndex++);
@@ -113,15 +115,44 @@ public class PoiXlsxFinancialReportAdapter implements FinancialReportExportAdapt
         }
     }
 
-    private static void metadata(Sheet sheet, int row, String text, int columns)
+    private static void metadata(Sheet sheet, int row, String text, int columns, CellStyle style, int chars)
     {
-        sheet.createRow(row).createCell(0).setCellValue(text);
+        var line = sheet.createRow(row);
+        var cell = line.createCell(0);
+        cell.setCellValue(text);
+        cell.setCellStyle(style);
+        line.setHeightInPoints(sheet.getDefaultRowHeightInPoints() * Math.max(1, (text.length() + chars - 1) / chars));
         if (columns > 1)
-            sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(row, row, 0, columns - 1));
+            sheet.addMergedRegion(new CellRangeAddress(row, row, 0, columns - 1));
+    }
+
+    private static int writeHeading(Sheet sheet, List<ReportTableModel.HeaderLine> lines,
+            String title, String subtitle, int columns)
+    {
+        int row = 0;
+        var wrap = sheet.getWorkbook().createCellStyle();
+        wrap.setWrapText(true);
+        int chars = Math.max(12, java.util.stream.IntStream.range(0, columns)
+                .map(sheet::getColumnWidth).sum() / 320);
+        for (var line : lines)
+        {
+            metadata(sheet, row++, line.text(), columns, wrap, chars);
+        }
+        metadata(sheet, row++, title, columns, wrap, chars);
+        if (!subtitle.isBlank())
+        {
+            metadata(sheet, row++, subtitle, columns, wrap, chars);
+        }
+        return row;
     }
 
     @Override
     public byte[] render(String reportName, String textPreview, String csvBody)
+    {
+        return renderWithHeading(reportName, csvBody, List.of());
+    }
+
+    public byte[] renderWithHeading(String reportName, String csvBody, List<ReportTableModel.HeaderLine> lines)
     {
         try (XSSFWorkbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream())
         {
@@ -133,7 +164,9 @@ public class PoiXlsxFinancialReportAdapter implements FinancialReportExportAdapt
             headerFont.setBold(true);
             headerStyle.setFont(headerFont);
 
-            int r = 0;
+            int maxCols = rows.stream().mapToInt(List::size).max().orElse(1);
+            int headerRow = lines.isEmpty() ? 0 : lines.size() + 1;
+            int r = headerRow;
             for (List<String> values : rows)
             {
                 Row row = sheet.createRow(r);
@@ -141,7 +174,7 @@ public class PoiXlsxFinancialReportAdapter implements FinancialReportExportAdapt
                 {
                     Cell cell = row.createCell(c);
                     cell.setCellValue(values.get(c));
-                    if (r == 0)
+                    if (r == headerRow)
                     {
                         cell.setCellStyle(headerStyle);
                     }
@@ -149,11 +182,15 @@ public class PoiXlsxFinancialReportAdapter implements FinancialReportExportAdapt
                 r++;
             }
 
-            int maxCols = rows.stream().mapToInt(List::size).max().orElse(0);
             for (int c = 0; c < maxCols; c++)
             {
                 sheet.autoSizeColumn(c);
             }
+            if (headerRow > 0)
+            {
+                writeHeading(sheet, lines, reportName, "", maxCols);
+            }
+            sheet.createFreezePane(0, headerRow + 1);
 
             workbook.write(out);
             return out.toByteArray();

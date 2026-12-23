@@ -1,17 +1,24 @@
 ---
-plan_version: 595
+plan_version: 596
 active_phase: P27
-active_slice: P27-C42
-active_status: VERIFYING
-active_branch: codex/P27-C42-exchequer-report-layouts
-active_pull_request: 473
-active_head: 79667d241954eb20e34d3880e0d220946a7aafe1
-next_action: "Review the Maven PR Tests results and complete desktop acceptance for PR #473."
+active_slice: P27-C43
+active_status: IN_PROGRESS
+active_branch: codex/P27-C43-report-headers
+active_pull_request: null
+active_head: null
+next_action: "Standardize company, period and optional header lines throughout Report Library."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C42 Approved Exchequer report layouts
+### P27-C43 Report headers and company-neutral labels
+
+Start from current main `e939416e` after PR #473. Audit every Report
+Library definition and its preview and export paths. Use a common company
+heading, report scope and optional editable lines. Remove fixed organization
+branding from catalog and template titles. Preserve CSV data contracts.
+
+### P27-C42 Approved Exchequer report layouts — merged in #473
 
 The owner approved the portrait Balance Statement and Income Statement and
 the landscape Checks and Transfers PDF layouts. Implement the three forms using

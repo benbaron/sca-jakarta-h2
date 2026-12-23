@@ -41,7 +41,7 @@ public enum ReportDefinition
             false),
     WORKBOOK_SUMMARY(
             "workbook-summary",
-            "WorkbookSummary (SCA workbook)",
+            "Workbook Summary",
             ReportSource.SEMANTIC,
             "WorkbookSummary",
             DateMode.RANGE,
@@ -52,7 +52,7 @@ public enum ReportDefinition
             null, DateMode.RANGE, false, false),
     TRANSACTIONS_LIST(
             "transactions-list",
-            "TransactionsList (SCA workbook)",
+            "Transactions List",
             ReportSource.SEMANTIC,
             "TransactionsList",
             DateMode.RANGE,
@@ -61,7 +61,7 @@ public enum ReportDefinition
             DomainFilterMode.ACCOUNT),
     ALL_CHECKS_TFRS(
             "all-checks-transfers",
-            "Bank Account Activity (SCA workbook)",
+            "Bank Account Activity",
             ReportSource.SEMANTIC,
             "AllChecksTfrs",
             DateMode.RANGE,
@@ -72,7 +72,7 @@ public enum ReportDefinition
             null, DateMode.RANGE, false, false, DomainFilterMode.ACCOUNT),
     FUND_TRANSFERS(
             "fund-transfers",
-            "FundTransfers (SCA workbook)",
+            "Fund Transfers",
             ReportSource.SEMANTIC,
             "FundTransfers",
             DateMode.RANGE,
