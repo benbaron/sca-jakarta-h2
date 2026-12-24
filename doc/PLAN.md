@@ -1,12 +1,12 @@
 ---
-plan_version: 601
+plan_version: 602
 active_phase: P29
 active_slice: P29-C15
-active_status: IN_PROGRESS
+active_status: VERIFYING
 active_branch: codex/P29-C15-workspace-rows-and-report-preview
 active_pull_request: null
-active_head: null
-next_action: "Simplify Import, move Report Library preview to its own window and verify production panel layouts."
+active_head: 0e20c37b848497915222e78d393961d5734f2d1d
+next_action: "Review the layout and report window on Windows and open a PR when authorized."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -18,6 +18,25 @@ destination and its subpanes. Limit stacked work areas to two, keeping
 ordinary form and table rows and locally scrolling command controls. Put
 Import file/setup, review results, messages and approvals in named panes.
 Open the Report Library preview in a resizable top-level window.
+
+Implemented in `ddab2ee8`. Standard Import shows one active work pane below
+its status and recovery controls. Exchequer entry editing retains two center
+sections for the form and splits. Report Library leaves parameters in the
+workspace and opens one owned, modeless preview window per library. Closing
+the tab or leaving its company/database scope closes the preview. Updated the
+[layout inventory](P29-S2-workspace-simplification.md), reporting guide, UI
+rules, panel guide and Word manual.
+
+The production route check passed for all 25 canonical destinations and their
+work panes. It now checks both nested split sections and vertically stacked
+table/list regions. No additional production panel needed a layout change.
+All 82 focused checks passed under Xvfb, including the report preview stage,
+the full production route inventory, and the Import review and Save workflows.
+Updated an older source guard for the shared persisted divider in `0e20c37b`.
+Java 17 `mvn clean verify` passed with 1,467 tests reported, zero failures or
+errors, and 246 headless skips. For desktop review, shrink the Import workspace,
+visit each tab, then open, resize, refresh and close a Report Library preview.
+Native Windows review and publication remain pending.
 
 ### P27-C43 Report headers and company-neutral labels — merged in #474
 
