@@ -53,7 +53,7 @@ scope, with fund and other filters when applicable. In **Parameters**, enter a
 **Company heading** to change the printed name for this session, or leave it
 blank to use the active company's display name. Use **Header lines** for up to
 four optional captions, such as the reporting organization or review status.
-Choose **Run** to refresh the preview. Export uses the same validated
+Choose **Preview Report** to open or refresh the preview window. Export uses the same validated
 parameters. Company selection and authorization still determine the figures.
 
 The header appears in the preview, PDF, text, and Excel output. WorkbookTables
@@ -159,9 +159,9 @@ report constants. The Income Statement retains Gross, Cost/Refunds, and Net/Tota
 total-expense, Net Income, change-in-Net-Worth, and difference rows.
 
 Each core preview table remains independently scrollable. Its columns are sortable, resizable, and
-reorderable, and their order, width, and sort state are stored for the active company. The report
-parameter region and preview region are separated by a horizontal draggable divider so a large table
-can use the available workspace without hiding the controls.
+reorderable, and their order, width, and sort state are stored for the active company. **Preview Report**
+opens a separate, resizable window while the list and parameters stay in Report Library.
+Closing Report Library, signing out, or switching company or database closes the old preview.
 
 The donor `SemanticReportFxRenderer` remains a visual reference for the white/blue workbook hierarchy.
 Its static `GridPane` and alternate report workspace are not ported. The production correction uses the
@@ -271,7 +271,7 @@ Activity report remains available for a broader view of bank ledger movement.
 ### WorkbookTables schedules
 
 Choose **WorkbookTables** in Report Library, set the start and end dates, then
-choose **Run**. The **Schedules** tab lists each form and its source. The forms
+choose **Preview Report**. The **Schedules** tab lists each form and its source. The forms
 that sit side by side in the original worksheet appear in separate preview tabs.
 PDF starts each schedule on a fresh landscape Letter page and repeats table
 headers on continuations. XLSX gives each schedule a named worksheet with

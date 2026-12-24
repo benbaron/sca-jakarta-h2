@@ -103,8 +103,10 @@ final class ExchequerImportReviewPane extends BorderPane
         refresh.setId("refreshExchequerChoices");
         refresh.setOnAction(event -> refreshChoices());
         refresh.setTooltip(new Tooltip("Reload available choices and revalidate. Applied edits stay accepted; valid updated rows return to normal text."));
-        VBox header = new VBox(6, new FlowPane(8, 6, commit, refresh, fixAccount, fixFund, reviewDuplicates), reviewed, similar, status);
+        VBox header = new VBox(6, new FlowPane(8, 6, commit, refresh, fixAccount, fixFund,
+                reviewDuplicates, reviewed, similar), status);
         ScrollPane headerScroll = scroll(header);
+        headerScroll.setPrefHeight(96);
         buildEntryTable();
         buildLineTable();
         Button edit = button("Edit Selected", "editExchequerEntry", () -> pages.getSelectionModel().select(1));
@@ -167,12 +169,9 @@ final class ExchequerImportReviewPane extends BorderPane
         source.setWrapText(false);
         pages.addPane("Original Source and Diagnostics", source);
         pages.getSelectionModel().selectedIndexProperty().addListener((o, a, b) -> updateAvailability());
-        SplitPane workspace = new SplitPane(headerScroll, pages);
-        workspace.setId("exchequerReviewWorkspaceSplit");
-        workspace.setOrientation(Orientation.VERTICAL);
-        workspace.setDividerPositions(0.22);
-        CompanySplitPaneStateBinder.bind(workspace, "exchequer-review-workspace", 0.22);
-        setCenter(workspace);
+        ResizablePanelHeader.keepCompact(this);
+        setTop(headerScroll);
+        setCenter(pages);
         PanelViewport.prepare(this, "exchequer-review");
         FullTextTooltipInstaller.install(this);
         updateAvailability();

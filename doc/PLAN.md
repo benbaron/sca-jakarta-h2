@@ -1,17 +1,25 @@
 ---
-plan_version: 598
-active_phase: P27
-active_slice: P27-C43
-active_status: VERIFYING
-active_branch: codex/P27-C43-report-headers
-active_pull_request: 474
-active_head: f7bc2de4c46663c614dc69a9b366d3d207181791
-next_action: "Review Maven PR Tests and native Windows output for PR #474."
+plan_version: 601
+active_phase: P29
+active_slice: P29-C15
+active_status: IN_PROGRESS
+active_branch: codex/P29-C15-workspace-rows-and-report-preview
+active_pull_request: null
+active_head: null
+next_action: "Simplify Import, move Report Library preview to its own window and verify production panel layouts."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C43 Report headers and company-neutral labels
+### P29-C15 Two-row center panes and separate report preview
+
+Start on main `736c9150` after PR #474. Audit every canonical production
+destination and its subpanes. Limit stacked work areas to two, keeping
+ordinary form and table rows and locally scrolling command controls. Put
+Import file/setup, review results, messages and approvals in named panes.
+Open the Report Library preview in a resizable top-level window.
+
+### P27-C43 Report headers and company-neutral labels — merged in #474
 
 Start from current main `e939416e` after PR #473. Audit every Report
 Library definition and its preview and export paths. Use a common company

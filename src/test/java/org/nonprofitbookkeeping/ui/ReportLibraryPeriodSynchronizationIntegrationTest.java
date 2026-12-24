@@ -125,18 +125,31 @@ class ReportLibraryPeriodSynchronizationIntegrationTest
         try
         {
             String prior = awaitPreview(panel);
+            var originalWindow = FxTestSupport.onFx(() -> (Stage) previewRoot(panel).getScene().getWindow());
             LocalDate end = LocalDate.of(2027, 10, 19);
             FxTestSupport.onFx(() -> {
+                assertFalse(panel.root().getScene().getWindow() == originalWindow);
+                assertTrue(originalWindow.isResizable());
+                assertEquals(javafx.stage.Modality.NONE, originalWindow.getModality());
+                assertEquals(panel.root().getScene().getWindow(), originalWindow.getOwner());
+                assertNotNull(panel.root().lookup("#reportLibraryParameters"));
+                assertTrue(panel.root().lookup("#reportLibraryPreviewWindow") == null);
                 panel.setReportDatesForTests(end.withDayOfMonth(1), end);
-                String stale = "Report parameters changed. Choose Run to refresh the preview.";
+                String stale = "Report parameters changed. Choose Preview Report to refresh.";
                 assertEquals(stale, status(panel));
-                assertEquals(stale, ((TextArea) panel.root().lookup("#reportLibraryTextPreview")).getText());
+                assertEquals(stale, ((TextArea) previewRoot(panel).lookup("#reportLibraryTextPreview")).getText());
                 ((Button) panel.root().lookup("#reportLibraryRun")).fire();
                 return null;
             });
             String refreshed = awaitPreview(panel);
             assertTrue(refreshed.contains(CompanyUiFormat.activeCompany().formatDate(end)), refreshed);
             assertFalse(prior.equals(refreshed));
+            FxTestSupport.onFx(() -> {
+                assertEquals(originalWindow, previewRoot(panel).getScene().getWindow());
+                panel.onPanelClosed();
+                assertFalse(originalWindow.isShowing());
+                return null;
+            });
         }
         finally
         {
@@ -170,8 +183,10 @@ class ReportLibraryPeriodSynchronizationIntegrationTest
                 var toggle = (CheckBox) panel.root().lookup("#reportLibraryWorkbookLayout");
                 assertTrue(toggle.isVisible());
                 toggle.fire();
-                panel.root().applyCss();
-                assertNotNull(panel.root().lookup("#reportLibraryWorkbookForm"));
+                Parent previewScene = previewRoot(panel);
+                previewScene.applyCss();
+                previewScene.layout();
+                assertNotNull(previewScene.lookup("#reportLibraryWorkbookForm"));
                 panel.setExportFormatForTests(FinancialReportExportFormat.PDF);
                 panel.exportReportToPathForTests(destination);
                 return null;
@@ -214,14 +229,12 @@ class ReportLibraryPeriodSynchronizationIntegrationTest
         {
             awaitPreview(panel);
             FxTestSupport.onFx(() -> {
-                var tabs = (TabPane) panel.root().lookup("#reportLibraryWorkPanes");
-                tabs.getSelectionModel().select(0);
                 var root = (Parent) panel.root();
                 root.applyCss();
                 root.layout();
                 ((TextField) root.lookup("#reportLibraryCompanyHeading")).setText("Example Foundation");
                 ((TextArea) root.lookup("#reportLibraryHeaderLines")).setText("Finance Committee\nReview Copy");
-                assertEquals("Report parameters changed. Choose Run to refresh the preview.", status(panel));
+                assertEquals("Report parameters changed. Choose Preview Report to refresh.", status(panel));
                 ((Button) root.lookup("#reportLibraryRun")).fire();
                 return null;
             });
@@ -230,8 +243,8 @@ class ReportLibraryPeriodSynchronizationIntegrationTest
             var pdf = directory.resolve("summary.pdf");
             var csv = directory.resolve("summary.csv");
             FxTestSupport.onFx(() -> {
-                panel.root().applyCss();
-                assertTrue(panel.root().lookupAll(".formatted-report-metadata-primary").stream()
+                previewRoot(panel).applyCss();
+                assertTrue(previewRoot(panel).lookupAll(".formatted-report-metadata-primary").stream()
                         .anyMatch(node -> node instanceof Label label && label.getText().equals("Example Foundation")));
                 panel.setExportFormatForTests(FinancialReportExportFormat.XLSX);
                 panel.exportReportToPathForTests(xlsx);
@@ -300,7 +313,7 @@ class ReportLibraryPeriodSynchronizationIntegrationTest
             awaitPreview(panel);
             var destination = directory.resolve("schedules.xlsx");
             FxTestSupport.onFx(() -> {
-                var root = (Parent) panel.root();
+                var root = previewRoot(panel);
                 root.applyCss();
                 var tabs = (TabPane) root.lookup("#reportLibraryWorkbookSchedules");
                 assertNotNull(tabs);
@@ -328,6 +341,15 @@ class ReportLibraryPeriodSynchronizationIntegrationTest
                 return null;
             });
         }
+    }
+
+    private static Parent previewRoot(ReportLibraryPanel panel)
+    {
+        return javafx.stage.Window.getWindows().stream()
+                .filter(window -> window instanceof Stage stage && stage.getOwner() == panel.root().getScene().getWindow())
+                .map(window -> window.getScene().getRoot())
+                .filter(root -> "reportLibraryPreviewWindow".equals(root.getId()))
+                .findFirst().orElseThrow();
     }
 
     private static String awaitPreview(ReportLibraryPanel panel) throws Exception

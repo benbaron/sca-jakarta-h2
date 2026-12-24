@@ -232,10 +232,11 @@ replacement rather than rewriting the original event.
 
 ## Import and Chart of Accounts interchange
 
-Choose SCLX, COA CSV, OFX/QFX, mapped CSV or normalized bank CSV, inspect the
-preview, resolve errors and confirm the intended target before accepting it.
-Current validation messages, selected-message details, counts and confirmations
-remain visible. Previewing itself does not save imported records.
+Use **Choose File** for Exchequer CSV, COA CSV, or SCLX. Use **Bank Statements**
+for OFX/QFX, mapped CSV, or normalized bank CSV. After previewing, inspect
+**Results** and use **Messages** for validation details. Complete the relevant
+confirmations and commit from **Approvals and Import**. Previewing leaves the
+saved records untouched.
 
 Chart of Accounts JSON is separate from SCLX and whole-database backup. For
 MAP_CODES, supply one explicit `sourceCode=targetCode` line for every source code.
@@ -293,9 +294,10 @@ is read-only. Use the owning business function for corrections.
 
 ## Report Library
 
-Select a report and set Parameters. Run Report opens Preview. Explicit report
-dates may differ from the accounting period selected in Period Close. Changing
-parameters clears the previous preview. Choose Run to review the new results.
+Select a report and set its parameters. **Preview Report** opens a separate
+resizable window. Explicit report dates may differ from the accounting period
+selected in Period Close. Changing parameters clears the previous preview.
+Choose **Preview Report** again to review the new results.
 Export uses the current parameters and chosen format and requires export permission.
 Accounting packet export uses its own start/end dates
 and includes all funds/events, with exceptions reported in its manifest.

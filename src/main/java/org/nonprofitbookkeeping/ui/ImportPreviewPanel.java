@@ -3,7 +3,6 @@ package org.nonprofitbookkeeping.ui;
 import org.nonprofitbookkeeping.service.ApplicationPermission;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
-import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
@@ -14,7 +13,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Separator;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -26,7 +24,6 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
@@ -130,6 +127,10 @@ public class ImportPreviewPanel implements AppPanel
 	private final Button commitAccepted =
 		new Button("Save Accepted COA Rows");
 	private ExchequerImportReviewPane exchequerReview;
+    private static final int RESULTS_PAGE = 2;
+    private static final int MESSAGES_PAGE = 3;
+    private static final int APPROVALS_PAGE = 4;
+    private final WorkPaneTabs importPages = new WorkPaneTabs("importWorkspacePages");
     private Node standardImportControls;
     private Node standardImportWorkspace;
     private java.util.function.Consumer<RunCommandResult> exchequerResultListener = ignored -> { };
@@ -414,15 +415,21 @@ public class ImportPreviewPanel implements AppPanel
         resolveMapping.setOnAction(event -> {
             var mapping = firstBlockedMapping();
             if (mapping == null) return;
-            previewTabs.getSelectionModel().select(3);
+            showResults(3);
             sclxMappings.getSelectionModel().select(mapping);
             sclxMappings.scrollTo(mapping);
-            sclxMappings.requestFocus();
+            ErrorAction.focus(sclxMappings);
         });
         reviewSclxApprovals.setId("reviewSclxApprovals");
-        reviewSclxApprovals.setOnAction(event -> firstPendingApproval().ifPresent(javafx.scene.Node::requestFocus));
+        reviewSclxApprovals.setOnAction(event -> {
+            importPages.getSelectionModel().select(APPROVALS_PAGE);
+            firstPendingApproval().ifPresent(ErrorAction::focus);
+        });
         reviewBankApproval.setId("reviewBankApproval");
-        reviewBankApproval.setOnAction(event -> confirmBankIdentity.requestFocus());
+        reviewBankApproval.setOnAction(event -> {
+            importPages.getSelectionModel().select(APPROVALS_PAGE);
+            ErrorAction.focus(confirmBankIdentity);
+        });
         reviewBankTarget.setId("reviewBankImportTarget");
         reviewBankTarget.setOnAction(event -> {
             long id = lastNormalizedBankCsvReview != null ? lastNormalizedBankCsvReview.bankAccountId()
@@ -439,30 +446,17 @@ public class ImportPreviewPanel implements AppPanel
         {
             Wizard.show(action, false);
         }
-        VBox controls = new VBox(6, title,
-			new HBox(8, previewSclx, repreviewSclx, previewCoa, commitAccepted, previewExchequer),
-			new HBox(8, new Label("Configured bank account"), bankAccount,
-				previewBank, previewNormalizedBankCsv),
-			new HBox(8, new Label("Mapped CSV profile"), bankCsvProfile,
-				saveBankCsvProfile, previewBankCsv),
-			confirmLegacySclxAllocations,
-			new HBox(8, new Label("Authenticated actor"), sclxActor,
-				applySclxMappings, confirmExistingCompanyImport,
-				confirmSclxMappings, commitSclx,
-				confirmBankIdentity, commitBankReview),
-            new javafx.scene.layout.FlowPane(8, 6, resolveMapping, reviewSclxApprovals,
-                    reviewBankApproval, reviewBankTarget, repreviewBankSource),
-            new HBox(8, operationProgress, operationStage, cancelOperation),
-			status, new FlowPane(8, 4, sourceFileRepair, csvProfileRepair), new Separator());
-		ScrollPane controlsScroll = new ScrollPane(controls);
-		controlsScroll.setId("importPreviewControlsScroll");
-		controlsScroll.setFitToWidth(true);
-		controlsScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-		controlsScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-		controlsScroll.setPannable(true);
-		standardImportControls = controlsScroll;
-        root.setTop(controlsScroll);
-		
+        Button viewMessages = new Button("View messages");
+        viewMessages.setId("importViewMessages");
+        viewMessages.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(warnings.getItems()));
+        viewMessages.setOnAction(event -> importPages.getSelectionModel().select(MESSAGES_PAGE));
+        VBox controls = new VBox(6, title, status,
+                new FlowPane(8, 4, viewMessages, resolveMapping, reviewSclxApprovals, reviewBankApproval,
+                        reviewBankTarget, repreviewBankSource, sourceFileRepair, csvProfileRepair,
+                        operationProgress, operationStage, cancelOperation));
+        controls.setPadding(new Insets(6));
+        ResizablePanelHeader.keepCompact(root);
+
 		buildAcceptedTable();
 		buildRejectedTable();
 		buildSclxEntityTable();
@@ -514,20 +508,41 @@ public class ImportPreviewPanel implements AppPanel
         operationController.busyProperty().addListener(
                 (observable, oldValue, newValue) -> commandCapabilitiesChangedListener.run());
 		
-        WorkPaneTabs warningRegion = new WorkPaneTabs("importPreviewMessagePanes")
-                .addPane("Preview Messages", warnings)
-                .addPane("Selected message and resolution", messageDetails);
-		SplitPane center = new SplitPane(warningRegion, previewTabs);
-		center.setId("importPreviewWorkspaceSplit");
-		center.setOrientation(Orientation.VERTICAL);
-		center.setDividerPositions(0.28);
-		CompanySplitPaneStateBinder.bind(center, "import-preview-workspace",
-			0.28);
-		standardImportWorkspace = center;
+        var messages = new WorkPaneTabs("importPreviewMessagePanes")
+                .addPane("Validation Messages", warnings)
+                .addPane("Selected Message and Resolution", messageDetails);
+
+        var files = new FlowPane(8, 6, previewExchequer, previewCoa, previewSclx, repreviewSclx);
+        files.setPadding(new Insets(8));
+        var bank = new VBox(8,
+                new FlowPane(8, 6, new Label("Configured bank account"), bankAccount,
+                        previewBank, previewNormalizedBankCsv),
+                new FlowPane(8, 6, new Label("Mapped CSV profile"), bankCsvProfile, saveBankCsvProfile, previewBankCsv));
+        bank.setPadding(new Insets(8));
+        var approvals = new VBox(8, new FlowPane(8, 6, new Label("Authenticated actor"), sclxActor),
+                new FlowPane(8, 6, confirmLegacySclxAllocations, confirmExistingCompanyImport, confirmSclxMappings,
+                        applySclxMappings, commitSclx, commitAccepted, confirmBankIdentity, commitBankReview));
+        approvals.setPadding(new Insets(8));
+
+        importPages.addPane("Choose File", files)
+                .addPane("Bank Statements", bank)
+                .addPane("Results", previewTabs)
+                .addPane("Messages", messages)
+                .addPane("Approvals and Import", approvals);
+        SplitPane center = ResizablePanelHeader.split(controls, importPages, "import-workspace-pages", 0.22);
+        center.setId("importPreviewWorkspaceSplit");
+        center.getItems().get(0).setId("importPreviewControlsScroll");
+        standardImportWorkspace = center;
         root.setCenter(center);
-		
-	}
-	
+    }
+
+    private void showResults(int index)
+    {
+        previewTabs.getSelectionModel().select(index);
+        importPages.getSelectionModel().select(RESULTS_PAGE);
+    }
+
+
 	private void configureOperationProgress()
 	{
 		operationProgress.setId("importPreviewOperationProgress");
@@ -1697,7 +1712,7 @@ public class ImportPreviewPanel implements AppPanel
 				showTextMessages(messages);
 				commitAccepted.setDisable(result.acceptedRows().isEmpty() ||
 					result.hasBlockingErrors());
-				previewTabs.getSelectionModel().select(0);
+				showResults(0);
 				status.setText("Previewed " + result.totalRowCount() +
 					" COA row(s) from " + result.sourceName() + " for " +
 					result.companyCode() + " / " + result.targetChartLabel() +
@@ -1978,7 +1993,7 @@ public class ImportPreviewPanel implements AppPanel
 			"Relationships: " + result.sectionCounts().relationshipCount(),
 			"Unsupported sections: " +
 				result.sectionCounts().unsupportedSectionCount());
-		previewTabs.getSelectionModel().select(1);
+		showResults(1);
 		
 		updateSclxCommitAvailability();
 		String outcome = result.hasBlockingErrors() ? "BLOCKED" :
@@ -2422,7 +2437,7 @@ public class ImportPreviewPanel implements AppPanel
 		bankCsvOriginalRows.getItems().clear();
 		showTextMessages(result.messages().stream()
 			.map(ImportPreviewPanel::displayMessage).toList());
-		previewTabs.getSelectionModel().select(5);
+		showResults(5);
 		updateBankCommitAvailability();
 		status.setText("Previewed normalized bank CSV 1.0 for " +
 			result.configuredAccountName() + " in " + result.companyCode() +
@@ -2446,7 +2461,7 @@ public class ImportPreviewPanel implements AppPanel
 		bankCsvOriginalRows.getItems().setAll(originalRows);
 		showTextMessages(result.messages().stream()
 			.map(ImportPreviewPanel::displayMessage).toList());
-		previewTabs.getSelectionModel().select(5);
+		showResults(5);
 		updateBankCommitAvailability();
 		status.setText("Previewed " + result.document().variant() + " " +
 			result.document().version() + " for " +

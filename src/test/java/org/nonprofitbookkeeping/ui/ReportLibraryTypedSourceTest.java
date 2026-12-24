@@ -26,9 +26,10 @@ class ReportLibraryTypedSourceTest
         assertTrue(source.contains("ReportPresentationMetadata.from("));
         assertTrue(source.contains("result.tabular()"));
         assertTrue(source.contains("CompanyTableStateBinder.apply("));
-        assertTrue(source.contains("reportLibraryWorkPanes"));
-        assertTrue(source.contains(".addPane(\"Parameters\", parameterRegion)"));
-        assertTrue(source.contains(".addPane(\"Preview\", previewRegion)"));
+        assertTrue(source.contains("reportLibraryParameters"));
+        assertTrue(source.contains("window.initOwner(owner)"));
+        assertTrue(source.contains("new Scene(previewHost"));
+        assertFalse(source.contains(".addPane(\"Preview\""));
         assertTrue(source.contains("currentResult.request().equals(request)"));
         assertTrue(source.contains("preferencesService.saveState"));
         assertTrue(source.contains("ComboBox<AssetInventoryReportQueryService.FilterOption>"));

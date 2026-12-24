@@ -119,6 +119,8 @@ class ProductionPanelRouteComplianceTest
                     }
                     assertTrue(maximumVisibleSections(root) <= 2,
                             panelId + " must have at most two major visible sections, including nested splits");
+                    int rows = maximumStackedTables(root);
+                    assertTrue(rows <= 2, panelId + " stacks " + rows + " table or list regions");
                     assertTrue(window.panelHost().getSelectionModel().getSelectedItem().getContent() instanceof PanelViewport,
                             panelId + " must have a two-axis overflow viewport");
                     if (panelId == AppPanelId.REPORT_LIBRARY)
@@ -315,5 +317,45 @@ class ProductionPanelRouteComplianceTest
                     .mapToInt(ProductionPanelRouteComplianceTest::maximumVisibleSections).max().orElse(1);
         }
         return 1;
+    }
+
+    /** Counts vertical data regions even when a layout uses boxes instead of dividers. */
+    private static int maximumStackedTables(javafx.scene.Node node)
+    {
+        if (!node.isManaged() || !node.isVisible()) return 0;
+        if (node instanceof javafx.scene.control.TableView<?> || node instanceof javafx.scene.control.ListView<?>)
+        {
+            return 1;
+        }
+        if (node instanceof javafx.scene.control.TabPane tabs)
+        {
+            return tabs.getTabs().stream().map(javafx.scene.control.Tab::getContent)
+                    .filter(java.util.Objects::nonNull)
+                    .mapToInt(ProductionPanelRouteComplianceTest::maximumStackedTables).max().orElse(0);
+        }
+        if (node instanceof javafx.scene.control.ScrollPane scroll)
+        {
+            return scroll.getContent() == null ? 0 : maximumStackedTables(scroll.getContent());
+        }
+        if (node instanceof javafx.scene.control.SplitPane split)
+        {
+            var rows = split.getItems().stream().mapToInt(ProductionPanelRouteComplianceTest::maximumStackedTables);
+            return split.getOrientation() == javafx.geometry.Orientation.VERTICAL ? rows.sum() : rows.max().orElse(0);
+        }
+        if (node instanceof javafx.scene.layout.BorderPane border)
+        {
+            int center = java.util.stream.Stream.of(border.getLeft(), border.getCenter(), border.getRight())
+                    .filter(java.util.Objects::nonNull)
+                    .mapToInt(ProductionPanelRouteComplianceTest::maximumStackedTables).max().orElse(0);
+            return center + java.util.stream.Stream.of(border.getTop(), border.getBottom())
+                    .filter(java.util.Objects::nonNull).mapToInt(ProductionPanelRouteComplianceTest::maximumStackedTables).sum();
+        }
+        if (node instanceof javafx.scene.Parent parent && !(node instanceof javafx.scene.control.Control))
+        {
+            var rows = parent.getChildrenUnmodifiable().stream()
+                    .mapToInt(ProductionPanelRouteComplianceTest::maximumStackedTables);
+            return node instanceof javafx.scene.layout.VBox ? rows.sum() : rows.max().orElse(0);
+        }
+        return 0;
     }
 }

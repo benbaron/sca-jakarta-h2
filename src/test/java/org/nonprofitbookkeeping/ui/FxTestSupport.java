@@ -1,6 +1,13 @@
 package org.nonprofitbookkeeping.ui;
 
 import javafx.application.Platform;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.Control;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.SplitPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import org.junit.jupiter.api.Assumptions;
 import org.nonprofitbookkeeping.model.AppPreferencesState;
 
@@ -59,6 +66,20 @@ final class FxTestSupport
             unavailableReason = "Skipping JavaFX tests: " + ex.getMessage();
             Assumptions.assumeTrue(false, unavailableReason);
         }
+    }
+
+    /** Searches logical work panes as well as the currently mounted tab content. */
+    static Node findById(Node node, String id)
+    {
+        if (node == null || id.equals(node.getId())) return node;
+        java.util.stream.Stream<Node> children;
+        if (node instanceof TabPane tabs) children = tabs.getTabs().stream().map(Tab::getContent);
+        else if (node instanceof SplitPane split) children = split.getItems().stream();
+        else if (node instanceof ScrollPane scroll) return findById(scroll.getContent(), id);
+        else if (node instanceof Parent container && !(node instanceof Control))
+            children = container.getChildrenUnmodifiable().stream();
+        else return null;
+        return children.map(child -> findById(child, id)).filter(java.util.Objects::nonNull).findFirst().orElse(null);
     }
 
     static <T> T onFx(Callable<T> callable)

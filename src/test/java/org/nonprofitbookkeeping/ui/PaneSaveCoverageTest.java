@@ -169,7 +169,7 @@ class PaneSaveCoverageTest
         {
             AtomicInteger notifications = new AtomicInteger();
             panel.setCommandCapabilitiesChangedListener(notifications::incrementAndGet);
-            TabPane results = (TabPane) panel.root().lookup("#importPreviewResultTabs");
+            TabPane results = (TabPane) FxTestSupport.findById(panel.root(), "importPreviewResultTabs");
             results.getSelectionModel().select(1);
             assertFalse(panel.supportsCommand(AppCommand.SAVE_ACTIVE), "An SCLX tab must not save the previous COA preview.");
             assertFalse(panel.executeCommand(AppCommand.SAVE_ACTIVE).handled());
@@ -219,10 +219,10 @@ class PaneSaveCoverageTest
             stage.getScene().setRoot((javafx.scene.Parent) imported.root());
             imported.root().applyCss();
             imported.applySclxPreview(source, preview);
-            ((CheckBox) imported.root().lookup("#confirmExistingCompanySclxImport")).setSelected(true);
-            ((CheckBox) imported.root().lookup("#confirmSclxMappings")).setSelected(true);
+            ((CheckBox) FxTestSupport.findById(imported.root(), "confirmExistingCompanySclxImport")).setSelected(true);
+            ((CheckBox) FxTestSupport.findById(imported.root(), "confirmSclxMappings")).setSelected(true);
             assertTrue(imported.supportsCommand(AppCommand.SAVE_ACTIVE));
-            var counts = (ListView<?>) imported.root().lookup("#sclxPreviewCounts");
+            var counts = (ListView<?>) FxTestSupport.findById(imported.root(), "sclxPreviewCounts");
             assertTrue(counts.getItems().stream().anyMatch(value -> value.toString().contains("nmrPolicyVersions")));
             var session = MainWindow.sharedSessionState();
             var admin = session.authenticatedUser().orElseThrow();
@@ -230,13 +230,13 @@ class PaneSaveCoverageTest
                     admin.companyCode(), java.util.Set.of(ReservedSecurityRole.ACCOUNTANT), admin.authenticatedAt(), admin.lastActivityAt());
             session.setAuthenticatedUser(accountant);
             assertFalse(imported.supportsCommand(AppCommand.SAVE_ACTIVE));
-            assertTrue(((Button) imported.root().lookup("#commitPreviewedSclxButton")).getTooltip().getText().contains("Company Administration"));
+            assertTrue(((Button) FxTestSupport.findById(imported.root(), "commitPreviewedSclxButton")).getTooltip().getText().contains("Company Administration"));
             session.setAuthenticatedUser(new AuthenticatedUserSession(admin.userId(), admin.username(), admin.displayName(),
                     admin.companyCode(), java.util.Set.of(ReservedSecurityRole.VIEWER), admin.authenticatedAt(), admin.lastActivityAt()));
             assertFalse(imported.supportsCommand(AppCommand.SAVE_ACTIVE));
             session.setAuthenticatedUser(accountant);
             assertFalse(imported.supportsCommand(AppCommand.SAVE_ACTIVE));
-            assertTrue(((Button) imported.root().lookup("#commitPreviewedSclxButton")).getTooltip().getText().contains("Company Administration"));
+            assertTrue(((Button) FxTestSupport.findById(imported.root(), "commitPreviewedSclxButton")).getTooltip().getText().contains("Company Administration"));
             session.setAuthenticatedUser(admin);
             assertTrue(imported.supportsCommand(AppCommand.SAVE_ACTIVE));
             javafx.application.Platform.runLater(() -> Window.getWindows().stream()

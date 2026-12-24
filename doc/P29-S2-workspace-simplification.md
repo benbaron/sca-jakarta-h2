@@ -22,7 +22,7 @@ This is a composition change to the existing application. Prior donor decisions 
 | Shell | Resizable/collapsible navigation and the remaining work area; Inspector and its toggle/shortcut/context action removed |
 | Dashboard | Two cards in each named Overview, Budget, Open items / Reconciliation, or Recent transactions / Links pane |
 | Journal | Journal: filters + register; Entry: header + lines; Additional Details: one form; Supplemental Details: one table with compact local actions for every kind |
-| Report Library | Report list + either Parameters or Preview; explicit Run Report opens Preview |
+| Report Library | Report list and parameters in the workspace. Preview Report opens a separate window. |
 | Event Accounting | Event scope/summary + either linked transactions or bank activity |
 | Banking | Banks or Bank accounts, each using the existing two-section table/editor layout; global New/Save follows the selected view and preserves hidden drafts |
 | Asset Register | Asset list + either asset editor or lifecycle history |
@@ -30,7 +30,7 @@ This is a composition change to the existing application. Prior donor decisions 
 | Property Custody | Subjects + either custody event draft or history |
 | Recognition Assistant | Open items + either recognition draft or due proposals |
 | Merchant Settlement Assistant | Receivables + either settlement draft or NMR items |
-| Import Preview | Messages or selected-message detail + selected result view; accepted/rejected COA results are separate work panes |
+| Import | Compact status and actions plus one selected pane for files, bank statements, results, messages, or approvals. Exchequer Edit Entry retains its form and lines. |
 | Period Close | Existing close history and readiness each retain two sections; review draft has editor + references, retained reviews have history + details |
 | Payees, Merchants, Fund Transfers, NMR Policies | Scrolling header chrome above two table/editor sections; redundant outer header split removed |
 | Other routes | Reviewed through the complete canonical route inventory; existing one/two-section layouts retained |
