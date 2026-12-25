@@ -2,11 +2,11 @@
 plan_version: 599
 active_phase: P27
 active_slice: P27-C44
-active_status: IN_PROGRESS
+active_status: VERIFYING
 active_branch: codex/P27-C44-report-plugins
 active_pull_request: null
-active_head: 736c9150cb6b357fe020a3a644c9db0825e9e039
-next_action: "Verify optional SCA reports on both classpaths."
+active_head: 7c0ead6f2e7526dcb962ef881ab9d7d3d3cafdc6
+next_action: "Obtain publication authorization, open the Jakarta PR and verify in UTC and on Windows."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -33,6 +33,18 @@ the provider. A separate JavaFX probe verified the two Report Library lists
 and visibility of the layout checkbox on both statements. The Maven JavaFX
 launcher classpath probe found 20 standard reports and 25 with the optional
 provider. Native Windows acceptance and GitHub checks remain pending.
+
+Implementation commit `7c0ead6f` is local. Publication authorization is pending.
+The packaged provider passed four Exchequer form tests, and a saved-default
+probe retained PDF preference and selected Trial Balance after removal.
+The headless Mountain time clean verify run reported 1,466 tests, 245 skips,
+zero errors and three failures in IntegratedPortabilityTest. The unchanged
+736c9150 baseline reproduced the seven-hour reconciliation timestamp shift
+on the remapping case. All four portability tests passed on this branch
+under UTC. No accounting or timestamp code changed. Packaging verification
+ran separately because the failing tests stop the normal Maven lifecycle.
+Both JARs matched the tested artifacts entry for entry. The next CI run
+should verify the entire build in UTC and track the timezone issue separately.
 
 ### P27-C43 Report headers and company-neutral labels
 
