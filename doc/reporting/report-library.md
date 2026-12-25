@@ -4,6 +4,78 @@
 
 The Report Library is the single production surface for financial and operational reports. Reports read authoritative H2-backed query services and semantic templates; they do not create a second ledger or reporting data store.
 
+## Optional SCA reports
+
+The standard distribution has 20 reports. Balance Sheet, Income Statement,
+Transactions List, Bank Account Activity, Fund Transfers and the accounting
+packet remain available. The optional provider adds five reports and two layouts.
+
+| Optional item | Where it appears |
+| --- | --- |
+| Workbook Summary and WorkbookTables | Report Library and company default report choices |
+| Checks and Transfers | Report Library and company default report choices |
+| NMR Liabilities and NMR Period Movements | Report Library and company default report choices |
+| Balance Sheet and Income Statement forms | Workbook layout checkbox on the existing statements |
+
+### Install and remove
+
+Close the application. Use the **matching version** of the trusted
+`-sca-reports.jar` built alongside the application. A plugin runs Java code
+with application privileges. Keep the JAR outside the build directory.
+For a packaged application, add it to the Java launcher's existing classpath.
+Use a semicolon to separate Windows classpath entries or a colon on Linux
+and macOS. The ordinary distribution must omit the optional JAR from any
+wildcard classpath. A JAR in the download folder alone does nothing.
+
+For the Maven desktop launcher, run `mvn clean package` to build both files.
+For example, in PowerShell at the repository root, use the following commands
+once to put the provider in a stable location.
+
+```powershell
+$provider = Join-Path $HOME "sca-reports.jar"
+Copy-Item -Path "target/*-sca-reports.jar" -Destination $provider
+```
+
+Start the SCA configuration with this command or save it in a dedicated shortcut.
+
+```powershell
+mvn -Pui "-DreportPlugin=$HOME/sca-reports.jar" javafx:run
+```
+
+On Linux or macOS the equivalent command is
+`mvn -Pui "-DreportPlugin=$HOME/sca-reports.jar" javafx:run` after copying
+the provider to that location. Use an absolute path. Recopy the version-matched
+provider after an upgrade.
+
+To remove the plugin, close the program, remove the classpath entry or launch
+without the property (`mvn -Pui javafx:run`), then restart. A saved default
+whose provider is absent falls back to Trial Balance. The launcher choice
+applies across companies in the process. It makes no database changes.
+This option controls report availability only. Journal entry, import,
+NMR accounting and historical records keep their existing behavior.
+
+### Acceptance check
+
+1. Launch without the provider. Verify that the five optional reports are
+   absent in Report Library and Company Admin. Run Balance Sheet and Income
+   Statement and check that both work without a Workbook layout control.
+2. Restart with the provider. Preview both layouts, export a PDF and run
+   WorkbookTables. Verify the schedule tabs and the separate XLSX sheets.
+3. Save Workbook Summary as a company's default report. Restart without the
+   provider and check that Trial Balance opens for that company.
+
+### Provider contract
+
+Java ServiceLoader discovers `org.nonprofitbookkeeping.report.ReportPlugin`
+once on the application classpath. The service descriptor and Workbook Summary
+template ship only with the optional provider. Providers must be stateless.
+The host owns company selection, queries, headings, preview and export.
+Conflicting claims and attempts to replace a core report fail registration.
+This first version supports the enumerated optional report slots and the two
+statement layouts. Adding a new report ID still requires a host change.
+Use `mvn clean verify` without the launch property to exercise the provider
+regressions and both packaged classpaths.
+
 ## Typed catalog
 
 `ReportDefinition` is the selectable report catalog. Every entry identifies:

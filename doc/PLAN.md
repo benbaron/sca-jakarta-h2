@@ -1,15 +1,38 @@
 ---
-plan_version: 598
+plan_version: 599
 active_phase: P27
-active_slice: P27-C43
-active_status: VERIFYING
-active_branch: codex/P27-C43-report-headers
-active_pull_request: 474
-active_head: f7bc2de4c46663c614dc69a9b366d3d207181791
-next_action: "Review Maven PR Tests and native Windows output for PR #474."
+active_slice: P27-C44
+active_status: IN_PROGRESS
+active_branch: codex/P27-C44-report-plugins
+active_pull_request: null
+active_head: 736c9150cb6b357fe020a3a644c9db0825e9e039
+next_action: "Verify optional SCA reports on both classpaths."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
+
+### P27-C44 Optional SCA report provider
+
+PR #474 merged at `736c9150`. The owner requested an optional SCA report
+installation for the general application. This slice covers report discovery,
+startup classpath selection, company defaults, execution and packaging.
+See the [installation and acceptance checks](reporting/report-library.md#optional-sca-reports)
+and the Word manual. Journal entry, accounting operations, imports, database
+schema and previously posted data remain unchanged.
+
+The donor NonprofitAccounting Plugin contract exposes the application
+context and JavaFX menus. Here the existing Report Library owns navigation,
+so providers supply typed report results and statement layouts via Java
+ServiceLoader. Use the same version of the host and provider. New report IDs
+still require host support. A future installer can manage the launcher
+classpath if users need graphical deployment.
+
+Baseline compilation succeeded. The targeted report and JavaFX regressions
+passed under Xvfb. Isolated packaging checks passed both with and without
+the provider. A separate JavaFX probe verified the two Report Library lists
+and visibility of the layout checkbox on both statements. The Maven JavaFX
+launcher classpath probe found 20 standard reports and 25 with the optional
+provider. Native Windows acceptance and GitHub checks remain pending.
 
 ### P27-C43 Report headers and company-neutral labels
 

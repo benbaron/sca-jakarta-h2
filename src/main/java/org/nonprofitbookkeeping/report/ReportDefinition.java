@@ -236,7 +236,20 @@ public enum ReportDefinition
 
     public static List<ReportDefinition> catalog()
     {
-        return List.copyOf(Arrays.asList(values()));
+        return Arrays.stream(values()).filter(ReportPlugins::isAvailable).toList();
+    }
+
+    /**
+     * Identifies reserved slots so older saved IDs can survive plugin removal.
+     * @return true when execution requires a provider
+     */
+    boolean requiresPlugin()
+    {
+        return switch (this)
+        {
+            case WORKBOOK_SUMMARY, WORKBOOK_TABLES, CHECKS_AND_TRANSFERS, NMR_LIABILITIES, NMR_PERIOD_MOVEMENTS -> true;
+            default -> false;
+        };
     }
 
     public enum ReportSource
