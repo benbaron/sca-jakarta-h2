@@ -19,7 +19,7 @@ public final class SemanticReportTemplateLoader
     public static JsonNode load(String templateId)
     {
         String resource = BASE + templateId + ".report.json";
-        try (InputStream in = SemanticReportTemplateLoader.class.getResourceAsStream(resource))
+        try (InputStream in = org.nonprofitbookkeeping.report.ReportPlugins.openTemplate(resource))
         {
             if (in == null)
             {

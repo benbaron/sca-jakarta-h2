@@ -197,7 +197,7 @@
         <executions>
           <execution>
             <id>stage-sca-reports</id>
-            <phase>prepare-package</phase>
+            <phase>process-classes</phase>
             <goals><goal>copy-resources</goal></goals>
             <configuration>
               <outputDirectory>${project.build.directory}/sca-reports</outputDirectory>
@@ -276,9 +276,9 @@
             <goals><goal>test</goal></goals>
             <configuration>
               <classesDirectory>${project.build.directory}/${project.build.finalName}.jar</classesDirectory>
-              <includes><include>**/ReportPluginPackagingIT.java</include></includes>
+              <includes><include>**/ReportPluginPackagingIT.java</include><include>**/ReportPluginWindowIT.java</include></includes>
               <reportNameSuffix>standard</reportNameSuffix>
-              <systemPropertyVariables><expectedPlugin>false</expectedPlugin></systemPropertyVariables>
+              <systemPropertyVariables><expectedPlugin>false</expectedPlugin><user.home>${project.build.directory}/standard-home</user.home></systemPropertyVariables>
             </configuration>
           </execution>
           <execution>
@@ -295,6 +295,19 @@
               </additionalClasspathElements>
             </configuration>
           </execution>
+          <execution>
+            <id>verify-managed</id>
+            <phase>verify</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <classesDirectory>${project.build.directory}/${project.build.finalName}.jar</classesDirectory>
+              <includes><include>**/ManagedReportsIT.java</include></includes>
+              <reportNameSuffix>managed</reportNameSuffix>
+              <systemPropertyVariables>
+                <managedJar>${project.build.directory}/${project.build.finalName}-sca-reports.jar</managedJar>
+              </systemPropertyVariables>
+            </configuration>
+          </execution>
         </executions>
         <configuration>
           <useModulePath>false</useModulePath>
@@ -305,6 +318,21 @@
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>exec-maven-plugin</artifactId>
         <version>${maven.exec.plugin.version}</version>
+        <executions>
+          <execution>
+            <id>index-sca-reports</id>
+            <phase>process-classes</phase>
+            <goals><goal>exec</goal></goals>
+            <configuration>
+              <executable>${java.home}/bin/java</executable>
+              <arguments>
+                <argument>${project.basedir}/src/build/ReportPackageIndex.java</argument>
+                <argument>${project.build.directory}/sca-reports</argument>
+                <argument>${project.build.outputDirectory}/sca-reports.properties</argument>
+              </arguments>
+            </configuration>
+          </execution>
+        </executions>
         <configuration>
           <mainClass>org.nonprofitbookkeeping.app.Main</mainClass>
         </configuration>

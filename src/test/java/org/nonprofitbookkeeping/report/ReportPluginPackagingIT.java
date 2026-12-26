@@ -14,6 +14,16 @@ import static org.nonprofitbookkeeping.report.ReportDefinition.*;
 /** Runs in separate JVMs against the two actual distribution classpaths during verify. */
 class ReportPluginPackagingIT
 {
+    /**
+     * Exercises all reports with the actual distribution dependencies.
+     * @param directory temporary company database
+     * @throws Exception if any report fails to execute
+     */
+    @Test void verifyReportExecution(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception
+    {
+        new ExchequerReportFormsTest().everyReportUsesTheSameCompanyAndScopeParameters(directory);
+    }
+
     /** Confirms the provider, definitions, forms and template travel together. */
     @Test void verifyDistribution()
     {

@@ -84,7 +84,7 @@ public final class NmrPeriodReportBuilder
         var table = new ReportTableModel(request.definition().id(), request.definition().displayName(),
                 format.formatDate(result.start()) + " through " + format.formatDate(result.end())
                         + (result.ready() ? " — Movement coverage: COMPLETE" : " — Movement coverage: INCOMPLETE"), columns, rows);
-        return NmrLiabilityReportBuilder.render(request, table, format);
+        return ReportTableExport.render(request, table, format);
     }
 
     private static Map<String, BigDecimal> amounts(NmrPeriodQueryService.Summary summary)

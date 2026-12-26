@@ -7,8 +7,49 @@ import java.util.ServiceLoader;
 /** Immutable provider selection for the running application. No database or directory scanning. */
 public final class ReportPlugins
 {
-    private static final ReportPlugins INSTALLED = new ReportPlugins(
-            ServiceLoader.load(ReportPlugin.class, ReportPlugin.class.getClassLoader()));
+    private static final java.util.List<ReportPlugin> LAUNCHER = ServiceLoader
+            .load(ReportPlugin.class, ReportPlugin.class.getClassLoader()).stream()
+            .map(ServiceLoader.Provider::get).toList();
+    private static final ReportPlugins INSTALLED = discover();
+
+    /** @return startup snapshot with explicit launcher configuration taking precedence */
+    private static ReportPlugins discover()
+    {
+        if (!LAUNCHER.isEmpty())
+            return new ReportPlugins(LAUNCHER);
+        try
+        {
+            var installed = InstalledReports.loadProvider(ReportPluginStore.location());
+            if (installed != null)
+                return new ReportPlugins(java.util.List.of(installed));
+        }
+        catch (java.io.IOException | ReflectiveOperationException | LinkageError | RuntimeException failure)
+        {
+            System.getLogger(ReportPlugins.class.getName()).log(System.Logger.Level.WARNING,
+                    "Report plugin unavailable. Repair it in Administration > Plugins.", failure);
+        }
+        return new ReportPlugins(java.util.List.of());
+    }
+
+    /** @return true when the launcher supplies the provider independently of managed preferences */
+    public static boolean isLauncherManaged()
+    {
+        return !LAUNCHER.isEmpty();
+    }
+
+    /**
+     * Opens a template from the same provider that supplies the report.
+     * @param resource absolute template resource name
+     * @return template stream or null when unavailable
+     */
+    public static java.io.InputStream openTemplate(String resource)
+    {
+        var provider = INSTALLED.reports.get(ReportDefinition.WORKBOOK_SUMMARY);
+        if (provider != null && provider.getClass().getClassLoader() instanceof InstalledReports loader)
+            return loader.getResourceAsStream(resource.substring(1));
+        return ReportPlugins.class.getResourceAsStream(resource);
+    }
+
     private final Map<ReportDefinition, ReportPlugin> reports = new EnumMap<>(ReportDefinition.class);
     private final Map<ReportDefinition, ReportPlugin> layouts = new EnumMap<>(ReportDefinition.class);
 

@@ -19,54 +19,52 @@ packet remain available. The optional provider adds five reports and two layouts
 
 ### Install and remove
 
-Close the application. Use the **matching version** of the trusted
-`-sca-reports.jar` built alongside the application. A plugin runs Java code
-with application privileges. Keep the JAR outside the build directory.
-For a packaged application, add it to the Java launcher's existing classpath.
-Use a semicolon to separate Windows classpath entries or a colon on Linux
-and macOS. The ordinary distribution must omit the optional JAR from any
-wildcard classpath. A JAR in the download folder alone does nothing.
+1. Open **Administration → Plugins** as a security administrator.
+2. Choose **Install plugin…** and select the matching
+   `*-sca-reports.jar`. Select the small reports package, not the application.
+3. Check **Next start** and restart using the normal launcher. Open **Report Library**.
 
-For the Maven desktop launcher, run `mvn clean package` to build both files.
-For example, in PowerShell at the repository root, use the following commands
-once to put the provider in a stable location.
+The installer copies the package to this desktop account. You can move the
+download afterwards. **Enable SCA reports on next start** toggles availability
+without removing the copy. **Update plugin…** replaces it after validation.
+**Uninstall…** asks for confirmation and removes only the managed copy.
+Changes apply after restarting all application windows for this desktop user.
+Other desktop users choose their own installation. Existing accounting records,
+imports, and previously exported documents remain unchanged.
 
-```powershell
-$provider = Join-Path $HOME "sca-reports.jar"
-Copy-Item -Path "target/*-sca-reports.jar" -Destination $provider
-```
+The package must come from the same build as the application. If an upgrade
+changes the report files, the application skips the incompatible package.
+Choose **Update plugin…** to repair it. If a saved default is unavailable,
+the company opens Trial Balance. The manager shows the current session and
+next start separately. For a legacy classpath installation, first restart
+without the optional classpath entry or `-DreportPlugin` option.
 
-Start the SCA configuration with this command or save it in a dedicated shortcut.
+### Build and deployment
 
-```powershell
-mvn -Pui "-DreportPlugin=$HOME/sca-reports.jar" javafx:run
-```
-
-On Linux or macOS the equivalent command is
-`mvn -Pui "-DreportPlugin=$HOME/sca-reports.jar" javafx:run` after copying
-the provider to that location. Use an absolute path. Recopy the version-matched
-provider after an upgrade.
-
-To remove the plugin, close the program, remove the classpath entry or launch
-without the property (`mvn -Pui javafx:run`), then restart. A saved default
-whose provider is absent falls back to Trial Balance. The launcher choice
-applies across companies in the process. It makes no database changes.
-This option controls report availability only. Journal entry, import,
-NMR accounting and historical records keep their existing behavior.
+Run `mvn clean package` with a JDK to create the application and optional
+provider under `target`. Distribute the provider separately. Keep it off the
+ordinary launcher classpath. The managed copy lives in
+`${user.home}/.nonprofitbookkeeping/plugins/sca-reports.bin`. It contains a
+one-byte enabled flag and the original JAR. The application checks runtime
+files against a SHA-256 index generated from the staged provider at build
+time. It uses a verified in-memory snapshot, so replacing the file cannot
+alter open reports. The manager supports the SCA provider only. Trusted
+administrators can still use the explicit Maven launch option
+`mvn -Pui "-DreportPlugin=/absolute/path/to/provider.jar" javafx:run`.
+This executes classpath code directly, outside the managed verification path.
 
 ### Acceptance check
 
 1. Launch without the provider. Verify that the five optional reports are
    absent in Report Library and Company Admin. Run Balance Sheet and Income
    Statement and check that both work without a Workbook layout control.
-2. Restart with the provider. Preview both layouts, export a PDF and run
+2. Install the provider in Administration → Plugins and restart. Preview both layouts, export a PDF and run
    WorkbookTables. Verify the schedule tabs and the separate XLSX sheets.
-3. Save Workbook Summary as a company's default report. Restart without the
-   provider and check that Trial Balance opens for that company.
+3. Save Workbook Summary as a company's default report. Disable the provider in Administration → Plugins, restart and check that Trial Balance opens for that company.
 
 ### Provider contract
 
-Java ServiceLoader discovers `org.nonprofitbookkeeping.report.ReportPlugin`
+For explicit launcher installations, Java ServiceLoader discovers `org.nonprofitbookkeeping.report.ReportPlugin`
 once on the application classpath. The service descriptor and Workbook Summary
 template ship only with the optional provider. Providers must be stateless.
 The host owns company selection, queries, headings, preview and export.

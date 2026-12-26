@@ -86,7 +86,7 @@ public final class MerchantReceivableReportBuilder
                         + " movements. Totals/GL controls include all receivables, including unclassified ones. Withholding never reduces receivable or NMR; observations are not summed.")));
         var table = new ReportTableModel(request.definition().id(), request.definition().displayName(),
                 format.formatDate(result.start()) + " through " + format.formatDate(result.end()) + (result.ready() ? " — Coverage: COMPLETE" : " — Coverage: INCOMPLETE"), columns, rows);
-        return NmrLiabilityReportBuilder.render(request, table, format);
+        return ReportTableExport.render(request, table, format);
     }
 
     private static Map<String, BigDecimal> amounts(MerchantReceivableQueryService.Summary s)

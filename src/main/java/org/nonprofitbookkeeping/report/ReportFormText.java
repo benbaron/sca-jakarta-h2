@@ -7,11 +7,11 @@ import java.time.LocalDate;
 import java.util.stream.Collectors;
 
 /** Text and CSV views of printable report sections. */
-final class ReportFormText
+public final class ReportFormText
 {
     private ReportFormText() {}
 
-    static String render(ReportForm form, FinancialReportDisplayFormat format, boolean csv)
+    public static String render(ReportForm form, FinancialReportDisplayFormat format, boolean csv)
     {
         if (form.separateSections()) return renderSchedules(form, format, csv);
         var columns = form.sections().get(0).columns();
