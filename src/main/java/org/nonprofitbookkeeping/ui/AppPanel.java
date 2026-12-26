@@ -100,6 +100,9 @@ public interface AppPanel
 
     default void onPanelShown() {}
 
+    /** Releases any secondary windows when the panel leaves the workspace. */
+    default void onPanelClosed() {}
+
     /** Activates this panel with the previous workspace's identity and visible title. */
     default void onPanelShownFrom(AppPanelId origin, String originTitle)
     {

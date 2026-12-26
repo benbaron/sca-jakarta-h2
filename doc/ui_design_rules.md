@@ -45,6 +45,12 @@ P29-S2 replaces the three-column shell with left navigation and the work area. T
 
 Every destination and logical tab has horizontal and vertical overflow access when its content exceeds the available size. Forms retain scrolling and tables retain independent horizontal/vertical scrolling; reducing the window must not make controls unreachable. Do not disable a needed scrollbar axis. The earlier obligation to add nested resize bars around every Journal subsection is superseded by the two-section limit. See [P29-S2](P29-S2-workspace-simplification.md) for the complete route review and user checks.
 
+Import uses peer tabs for file selection, bank statements, results, messages,
+and approvals. The Exchequer entry editor keeps its fields and split lines
+in two center sections. Report Library keeps its list and parameters in the
+workspace. **Preview Report** opens a separate top-level window that closes
+when its original workspace closes or changes company or database.
+
 ## Full text hover tooltips
 
 Every production JavaFX widget with visible non-blank display text should expose that full text in a hover tooltip so clipped, abbreviated, or partially hidden labels remain readable. This applies to labels, buttons, check boxes, radio buttons, menu buttons, table/list/tree cells, combo boxes, choice boxes, date pickers, spinners, and similar non-text-entry controls.

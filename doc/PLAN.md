@@ -1,17 +1,48 @@
 ---
-plan_version: 600
-active_phase: P27
-active_slice: P27-C44
+plan_version: 604
+active_phase: P29
+active_slice: P29-C15
 active_status: VERIFYING
-active_branch: codex/P27-C44-report-plugins
-active_pull_request: null
-active_head: e16c97358f8a9a9122d17bf81fee731d113ced86
-next_action: "Await publication authorization for P27-C44, then open a PR, inspect CI and check native Windows restart behavior."
+active_branch: codex/P29-C15-workspace-rows-and-report-preview
+active_pull_request: 476
+active_head: 07de6ac40389d1ad7cab6cdf3d1ade49b1dc4433
+next_action: "Run gh pr checks 476 and review the Import tabs and report preview on Windows."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C44 Optional SCA report provider
+### P29-C15 Two-row center panes and separate report preview
+
+Start on main `736c9150` after PR #474. Audit every canonical production
+destination and its subpanes. Limit stacked work areas to two, keeping
+ordinary form and table rows and locally scrolling command controls. Put
+Import file/setup, review results, messages and approvals in named panes.
+Open the Report Library preview in a resizable top-level window.
+
+Implemented in `ddab2ee8`. Standard Import shows one active work pane below
+its status and recovery controls. Exchequer entry editing retains two center
+sections for the form and splits. Report Library leaves parameters in the
+workspace and opens one owned, modeless preview window per library. Closing
+the tab or leaving its company/database scope closes the preview. Updated the
+[layout inventory](P29-S2-workspace-simplification.md), reporting guide, UI
+rules, panel guide and Word manual.
+
+The production route check passed for all 25 canonical destinations and their
+work panes. It now checks both nested split sections and vertically stacked
+table/list regions. No additional production panel needed a layout change.
+All 82 focused checks passed under Xvfb, including the report preview stage,
+the full production route inventory, and the Import review and Save workflows.
+Updated an older source guard for the shared persisted divider in `0e20c37b`.
+Java 17 `mvn clean verify` passed with 1,467 tests reported, zero failures or
+errors, and 246 headless skips. For desktop review, shrink the Import workspace,
+visit each tab, then open, resize, refresh and close a Report Library preview.
+Integrated main `cca95d38` with the optional report provider from PR #475.
+Opened [PR #476](https://github.com/benbaron/sca-jakarta-h2/pull/476) at
+`07de6ac4`. Check the latest run from the
+[PR checks page](https://github.com/benbaron/sca-jakarta-h2/pull/476/checks).
+Native Windows review remains pending.
+
+### P27-C44 Optional SCA report provider — merged in #475
 
 PR #474 merged at `736c9150`. The owner requested an optional SCA report
 installation for the general application. This slice covers report discovery,
@@ -56,7 +87,7 @@ ran separately because the failing tests stop the normal Maven lifecycle.
 Both JARs matched the tested artifacts entry for entry. The next CI run
 should verify the entire build in UTC and track the timezone issue separately.
 
-### P27-C43 Report headers and company-neutral labels
+### P27-C43 Report headers and company-neutral labels — merged in #474
 
 Start from current main `e939416e` after PR #473. Audit every Report
 Library definition and its preview and export paths. Use a common company

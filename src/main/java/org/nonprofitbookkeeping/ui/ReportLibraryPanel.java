@@ -3,6 +3,7 @@ package org.nonprofitbookkeeping.ui;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
@@ -20,6 +21,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import javafx.stage.Stage;
+import javafx.stage.Window;
 import javafx.util.Duration;
 import javafx.util.StringConverter;
 import org.nonprofitbookkeeping.report.ReportDefinition;
@@ -63,6 +66,7 @@ public class ReportLibraryPanel implements AppPanel
     private final ListView<ReportDefinition> reportList = new ListView<>();
     private final TextArea preview = new TextArea();
     private final BorderPane previewHost = new BorderPane();
+    private Stage previewWindow;
     private final Label status = new Label();
     private final Label startLabel = new Label("Start date:");
     private final Label endLabel = new Label("End date:");
@@ -106,7 +110,6 @@ public class ReportLibraryPanel implements AppPanel
     private final PauseTransition dividerSaveDelay = new PauseTransition(Duration.millis(350));
 
     private SplitPane workspaceSplit;
-    private final WorkPaneTabs reportViews = new WorkPaneTabs("reportLibraryWorkPanes");
     private ReportResult currentResult;
     private ReportRequest previewRequest;
     private long previewGeneration;
@@ -129,10 +132,10 @@ public class ReportLibraryPanel implements AppPanel
                 new JasperPdfFinancialReportAdapter(companyFormat));
         adapters.put(FinancialReportExportFormat.XLSX, new PoiXlsxFinancialReportAdapter());
 
-        Button run = new Button("Run");
+        Button run = new Button("Preview Report");
         run.setId("reportLibraryRun");
         Button export = new Button("Export");
-        ControlHelp.tip(run, "Refresh the preview using the current report filters.");
+        ControlHelp.tip(run, "Open the report in its own window using the current parameters.");
         ControlHelp.tip(export, "Generate the report with the current filters and save it in the selected file format.");
         UiPermissionGate.gate(export, ApplicationPermission.EXPORT, "Export a financial report");
         Button drillLedger = new Button("Drill to Journal");
@@ -143,7 +146,7 @@ public class ReportLibraryPanel implements AppPanel
         setVisibleManaged(workbookLayout, false);
         ControlHelp.tip(workbookLayout, "Preview the Exchequer form and use it when exporting PDF.");
         workbookLayout.selectedProperty().addListener((obs, previous, current) -> {
-            if (currentResult != null) setPreview(currentResult);
+            if (currentResult != null && previewWindow != null) setPreview(currentResult);
         });
         var actions = new javafx.scene.layout.FlowPane(8, 6,
                 run, export, drillLedger, new Label("Export format:"), exportFormat, workbookLayout);
@@ -290,7 +293,7 @@ public class ReportLibraryPanel implements AppPanel
             return;
         }
         applyActivePeriodDefaults(selectedPeriodStart);
-        if (reportList.getSelectionModel().getSelectedItem() != null)
+        if (previewWindow != null && previewWindow.isShowing())
         {
             runReport();
         }
@@ -345,6 +348,9 @@ public class ReportLibraryPanel implements AppPanel
         previewHost.setCenter(preview);
         previewHost.setMinWidth(0.0);
         previewHost.setMinHeight(0.0);
+        previewHost.setId("reportLibraryPreviewWindow");
+        WorkspaceTextContrastEnforcer.install(previewHost);
+        FullTextTooltipInstaller.install(previewHost);
     }
 
     private void configureWorkspace()
@@ -386,17 +392,8 @@ public class ReportLibraryPanel implements AppPanel
         parameterRegion.setMinWidth(0.0);
         parameterRegion.setMinHeight(0.0);
 
-        VBox previewRegion = new VBox(8,
-                new Label("Preview"),
-                previewHost);
-        previewRegion.setPadding(new Insets(8));
-        previewRegion.setMinWidth(0.0);
-        previewRegion.setMinHeight(0.0);
-        VBox.setVgrow(previewHost, Priority.ALWAYS);
-
-        reportViews.addPane("Parameters", parameterRegion)
-                .addPane("Preview", previewRegion);
-        workspaceSplit = new SplitPane(reportList, reportViews);
+        parameterRegion.setId("reportLibraryParameters");
+        workspaceSplit = new SplitPane(reportList, PanelViewport.section(parameterRegion));
         workspaceSplit.setId("reportLibrarySplit");
         workspaceSplit.setDividerPositions(loadDividerPosition());
         installDividerPersistence(workspaceSplit, STATE_DIVIDER, dividerSaveDelay);
@@ -423,11 +420,7 @@ public class ReportLibraryPanel implements AppPanel
 
     private void configureActions(Button run, Button export, Button drillLedger)
     {
-        run.setOnAction(event ->
-        {
-            reportViews.getSelectionModel().select(1);
-            runReport();
-        });
+        run.setOnAction(event -> runReport());
         export.setOnAction(event -> exportReport());
         drillLedger.setOnAction(event -> drillToJournal());
         reportList.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, definition) -> {
@@ -435,7 +428,6 @@ public class ReportLibraryPanel implements AppPanel
             {
                 refreshParameterVisibility(definition);
                 parametersChanged();
-                runReport();
             }
         });
     }
@@ -594,7 +586,7 @@ public class ReportLibraryPanel implements AppPanel
         {
             // An incomplete filter cannot describe the displayed result.
         }
-        clearPreview("Report parameters changed. Choose Run to refresh the preview.");
+        clearPreview("Report parameters changed. Choose Preview Report to refresh.");
     }
 
     private void clearPreview(String message)
@@ -668,6 +660,13 @@ public class ReportLibraryPanel implements AppPanel
             return;
         }
 
+        Window owner = root.getScene() == null ? null : root.getScene().getWindow();
+        if (owner == null || !owner.isShowing())
+        {
+            clearPreview("Open Report Library in the application window before previewing a report.");
+            return;
+        }
+        openPreviewWindow(owner, request);
         clearPreview("Generating " + request.definition().displayName() + "...");
         previewRequest = request;
         long generation = previewGeneration;
@@ -685,16 +684,61 @@ public class ReportLibraryPanel implements AppPanel
                 });
     }
 
+    private void openPreviewWindow(Window owner, ReportRequest request)
+    {
+        if (previewWindow == null)
+        {
+            var window = new Stage();
+            window.initOwner(owner);
+            if (owner instanceof Stage stage) window.getIcons().setAll(stage.getIcons());
+            Node workspace = root;
+            while (workspace.getParent() != null && !workspace.getStyleClass().contains("production-workspace"))
+            {
+                workspace = workspace.getParent();
+            }
+            previewHost.getStyleClass().setAll(workspace.getStyleClass());
+            boolean dark = AtlantaFxThemeManager.isDark(MainWindow.sharedSessionState().preferences().themePreference());
+            WorkspaceTextContrastEnforcer.apply(previewHost, dark);
+            var scene = new Scene(previewHost, 1100, 750);
+            scene.getStylesheets().setAll(owner.getScene().getStylesheets());
+            scene.addEventHandler(javafx.scene.input.KeyEvent.KEY_PRESSED, event ->
+            {
+                if (event.getCode() == javafx.scene.input.KeyCode.ESCAPE) window.close();
+            });
+            window.setScene(scene);
+            window.setOnHidden(event ->
+            {
+                previewWindow = null;
+                window.setScene(null);
+                previewGeneration++;
+                previewRequest = null;
+                currentResult = null;
+                preview.clear();
+                previewHost.setCenter(preview);
+            });
+            previewWindow = window;
+        }
+        previewWindow.setTitle(request.definition().displayName() + " — Report Preview");
+        previewWindow.show();
+        previewWindow.toFront();
+    }
+
+    @Override
+    public void onPanelClosed()
+    {
+        if (previewWindow != null) previewWindow.close();
+    }
+
     private void setPreview(ReportResult result)
     {
         if (usesWorkbookForm(result))
         {
-            previewHost.setCenter(new FormattedReportFxRenderer(companyFormat).render(result.form()));
+            displayPreview(new FormattedReportFxRenderer(companyFormat).render(result.form()));
             return;
         }
         if (result.semantic())
         {
-            previewHost.setCenter(new SemanticReportFxRenderer(companyFormat).render(
+            displayPreview(new SemanticReportFxRenderer(companyFormat).render(
                     result.semanticTemplate(),
                     result.semanticValues(),
                     result.headerLines()));
@@ -708,13 +752,19 @@ public class ReportLibraryPanel implements AppPanel
                     AppPanelId.REPORT_LIBRARY,
                     preferencesService,
                     companyCode);
-            previewHost.setCenter(tablePreview);
+            displayPreview(tablePreview);
         }
         else
         {
             preview.setText(result.text());
             previewHost.setCenter(preview);
         }
+    }
+
+    private void displayPreview(Node content)
+    {
+        PanelViewport.prepare(content, "report-preview");
+        previewHost.setCenter(content);
     }
 
     private boolean usesWorkbookForm(ReportResult result)
@@ -776,7 +826,7 @@ public class ReportLibraryPanel implements AppPanel
             previewGeneration++;
             previewRequest = result.request();
             currentResult = result;
-            setPreview(result);
+            if (previewWindow != null) setPreview(result);
             status.setText("Exported " + result.request().definition().displayName()
                     + " (" + format.label() + ") to " + selected.getName() + ".");
         }

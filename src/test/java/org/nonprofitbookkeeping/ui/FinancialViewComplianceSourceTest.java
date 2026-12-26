@@ -40,7 +40,11 @@ class FinancialViewComplianceSourceTest
         assertSplit("InventoryPanel.java", "inventory-movement-workspace");
         assertSplit("ReconciliationRunsPanel.java", "reconciliation-review");
         assertSplit("PeriodCloseRunsPanel.java", "period-close-tables");
-        assertSplit("ImportPreviewPanel.java", "import-preview-workspace");
+        var importSource = source("ImportPreviewPanel.java");
+        assertTrue(importSource.contains("ResizablePanelHeader.split(controls, importPages, \"import-workspace-pages\""));
+        var headerSource = source("ResizablePanelHeader.java");
+        assertTrue(headerSource.contains("split.setOrientation(Orientation.VERTICAL)"));
+        assertTrue(headerSource.contains("CompanySplitPaneStateBinder.bindHeader"));
     }
 
     @Test

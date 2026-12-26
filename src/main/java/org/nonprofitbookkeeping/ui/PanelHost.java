@@ -42,6 +42,23 @@ public class PanelHost extends TabPane
         this.panelFactory = Objects.requireNonNull(panelFactory, "panelFactory");
         setId("productionPanelHost");
         setTabClosingPolicy(TabClosingPolicy.SELECTED_TAB);
+        getTabs().addListener((javafx.collections.ListChangeListener<Tab>) change ->
+        {
+            while (change.next())
+            {
+                for (Tab removed : change.getRemoved())
+                {
+                    if (removed.getProperties().get(AppPanel.class) instanceof AppPanel panel)
+                    {
+                        panel.onPanelClosed();
+                    }
+                }
+            }
+        });
+        sceneProperty().addListener((observable, previous, current) ->
+        {
+            if (previous != null && current == null) panels.values().forEach(AppPanel::onPanelClosed);
+        });
         getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) ->
         {
             activeId = newTab == null ? null : panelIdFor(newTab);
@@ -423,6 +440,7 @@ public class PanelHost extends TabPane
         }
         Tab tab = new Tab(panel.title(), PanelViewport.wrap(body));
         tab.setUserData(id);
+        tab.getProperties().put(AppPanel.class, panel);
         tab.setClosable(!WorkspaceLayoutPolicy.isPermanentTab(id));
         panel.setCommandCapabilitiesChangedListener(this::notifyCommandCapabilitiesChanged);
         panel.setCommandResultListener(result ->

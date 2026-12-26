@@ -111,6 +111,26 @@ class ImportWorkflowPanelTest
     }
 
     @Test
+    void importTabsKeepFileSetupAndApprovalsOutOfTheResultArea()
+    {
+        FxTestSupport.onFx(() ->
+        {
+            var pages = (TabPane) node("importWorkspacePages");
+            assertEquals(List.of("Choose File", "Bank Statements", "Results", "Messages", "Approvals and Import"),
+                    pages.getTabs().stream().map(Tab::getText).toList());
+            var split = (javafx.scene.control.SplitPane) node("importPreviewWorkspaceSplit");
+            assertEquals(2, split.getItems().size());
+            assertNotNull(FxTestSupport.findById(pages.getTabs().get(0).getContent(), "previewExchequerCsvButton"));
+            assertNotNull(FxTestSupport.findById(pages.getTabs().get(1).getContent(), "previewBankStatementButton"));
+            assertNotNull(FxTestSupport.findById(pages.getTabs().get(2).getContent(), "importPreviewResultTabs"));
+            assertNotNull(FxTestSupport.findById(pages.getTabs().get(3).getContent(), "importPreviewMessages"));
+            assertNotNull(FxTestSupport.findById(pages.getTabs().get(4).getContent(), "commitPreviewedSclxButton"));
+            assertNull(FxTestSupport.findById(split.getItems().get(0), "commitPreviewedSclxButton"));
+            return null;
+        });
+    }
+
+    @Test
     void chooserCancellationAndMissingTargetsNeverWriteOrStartOperations()
     {
         FxTestSupport.onFx(() ->
@@ -835,7 +855,7 @@ class ImportWorkflowPanelTest
     }
     private Node node(String id)
     {
-        return Objects.requireNonNull(panel.root().lookup("#" + id), id);
+        return Objects.requireNonNull(FxTestSupport.findById(panel.root(), id), id);
     }
     private Button button(String id)
     {
