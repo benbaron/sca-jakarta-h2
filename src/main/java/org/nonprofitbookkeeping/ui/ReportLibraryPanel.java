@@ -26,6 +26,7 @@ import javafx.stage.Window;
 import javafx.util.Duration;
 import javafx.util.StringConverter;
 import org.nonprofitbookkeeping.report.ReportDefinition;
+import org.nonprofitbookkeeping.report.ReportPlugins;
 import org.nonprofitbookkeeping.report.AssetInventoryReportQueryService;
 import org.nonprofitbookkeeping.report.ReportDomainFilter;
 import org.nonprofitbookkeeping.report.ReportExecutionService;
@@ -476,8 +477,7 @@ public class ReportLibraryPanel implements AppPanel
 
     private void refreshParameterVisibility(ReportDefinition definition)
     {
-        setVisibleManaged(workbookLayout, definition == ReportDefinition.BALANCE_SHEET
-                || definition == ReportDefinition.INCOME_STATEMENT);
+        setVisibleManaged(workbookLayout, ReportPlugins.findLayout(definition) != null);
         boolean range = definition.dateMode() == ReportDefinition.DateMode.RANGE;
         setVisibleManaged(startLabel, range);
         setVisibleManaged(startDate, range);

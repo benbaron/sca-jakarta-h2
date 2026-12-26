@@ -66,6 +66,7 @@ Production global and panel-local mutation controls reflect the same fixed `Appl
 | Merchant Settlement Assistant | no | ready unchanged preview only | no | Save Settlement and File/toolbar Save create the same canonical payout/fee/optional evidenced NMR-discharge transaction. Chargebacks/refunds route to Journal correction. |
 | Budget Categories, Payees / Counterparties, Merchants | yes | yes | no | Existing stable-ID maintenance services. |
 | Administration — Preferences | no | yes | no | Capabilities follow the selected inner tab. |
+| Administration — Plugins | no | no | no | Security administrators manage SCA Reports for the desktop user. Changes apply at restart. |
 | Administration — Company/User maintenance | yes | yes | no | Stable durable-record maintenance. |
 | Administration — NMR Policies | yes | new version only | no | Save Policy Version; retained terms read-only, End Selected Version saves a reasoned interval change. COMPANY_ADMIN. |
 | Administration — Authentication | no | yes | no | Selected Authentication exposes Save Timeout, with separate Save Password. |

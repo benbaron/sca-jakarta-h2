@@ -4,6 +4,76 @@
 
 The Report Library is the single production surface for financial and operational reports. Reports read authoritative H2-backed query services and semantic templates; they do not create a second ledger or reporting data store.
 
+## Optional SCA reports
+
+The standard distribution has 20 reports. Balance Sheet, Income Statement,
+Transactions List, Bank Account Activity, Fund Transfers and the accounting
+packet remain available. The optional provider adds five reports and two layouts.
+
+| Optional item | Where it appears |
+| --- | --- |
+| Workbook Summary and WorkbookTables | Report Library and company default report choices |
+| Checks and Transfers | Report Library and company default report choices |
+| NMR Liabilities and NMR Period Movements | Report Library and company default report choices |
+| Balance Sheet and Income Statement forms | Workbook layout checkbox on the existing statements |
+
+### Install and remove
+
+1. Open **Administration → Plugins** as a security administrator.
+2. Choose **Install plugin…** and select the matching
+   `*-sca-reports.jar`. Select the small reports package, not the application.
+3. Check **Next start** and restart using the normal launcher. Open **Report Library**.
+
+The installer copies the package to this desktop account. You can move the
+download afterwards. **Enable SCA reports on next start** toggles availability
+without removing the copy. **Update plugin…** replaces it after validation.
+**Uninstall…** asks for confirmation and removes only the managed copy.
+Changes apply after restarting all application windows for this desktop user.
+Other desktop users choose their own installation. Existing accounting records,
+imports, and previously exported documents remain unchanged.
+
+The package must come from the same build as the application. If an upgrade
+changes the report files, the application skips the incompatible package.
+Choose **Update plugin…** to repair it. If a saved default is unavailable,
+the company opens Trial Balance. The manager shows the current session and
+next start separately. For a legacy classpath installation, first restart
+without the optional classpath entry or `-DreportPlugin` option.
+
+### Build and deployment
+
+Run `mvn clean package` with a JDK to create the application and optional
+provider under `target`. Distribute the provider separately. Keep it off the
+ordinary launcher classpath. The managed copy lives in
+`${user.home}/.nonprofitbookkeeping/plugins/sca-reports.bin`. It contains a
+one-byte enabled flag and the original JAR. The application checks runtime
+files against a SHA-256 index generated from the staged provider at build
+time. It uses a verified in-memory snapshot, so replacing the file cannot
+alter open reports. The manager supports the SCA provider only. Trusted
+administrators can still use the explicit Maven launch option
+`mvn -Pui "-DreportPlugin=/absolute/path/to/provider.jar" javafx:run`.
+This executes classpath code directly, outside the managed verification path.
+
+### Acceptance check
+
+1. Launch without the provider. Verify that the five optional reports are
+   absent in Report Library and Company Admin. Run Balance Sheet and Income
+   Statement and check that both work without a Workbook layout control.
+2. Install the provider in Administration → Plugins and restart. Preview both layouts, export a PDF and run
+   WorkbookTables. Verify the schedule tabs and the separate XLSX sheets.
+3. Save Workbook Summary as a company's default report. Disable the provider in Administration → Plugins, restart and check that Trial Balance opens for that company.
+
+### Provider contract
+
+For explicit launcher installations, Java ServiceLoader discovers `org.nonprofitbookkeeping.report.ReportPlugin`
+once on the application classpath. The service descriptor and Workbook Summary
+template ship only with the optional provider. Providers must be stateless.
+The host owns company selection, queries, headings, preview and export.
+Conflicting claims and attempts to replace a core report fail registration.
+This first version supports the enumerated optional report slots and the two
+statement layouts. Adding a new report ID still requires a host change.
+Use `mvn clean verify` without the launch property to exercise the provider
+regressions and both packaged classpaths.
+
 ## Typed catalog
 
 `ReportDefinition` is the selectable report catalog. Every entry identifies:

@@ -88,42 +88,11 @@ public final class NmrLiabilityReportBuilder
         rows.add(new ReportTableModel.Row(ReportTableModel.RowStyle.STATUS_WARNING, Map.of("record", "COVERAGE", "status", explanation)));
         var table = new ReportTableModel(request.definition().id(), request.definition().displayName(),
                 "As of " + format.formatDate(projection.cutoff()) + " — " + status, columns, rows);
-        return render(request, table, format);
-    }
-
-    static ReportResult render(ReportRequest request, ReportTableModel table, FinancialReportDisplayFormat format)
-    {
-        var columns = table.columns();
-        var rows = table.rows();
-        StringBuilder text = new StringBuilder(table.title()).append('\n').append(table.subtitle()).append('\n');
-        text.append(columns.stream().map(ReportTableModel.Column::label).collect(java.util.stream.Collectors.joining(" | "))).append('\n');
-        StringBuilder csv = new StringBuilder();
-        csv.append(columns.stream().map(c -> quote(c.key())).collect(java.util.stream.Collectors.joining(","))).append('\n');
-        csv.append(columns.stream().map(c -> quote(c.key().equals("status") ? table.subtitle() : "")).collect(java.util.stream.Collectors.joining(","))).append('\n');
-        for (var row : rows)
-        {
-            List<String> displayed = new ArrayList<>();
-            List<String> raw = new ArrayList<>();
-            for (var column : columns)
-            {
-                Object value = row.values().get(column.key());
-                raw.add(quote(value == null ? "" : value.toString()));
-                displayed.add(value == null ? "" : value instanceof java.math.BigDecimal amount ? format.formatMoney(amount)
-                        : value instanceof java.time.LocalDate date ? format.formatDate(date) : value.toString());
-            }
-            text.append(String.join(" | ", displayed)).append('\n');
-            csv.append(String.join(",", raw)).append('\n');
-        }
-        return new ReportResult(request, text.toString(), csv.toString(), null, null, table);
+        return ReportTableExport.render(request, table, format);
     }
 
     private static ReportTableModel.Column column(String key, String label, ReportTableModel.ValueFormat format, double width)
     {
         return new ReportTableModel.Column(key, label, format, width);
-    }
-
-    private static String quote(String text)
-    {
-        return "\"" + text.replace("\"", "\"\"") + "\"";
     }
 }

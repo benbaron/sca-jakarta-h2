@@ -80,13 +80,33 @@ public final class ReportExecutionService
     public ReportResult execute(ReportRequest request)
     {
         Objects.requireNonNull(request, "request");
-        ReportResult result = switch (request.definition().source())
+        var provider = ReportPlugins.requireProvider(request.definition());
+        var layout = ReportPlugins.findLayout(request.definition());
+        var context = new ReportPlugin.Context(semanticQueries, supplementalQueries, presentationMetadata,
+                displayFormat, this::buildSchedule, this::executeSemantic);
+        ReportResult result = provider != null ? provider.execute(request, context) : switch (request.definition().source())
         {
             case SEMANTIC -> executeSemantic(request);
             case SUPPLEMENTAL -> executeSupplemental(request);
             case CORE -> executeCore(request);
         };
+        if (layout != null)
+            result = layout.attachLayout(result, context);
         return result.withHeading(ReportHeading.resolve(request, presentationMetadata, displayFormat), displayFormat);
+    }
+
+    /**
+     * Builds one component using the current company's report services.
+     * @param request supporting report and period
+     * @return typed detail for the plugin
+     */
+    private ReportTableModel buildSchedule(ReportRequest request)
+    {
+        var provider = ReportPlugins.requireProvider(request.definition());
+        if (provider != null)
+            return execute(request).tableModel();
+        return request.definition().source() == ReportDefinition.ReportSource.SUPPLEMENTAL
+                ? executeSupplemental(request).tableModel() : semanticSchedule(request);
     }
 
     private ReportResult executeCore(ReportRequest request)
@@ -142,9 +162,7 @@ public final class ReportExecutionService
                         displayFormat, presentationMetadata);
                 yield new ReportResult(request,
                         FinancialReportRenderer.renderBalanceSheetText(closing, displayFormat),
-                        FinancialReportRenderer.renderBalanceSheetCsv(closing), null, null, table)
-                        .withForm(ExchequerStatementForms.balance(table, request, openingDate,
-                                presentationMetadata, displayFormat));
+                        FinancialReportRenderer.renderBalanceSheetCsv(closing), null, null, table);
             }
             case INCOME_STATEMENT -> {
                 FinancialReportService.IncomeStatementReport report =
@@ -157,26 +175,7 @@ public final class ReportExecutionService
                         displayFormat, presentationMetadata);
                 yield new ReportResult(request,
                         FinancialReportRenderer.renderIncomeStatementText(report, displayFormat),
-                        FinancialReportRenderer.renderIncomeStatementCsv(report), null, null, table)
-                        .withForm(ExchequerStatementForms.income(table, request, presentationMetadata, displayFormat));
-            }
-            case CHECKS_AND_TRANSFERS -> {
-                if (semanticQueries == null) throw new IllegalStateException("Bank payment reporting is unavailable.");
-                var account = (ReportDomainFilter.AccountSelection) request.domainFilter();
-                yield ChecksAndTransfersForm.result(request,
-                        semanticQueries.outgoingPayments(request.asOfDate(), account.accountId()),
-                        presentationMetadata, displayFormat);
-            }
-            case WORKBOOK_TABLES -> {
-                if (semanticQueries == null || assetInventoryQueries == null || supplementalQueries == null)
-                {
-                    throw new IllegalStateException("WorkbookTables requires company-scoped reporting services.");
-                }
-                yield new WorkbookTablesReport(request, displayFormat, presentationMetadata)
-                        .result(supplementalQueries,
-                                semanticQueries.statementActivity(request.startDate(), request.endDate()),
-                                schedule -> schedule.definition().source() == ReportDefinition.ReportSource.SUPPLEMENTAL
-                                        ? executeSupplemental(schedule).tableModel() : semanticSchedule(schedule));
+                        FinancialReportRenderer.renderIncomeStatementCsv(report), null, null, table);
             }
             default -> throw new IllegalArgumentException(
                     "Report is not a core report: " + request.definition().displayName());
@@ -198,15 +197,6 @@ public final class ReportExecutionService
         {
             return MerchantReceivableReportBuilder.result(request,
                     supplementalQueries.queryMerchantReceivables(request.startDate(), request.endDate()), displayFormat);
-        }
-        if (request.definition() == ReportDefinition.NMR_PERIOD_MOVEMENTS)
-        {
-            return NmrPeriodReportBuilder.result(request,
-                    supplementalQueries.queryNmrPeriod(request.startDate(), request.endDate()), displayFormat);
-        }
-        if (request.definition() == ReportDefinition.NMR_LIABILITIES)
-        {
-            return NmrLiabilityReportBuilder.result(request, supplementalQueries.queryNmr(request.asOfDate()), displayFormat);
         }
         SupplementalOpenItemQueryService.Kind kind =
                 SupplementalOpenItemQueryService.Kind.valueOf(request.definition().templateId());
