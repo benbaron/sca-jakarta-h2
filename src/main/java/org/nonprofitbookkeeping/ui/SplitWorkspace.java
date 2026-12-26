@@ -18,6 +18,7 @@ final class SplitWorkspace extends VBox
     SplitWorkspace(String id, SplitPane split, Node shared)
     {
         contexts = new WorkPaneTabs(id);
+        contexts.setMinHeight(USE_PREF_SIZE);
         contexts.setMaxHeight(USE_PREF_SIZE);
         views.setMinSize(0, 0);
         split.getItems().setAll(shared, views);

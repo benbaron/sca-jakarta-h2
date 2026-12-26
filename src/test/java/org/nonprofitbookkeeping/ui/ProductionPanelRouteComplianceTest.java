@@ -294,8 +294,10 @@ class ProductionPanelRouteComplianceTest
         assertEquals(2, split.getItems().size());
         var header = tabs.lookup(".tab-header-area");
         assertNotNull(header);
-        assertTrue(header.localToScene(header.getBoundsInLocal()).getMaxY()
-                <= split.localToScene(split.getBoundsInLocal()).getMinY() + 1, id + " context tabs belong above both work areas");
+        double headerBottom = header.localToScene(header.getLayoutBounds()).getMaxY();
+        double splitTop = split.localToScene(split.getLayoutBounds()).getMinY();
+        assertTrue(headerBottom <= splitTop + 1,
+                id + " context tabs must end above both work areas (" + headerBottom + " > " + splitTop + ")");
     }
 
     private static void collectHeaderPaths(javafx.scene.Node node, java.util.List<String> result)
