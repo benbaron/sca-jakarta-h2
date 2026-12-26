@@ -8,8 +8,8 @@ final class MaintenanceListFeedback
     private final String records;
     private final String scope;
     private final String createAction;
-    private final Label summary = new Label();
-    private final Label placeholder = new Label();
+    private final PanelStatus summary = new PanelStatus();
+    private final PanelStatus placeholder = new PanelStatus();
 
     MaintenanceListFeedback(String controlPrefix, String records, String scope, String createAction)
     {
@@ -17,8 +17,6 @@ final class MaintenanceListFeedback
         this.scope = scope;
         this.createAction = createAction;
         summary.setId(controlPrefix + "ListSummary");
-        summary.setWrapText(true);
-        placeholder.setWrapText(true);
         loading();
     }
 
@@ -48,7 +46,7 @@ final class MaintenanceListFeedback
 
     void failed()
     {
-        summary.setText("The " + records + " list could not be refreshed.");
-        placeholder.setText("Could not load " + records + ". See the message above.");
+        summary.error("The " + records + " list could not be refreshed.");
+        placeholder.error("Could not load " + records + ". See the message above.");
     }
 }

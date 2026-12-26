@@ -1,6 +1,7 @@
 package org.nonprofitbookkeeping.ui;
 
 import javafx.scene.Scene;
+import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,27 @@ class PanelStatusTest
         });
     }
 
-    private static void assertStatusPaint(StackPane root, PanelStatus status, String color)
+    @Test
+    void paintsBothListFailureMessagesRedAndClearsThemOnReload()
+    {
+        FxTestSupport.onFx(() -> {
+            var feedback = new MaintenanceListFeedback("maintenance", "Records", "the selected company", "New");
+            var root = new StackPane(feedback.summary(), feedback.placeholder());
+            root.setStyle("-fx-background-color: #ffffff;");
+            new Scene(root, 400, 200);
+
+            feedback.failed();
+            assertStatusPaint(root, feedback.summary(), "#b42318");
+            assertStatusPaint(root, feedback.placeholder(), "#b42318");
+
+            feedback.loading();
+            assertStatusPaint(root, feedback.summary(), "#000000");
+            assertStatusPaint(root, feedback.placeholder(), "#000000");
+            return null;
+        });
+    }
+
+    private static void assertStatusPaint(StackPane root, Label status, String color)
     {
         root.applyCss();
         WorkspaceTextContrastEnforcer.refresh(root);
