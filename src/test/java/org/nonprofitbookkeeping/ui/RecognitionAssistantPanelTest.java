@@ -104,7 +104,12 @@ class RecognitionAssistantPanelTest
             destination().getSelectionModel().selectFirst();
             function().setValue(ExpenseFunction.OA);
             button("recognitionPreview").fire();
+            var tabs = (javafx.scene.control.TabPane) panel.root().lookup("#recognitionWorkPanes");
+            assertEquals(1, tabs.getSelectionModel().getSelectedIndex());
             assertEquals(12, proposalTable().getItems().size());
+            tabs.getSelectionModel().selectFirst();
+            assertEquals(12, proposalTable().getItems().size(), "Switching context must keep the preview");
+            tabs.getSelectionModel().selectLast();
             assertTrue(panel.commandCapabilities().contains(AppCommand.SAVE_ACTIVE));
             assertEquals("Save Selected Recognition", panel.commandLabel(AppCommand.SAVE_ACTIVE));
             panel.onSave();

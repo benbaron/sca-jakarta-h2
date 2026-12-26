@@ -138,8 +138,9 @@ public final class BudgetCategoriesPanel implements AppPanel
         workspace.setOrientation(Orientation.VERTICAL);
         workspace.setDividerPositions(0.58);
         workspace.setMinSize(0, 0);
-        VBox.setVgrow(workspace, Priority.ALWAYS);
-        root.getChildren().setAll(headerScroll, workspace);
+        WorkPaneTabs context = SplitWorkspace.fixed("budgetCategoriesWorkPanes", "Categories and editor", workspace);
+        VBox.setVgrow(context, Priority.ALWAYS);
+        root.getChildren().setAll(headerScroll, context);
         installDirtyListeners();
     }
 

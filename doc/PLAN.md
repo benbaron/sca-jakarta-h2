@@ -1,17 +1,34 @@
 ---
-plan_version: 604
+plan_version: 605
 active_phase: P29
-active_slice: P29-C15
+active_slice: P29-C16
 active_status: VERIFYING
-active_branch: codex/P29-C15-workspace-rows-and-report-preview
-active_pull_request: 476
-active_head: 07de6ac40389d1ad7cab6cdf3d1ade49b1dc4433
-next_action: "Run gh pr checks 476 and review the Import tabs and report preview on Windows."
+active_branch: codex/P29-C16-context-work-panes
+active_pull_request: null
+active_head: dc16e666b95242be08a4adb7d9bcfb000b5b948a
+next_action: "Verify the thirteen production routes, contrast and operating help with the focused JavaFX tests."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P29-C15 Two-row center panes and separate report preview
+### P29-C16 Context tabs, status colors and operating help
+
+Start from main `dc16e666` after PR #476. Put context tabs above two
+resizable work areas in the thirteen requested destinations. Give maintenance
+errors and warnings clear, theme-safe colors in the six requested destinations.
+Add practical on-screen procedures based on the Word user manual.
+
+The work area retains a draggable divider. Where contexts share a list or
+controls, the context strip switches only the second area. Recognition preview
+opens the proposals context, and recognition Save stays with its proposed
+installments. Asset repair and custody correction open their editor context.
+
+Errors and warnings are classified at the operation that reports them, with
+the semantic red and yellow colors kept readable on light and dark surfaces.
+The shared setup SCLX review displays errors and warnings separately. Help
+includes nine operating procedures and links to the authoritative Word manual.
+
+### P29-C15 Two-row center panes and separate report preview — merged in #476
 
 Start on main `736c9150` after PR #474. Audit every canonical production
 destination and its subpanes. Limit stacked work areas to two, keeping

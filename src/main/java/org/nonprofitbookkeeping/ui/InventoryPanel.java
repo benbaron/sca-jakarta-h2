@@ -324,17 +324,17 @@ public class InventoryPanel implements AppPanel
         controlsScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         controlsScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         controlsScroll.setMinSize(0, 0);
-        WorkPaneTabs inventoryViews = new WorkPaneTabs("inventoryWorkPanes")
-                .addPane("Items", items)
-                .addPane("Movement History", movements);
-        SplitPane workspace = new SplitPane(controlsScroll, inventoryViews);
+        SplitPane workspace = new SplitPane();
+        SplitWorkspace inventoryViews = new SplitWorkspace("inventoryWorkPanes", workspace, controlsScroll)
+                .addContext("Items", items)
+                .addContext("Movement History", movements);
         workspace.setId("inventoryMovementWorkspaceSplit");
         workspace.setOrientation(Orientation.VERTICAL);
         workspace.setMinSize(0, 0);
         CompanySplitPaneStateBinder.bind(workspace, "inventory-movement-workspace", 0.4);
-        VBox.setVgrow(workspace, Priority.ALWAYS);
+        VBox.setVgrow(inventoryViews, Priority.ALWAYS);
         listPanel.setMinSize(0, 0);
-        listPanel.getChildren().setAll(workspace);
+        listPanel.getChildren().setAll(inventoryViews);
     }
 
     private void configureItemEditorPanel()

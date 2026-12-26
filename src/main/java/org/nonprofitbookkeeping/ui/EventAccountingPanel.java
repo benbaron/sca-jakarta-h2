@@ -50,7 +50,7 @@ public final class EventAccountingPanel implements AppPanel
     private final DatePicker throughDate = new DatePicker();
     private final TableView<LinkedSplitRow> linkedTable = new TableView<>();
     private final TableView<RelatedBankRow> bankTable = new TableView<>();
-    private final Label status = new Label("Event Accounting is ready.");
+    private final PanelStatus status = new PanelStatus("Event Accounting is ready.");
     private final Label activityIdentity = new Label("—");
     private final Label activityStatus = new Label("—");
     private final Label income = new Label("—");
@@ -360,7 +360,8 @@ public final class EventAccountingPanel implements AppPanel
             activity.getItems().clear();
             fund.getItems().setAll(new FundChoice(null, "All funds"));
             fund.getSelectionModel().selectFirst();
-            clearWorkspace("Could not load Event Accounting selectors: " + UiErrors.safeMessage(ex));
+            clearWorkspace();
+            status.error("Could not load Event Accounting selectors: " + UiErrors.safeMessage(ex));
         }
     }
 
@@ -387,7 +388,8 @@ public final class EventAccountingPanel implements AppPanel
         }
         catch (RuntimeException ex)
         {
-            clearWorkspace("Could not derive active-period Event Accounting scope: " + UiErrors.safeMessage(ex));
+            clearWorkspace();
+            status.error("Could not derive active-period Event Accounting scope: " + UiErrors.safeMessage(ex));
         }
     }
 
@@ -406,12 +408,14 @@ public final class EventAccountingPanel implements AppPanel
         LocalDate end = throughDate.getValue();
         if (selectedActivity == null)
         {
-            clearWorkspace("Create an event in Manage Events, then return here to view its accounting.");
+            clearWorkspace();
+            status.setText("Create an event in Manage Events, then return here to view its accounting.");
             return;
         }
         if (start == null || end == null)
         {
-            clearWorkspace("Choose both From and Through dates.");
+            clearWorkspace();
+            status.warning("Choose both From and Through dates.");
             return;
         }
 
@@ -425,7 +429,8 @@ public final class EventAccountingPanel implements AppPanel
         }
         catch (RuntimeException ex)
         {
-            clearWorkspace("Could not load Event Accounting: " + UiErrors.safeMessage(ex));
+            clearWorkspace();
+            status.error("Could not load Event Accounting: " + UiErrors.safeMessage(ex));
         }
     }
 
@@ -453,16 +458,22 @@ public final class EventAccountingPanel implements AppPanel
         reviewDetails.setVisible(!facts.isEmpty());
         for (ReviewFact fact : facts)
         {
-            Label summary = new Label(fact.label() + ": " + fact.status());
-            summary.setWrapText(true);
-            reviewStatuses.getChildren().add(summary);
-            Label label = new Label(fact.label() + ": " + fact.status() + " — " + fact.detail());
-            label.setWrapText(true);
-            reviewFacts.getChildren().add(label);
+            String summary = fact.label() + ": " + fact.status();
+            boolean attention = "Attention".equals(fact.status());
+            reviewStatuses.getChildren().add(reviewFactLabel(summary, attention));
+            reviewFacts.getChildren().add(reviewFactLabel(summary + " — " + fact.detail(), attention));
         }
     }
 
-    private void clearWorkspace(String message)
+    private static Label reviewFactLabel(String text, boolean attention)
+    {
+        PanelStatus label = new PanelStatus();
+        if (attention) label.warning(text);
+        else label.setText(text);
+        return label;
+    }
+
+    private void clearWorkspace()
     {
         activityIdentity.setText("—");
         activityStatus.setText("—");
@@ -478,7 +489,6 @@ public final class EventAccountingPanel implements AppPanel
         reviewStatuses.getChildren().clear();
         reviewDetails.setVisible(false);
         openJournal.setDisable(true);
-        status.setText(message);
     }
 
     private void updateJournalActionState()
@@ -491,7 +501,7 @@ public final class EventAccountingPanel implements AppPanel
         Long transactionId = selectedTransactionId();
         if (transactionId == null)
         {
-            status.setText("Select an Activity-tagged or related bank row before opening Journal.");
+            status.warning("Select an Activity-tagged or related bank row before opening Journal.");
             return;
         }
         openTransaction(transactionId);

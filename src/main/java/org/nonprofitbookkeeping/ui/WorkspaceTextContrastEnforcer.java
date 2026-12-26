@@ -15,6 +15,7 @@ import javafx.scene.text.Text;
 final class WorkspaceTextContrastEnforcer
 {
     static final PseudoClass ERROR_TEXT = PseudoClass.getPseudoClass("workspace-error");
+    static final PseudoClass WARNING_TEXT = PseudoClass.getPseudoClass("workspace-warning");
     private static final Object INSTALLED = new Object();
     private static final Object DARK = new Object();
     private static final Object BOUND_PAINT = new Object();
@@ -22,6 +23,8 @@ final class WorkspaceTextContrastEnforcer
     private static final Color IMPORT_GREY_DARK = Color.web("#b6beca");
     private static final Color ERROR_RED_LIGHT_SURFACE = Color.web("#b42318");
     private static final Color ERROR_RED_DARK_SURFACE = Color.web("#ff8c85");
+    private static final Color WARNING_YELLOW_LIGHT_SURFACE = Color.web("#775700");
+    private static final Color WARNING_YELLOW_DARK_SURFACE = Color.web("#ffd659");
 
     private WorkspaceTextContrastEnforcer()
     {
@@ -71,19 +74,23 @@ final class WorkspaceTextContrastEnforcer
         }
         boolean mutedImport = false;
         boolean error = false;
+        boolean warning = false;
         for (int index = ancestors.size() - 1; index >= 0; index--)
         {
             fallback = surface(ancestors.get(index), fallback);
             mutedImport |= hasImportGreyRole(ancestors.get(index));
             error |= ancestors.get(index).getPseudoClassStates().contains(ERROR_TEXT);
+            warning |= ancestors.get(index).getPseudoClassStates().contains(WARNING_TEXT);
         }
-        refresh(root, fallback, mutedImport, error);
+        refresh(root, fallback, mutedImport, error, warning);
     }
 
-    private static void refresh(Node node, Color inherited, boolean inheritedImportGrey, boolean inheritedError)
+    private static void refresh(Node node, Color inherited, boolean inheritedImportGrey,
+                                boolean inheritedError, boolean inheritedWarning)
     {
         boolean mutedImport = inheritedImportGrey || hasImportGreyRole(node);
         boolean error = inheritedError || node.getPseudoClassStates().contains(ERROR_TEXT);
+        boolean warning = inheritedWarning || node.getPseudoClassStates().contains(WARNING_TEXT);
         Color background = surface(node, inherited);
         Color textBackground = background;
         if (node instanceof TextInputControl input)
@@ -105,6 +112,12 @@ final class WorkspaceTextContrastEnforcer
             Color normal = contrastingText(textBackground);
             Color red = normal.equals(Color.BLACK) ? ERROR_RED_LIGHT_SURFACE : ERROR_RED_DARK_SURFACE;
             foreground = ensureContrast(red, normal, textBackground);
+        }
+        else if (warning)
+        {
+            Color normal = contrastingText(textBackground);
+            Color yellow = normal.equals(Color.BLACK) ? WARNING_YELLOW_LIGHT_SURFACE : WARNING_YELLOW_DARK_SURFACE;
+            foreground = ensureContrast(yellow, normal, textBackground);
         }
         String color = foreground.equals(Color.BLACK) ? "#000000" : foreground.equals(Color.WHITE) ? "#ffffff"
                 : String.format(java.util.Locale.ROOT, "#%02x%02x%02x",
@@ -138,7 +151,7 @@ final class WorkspaceTextContrastEnforcer
             // Snapshot protects traversal from skin changes caused by CSS.
             for (Node child : java.util.List.copyOf(parent.getChildrenUnmodifiable()))
             {
-                refresh(child, background, mutedImport, error);
+                refresh(child, background, mutedImport, error, warning);
             }
         }
     }

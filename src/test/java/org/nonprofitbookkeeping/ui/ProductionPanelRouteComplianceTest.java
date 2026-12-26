@@ -121,6 +121,7 @@ class ProductionPanelRouteComplianceTest
                             panelId + " must have at most two major visible sections, including nested splits");
                     int rows = maximumStackedTables(root);
                     assertTrue(rows <= 2, panelId + " stacks " + rows + " table or list regions");
+                    verifySplitContext(panelId, root);
                     assertTrue(window.panelHost().getSelectionModel().getSelectedItem().getContent() instanceof PanelViewport,
                             panelId + " must have a two-axis overflow viewport");
                     if (panelId == AppPanelId.REPORT_LIBRARY)
@@ -263,6 +264,38 @@ class ProductionPanelRouteComplianceTest
             ActivePeriodContext.set(priorPeriod);
             priorUser.ifPresentOrElse(session::setAuthenticatedUser, session::clearAuthenticatedUser);
         }
+    }
+
+    private static void verifySplitContext(AppPanelId id, javafx.scene.Node root)
+    {
+        String[] controls = switch (id)
+        {
+            case BUDGET_CATEGORIES -> new String[] {"budgetCategoriesWorkPanes", "budgetCategoriesWorkspaceSplit"};
+            case BUDGET_EDITOR -> new String[] {"budgetEditorWorkPanes", "budgetEditorSplitPane"};
+            case COUNTERPARTIES -> new String[] {"counterpartiesWorkPanes", "counterpartiesWorkspaceSplit"};
+            case MERCHANTS -> new String[] {"merchantsWorkPanes", "merchantsWorkspaceSplit"};
+            case RECOGNITION_ASSISTANT -> new String[] {"recognitionWorkPanes", "recognitionWorkspaceSplit"};
+            case ASSETS_REGISTER -> new String[] {"assetRegisterWorkPanes", "assetRegisterWorkspaceSplit"};
+            case DEPRECIATION_RUNS -> new String[] {"depreciationResults", "depreciationRunsSplit"};
+            case INVENTORY -> new String[] {"inventoryWorkPanes", "inventoryMovementWorkspaceSplit"};
+            case PROPERTY_CUSTODY -> new String[] {"propertyCustodyWorkPanes", "propertyCustodyWorkspaceSplit"};
+            case APPROVAL_AUDIT -> new String[] {"auditHistoryWorkPanes", "auditHistoryTableDetailsSplit"};
+            case CHART_OF_ACCOUNTS -> new String[] {"chartOfAccountsWorkPanes", "chartOfAccountsWorkspaceSplit"};
+            case FUNDS -> new String[] {"fundsWorkPanes", "fundsWorkspaceSplit"};
+            case FUND_TRANSFERS -> new String[] {"fundTransfersWorkPanes", "fundTransfersWorkspaceSplit"};
+            default -> null;
+        };
+        if (controls == null) return;
+
+        var tabs = (javafx.scene.control.TabPane) root.lookup("#" + controls[0]);
+        var split = (javafx.scene.control.SplitPane) root.lookup("#" + controls[1]);
+        assertNotNull(tabs, id + " must expose a context tab strip");
+        assertNotNull(split, id + " must expose the split workspace");
+        assertEquals(2, split.getItems().size());
+        var header = tabs.lookup(".tab-header-area");
+        assertNotNull(header);
+        assertTrue(header.localToScene(header.getBoundsInLocal()).getMaxY()
+                <= split.localToScene(split.getBoundsInLocal()).getMinY() + 1, id + " context tabs belong above both work areas");
     }
 
     private static void collectHeaderPaths(javafx.scene.Node node, java.util.List<String> result)

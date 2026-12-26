@@ -48,7 +48,7 @@ public final class MerchantsPanel implements AppPanel
     private final TextArea notes = new TextArea();
     private final CheckBox active = new CheckBox("Active");
     private final Label mode = new Label("New Merchant");
-    private final Label status = new Label("Ready.");
+    private final PanelStatus status = new PanelStatus("Ready.");
     private final ImportAddPrefill importPrefill = new ImportAddPrefill("merchants");
     private final Label lifecycle = new Label();
     private final Button save = new Button("Save");
@@ -138,8 +138,9 @@ public final class MerchantsPanel implements AppPanel
         workspace.setOrientation(Orientation.VERTICAL);
         workspace.setDividerPositions(0.58);
         workspace.setMinSize(0, 0);
-        VBox.setVgrow(workspace, Priority.ALWAYS);
-        root.getChildren().setAll(headerScroll, workspace);
+        WorkPaneTabs context = SplitWorkspace.fixed("merchantsWorkPanes", "Merchants and editor", workspace);
+        VBox.setVgrow(context, Priority.ALWAYS);
+        root.getChildren().setAll(headerScroll, context);
         String company = MainWindow.sharedSessionState().multiCompany().activeCompanyCode();
         if (company == null || company.isBlank())
         {
@@ -158,7 +159,7 @@ public final class MerchantsPanel implements AppPanel
             }
             catch (RuntimeException ex)
             {
-                status.setText("Could not save layout: " + UiErrors.safeMessage(ex));
+                status.error("Could not save layout: " + UiErrors.safeMessage(ex));
             }
         });
         workspace.getDividers().get(0).positionProperty().addListener((obs, oldValue, value) -> layoutDelay.playFromStart());
@@ -188,7 +189,7 @@ public final class MerchantsPanel implements AppPanel
                 suppressSelection = true;
                 table.getSelectionModel().select(oldRow);
                 suppressSelection = false;
-                status.setText("Selection cancelled; unsaved Merchant changes remain.");
+                status.warning("Selection cancelled; unsaved Merchant changes remain.");
                 return;
             }
             loadForm(row);
@@ -304,11 +305,13 @@ public final class MerchantsPanel implements AppPanel
             loadForm(saved);
             clearSearch();
             reload(saved.id());
-            status.setText("Saved Merchant " + saved.name() + "." + (listLoadFailed ? " " + status.getText() : ""));
+            String savedMessage = "Saved Merchant " + saved.name() + ".";
+            if (listLoadFailed) status.warning(savedMessage + " " + status.getText());
+            else status.setText(savedMessage);
         }
         catch (RuntimeException ex)
         {
-            status.setText("Could not save Merchant: " + UiErrors.safeMessage(ex));
+            status.error("Could not save Merchant: " + UiErrors.safeMessage(ex));
         }
     }
 
@@ -345,7 +348,7 @@ public final class MerchantsPanel implements AppPanel
         catch (RuntimeException ex)
         {
             listLoadFailed = true;
-            status.setText("Could not load Merchants: " + UiErrors.safeMessage(ex));
+            status.error("Could not load Merchants: " + UiErrors.safeMessage(ex));
             listFeedback.failed();
         }
     }
@@ -460,7 +463,7 @@ public final class MerchantsPanel implements AppPanel
         }
         else
         {
-            status.setText("New Merchant cancelled; unsaved changes remain.");
+            status.warning("New Merchant cancelled; unsaved changes remain.");
         }
     }
     @Override

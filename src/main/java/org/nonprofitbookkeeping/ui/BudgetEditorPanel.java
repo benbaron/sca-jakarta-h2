@@ -46,7 +46,7 @@ public class BudgetEditorPanel implements AppPanel
     private final ComboBox<BudgetPlanView> planSelector = new ComboBox<>();
     private final ComboBox<ScopeOption> fundScope = new ComboBox<>();
     private final ComboBox<ScopeOption> eventScope = new ComboBox<>();
-    private final Label status = new Label();
+    private final PanelStatus status = new PanelStatus();
     private final ErrorAction overlapRepair = new ErrorAction("budgetReviewOverlappingScopes");
     private final TextField amountField = new TextField();
     private final Button saveTargetButton = new Button("Save Draft Amount");
@@ -133,7 +133,6 @@ public class BudgetEditorPanel implements AppPanel
         lifecycle.setWrapText(true);
         status.textProperty().addListener((observable, previous, current) -> {
             overlapRepair.clear();
-            ErrorAction.mark(status, false);
         });
         root.setTop(new VBox(6, title, versionRow, scopeRow, actions, lifecycle, status, overlapRepair, new Separator()));
         dirtyState = new FormDirtyTracker(this::formSnapshot);
@@ -184,13 +183,13 @@ public class BudgetEditorPanel implements AppPanel
         splitPane.setDividerPositions(0.72);
         table.setMinHeight(0.0);
         CompanySplitPaneStateBinder.bind(splitPane, "budget-editor-workspace", 0.72);
-        body.setCenter(splitPane);
+        body.setCenter(SplitWorkspace.fixed("budgetEditorWorkPanes", "Amounts by category", splitPane));
         root.setCenter(body);
 
         ActivePeriodContext.activeDateProperty().addListener((obs, oldDate, newDate) -> {
             if (dirtyState.isDirty())
             {
-                status.setText("The active accounting period changed. Save or discard the current edit, then Refresh Budget to load the new fiscal period.");
+                status.warning("The active accounting period changed. Save or discard the current edit, then Refresh Budget to load the new fiscal period.");
             }
             else
             {
@@ -232,7 +231,7 @@ public class BudgetEditorPanel implements AppPanel
             status.setText(snapshot.plans().isEmpty()
                     ? "No budget version exists for " + currentRange.displayLabel() + ". Choose New Draft to create one explicitly."
                     : "Loaded " + snapshot.plans().size() + " retained version(s) for " + currentRange.displayLabel() + ".");
-        }, ex -> status.setText("Could not load budget rows: " + UiErrors.safeMessage(ex)));
+        }, ex -> status.error("Could not load budget rows: " + UiErrors.safeMessage(ex)));
     }
 
     private BudgetEditorSnapshot loadSnapshot(LocalDate selectedPeriodStart)
@@ -321,48 +320,48 @@ public class BudgetEditorPanel implements AppPanel
     {
         if (dirtyState.isDirty())
         {
-            status.setText("Save or discard the current edit before creating another draft.");
+            status.warning("Save or discard the current edit before creating another draft.");
             return;
         }
         if (currentRange == null)
         {
-            status.setText("Refresh the fiscal period before creating a draft.");
+            status.warning("Refresh the fiscal period before creating a draft.");
             return;
         }
         FiscalPeriodRange range = currentRange;
         UiAsync.run("budget-editor-new-draft", () -> UiServiceRegistry.budgetPlan().createDraft(range),
                 plan -> reloadPreferred(plan.id()),
-                ex -> status.setText("Could not create budget draft: " + UiErrors.safeMessage(ex)));
+                ex -> status.error("Could not create budget draft: " + UiErrors.safeMessage(ex)));
     }
 
     private void createRevision()
     {
         if (dirtyState.isDirty())
         {
-            status.setText("Save or discard the current edit before creating a revision.");
+            status.warning("Save or discard the current edit before creating a revision.");
             return;
         }
         if (currentPlan == null || currentPlan.status() != BudgetPlan.Status.ACTIVE)
         {
-            status.setText("Select the active budget version to create a revision.");
+            status.warning("Select the active budget version to create a revision.");
             return;
         }
         long sourcePlanId = currentPlan.id();
         UiAsync.run("budget-editor-create-revision", () -> UiServiceRegistry.budgetPlan().createRevision(sourcePlanId),
                 plan -> reloadPreferred(plan.id()),
-                ex -> status.setText("Could not create budget revision: " + UiErrors.safeMessage(ex)));
+                ex -> status.error("Could not create budget revision: " + UiErrors.safeMessage(ex)));
     }
 
     private void archiveDraft()
     {
         if (dirtyState.isDirty())
         {
-            status.setText("Save or discard the current edit before archiving the draft.");
+            status.warning("Save or discard the current edit before archiving the draft.");
             return;
         }
         if (currentPlan == null || currentPlan.status() != BudgetPlan.Status.DRAFT)
         {
-            status.setText("Select a draft budget version to archive. Active versions are archived only when superseded.");
+            status.warning("Select a draft budget version to archive. Active versions are archived only when superseded.");
             return;
         }
 
@@ -381,7 +380,7 @@ public class BudgetEditorPanel implements AppPanel
         long planId = currentPlan.id();
         UiAsync.run("budget-editor-archive", () -> UiServiceRegistry.budgetPlan().archive(planId),
                 plan -> reloadPreferred(plan.id()),
-                ex -> status.setText("Could not archive budget draft: " + UiErrors.safeMessage(ex)));
+                ex -> status.error("Could not archive budget draft: " + UiErrors.safeMessage(ex)));
     }
 
     private void saveTarget()
@@ -389,12 +388,12 @@ public class BudgetEditorPanel implements AppPanel
         CategoryBudgetRow selected = table.getSelectionModel().getSelectedItem();
         if (selected == null)
         {
-            status.setText("Select a budget category before saving an amount.");
+            status.warning("Select a budget category before saving an amount.");
             return;
         }
         if (currentPlan == null || currentPlan.status() != BudgetPlan.Status.DRAFT)
         {
-            status.setText("Select an explicit draft version before editing or saving budget amounts.");
+            status.warning("Select an explicit draft version before editing or saving budget amounts.");
             return;
         }
         BigDecimal target;
@@ -404,7 +403,7 @@ public class BudgetEditorPanel implements AppPanel
         }
         catch (IllegalArgumentException ex)
         {
-            status.setText(ex.getMessage());
+            status.error(ex.getMessage());
             return;
         }
         long planId = currentPlan.id();
@@ -423,8 +422,7 @@ public class BudgetEditorPanel implements AppPanel
 
     private void showBudgetSaveFailure(long planId, Throwable failure)
     {
-        status.setText("Could not save budget amount. " + UiErrors.safeMessage(failure));
-        ErrorAction.mark(status, true);
+        status.error("Could not save budget amount. " + UiErrors.safeMessage(failure));
         if (failure instanceof org.nonprofitbookkeeping.service.BudgetPlanService.OverlappingFundScopes conflict
                 && currentPlan != null && currentPlan.id() == planId)
             overlapRepair.offer("Show conflicting line", () -> {
@@ -456,18 +454,18 @@ public class BudgetEditorPanel implements AppPanel
     {
         if (dirtyState.isDirty())
         {
-            status.setText("Save or discard the edited budget amount before activating the version.");
+            status.warning("Save or discard the edited budget amount before activating the version.");
             return;
         }
         if (currentPlan == null || currentPlan.status() != BudgetPlan.Status.DRAFT)
         {
-            status.setText("Select the draft budget version to activate.");
+            status.warning("Select the draft budget version to activate.");
             return;
         }
         long planId = currentPlan.id();
         UiAsync.run("budget-editor-activate", () -> UiServiceRegistry.budgetPlan().activate(planId),
                 plan -> reloadPreferred(plan.id()),
-                ex -> status.setText("Could not activate budget version: " + UiErrors.safeMessage(ex)));
+                ex -> status.error("Could not activate budget version: " + UiErrors.safeMessage(ex)));
     }
 
     static BigDecimal parseTargetAmount(String input)

@@ -12,6 +12,8 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import org.nonprofitbookkeeping.interchange.InterchangeIdentityMatch;
+import org.nonprofitbookkeeping.interchange.InterchangeMessageSeverity;
+import org.nonprofitbookkeeping.interchange.InterchangeValidationMessage;
 import org.nonprofitbookkeeping.interchange.sclx.SclxImportConflictChoice;
 import org.nonprofitbookkeeping.interchange.sclx.SclxImportConflictSelection;
 import org.nonprofitbookkeeping.interchange.sclx.SclxImportEntityPreview;
@@ -34,7 +36,8 @@ final class SetupDataActions
     private final AppPanel panel;
     private final BorderPane workspace;
     private final VBox root = new VBox(5);
-    private final Label status = Wizard.label("");
+    private final PanelStatus status = new PanelStatus();
+    private final PanelStatus warnings = new PanelStatus();
     private final TextArea details = new TextArea();
     private final Button read = new Button("Import SCLX…");
     private final Button write = new Button("Export SCLX…");
@@ -110,7 +113,9 @@ final class SetupDataActions
         details.setPrefRowCount(4);
         status.visibleProperty().bind(editing.or(reviewing));
         status.managedProperty().bind(status.visibleProperty().and(status.textProperty().isNotEmpty()));
-        root.getChildren().addAll(actions, status);
+        warnings.visibleProperty().bind(reviewing.and(warnings.textProperty().isNotEmpty()));
+        warnings.managedProperty().bind(warnings.visibleProperty());
+        root.getChildren().addAll(actions, status, warnings);
         updateCommitVisibility();
     }
 
@@ -122,7 +127,7 @@ final class SetupDataActions
     {
         if (panel.hasUnsavedChanges())
         {
-            status.setText("Save or cancel this panel’s edits before importing.");
+            status.warning("Save or cancel this panel’s edits before importing.");
             return;
         }
         FileChooser chooser = new FileChooser();
@@ -145,7 +150,7 @@ final class SetupDataActions
         chooseAnother.clear();
         existingRecords.getItems().clear();
         keepExisting.clear();
-        ErrorAction.mark(status, false);
+        warnings.setText("");
         source = path;
         scope = CoaJsonReviewPane.Scope.current();
         var service = UiServiceRegistry.setupDataTransfer(scope);
@@ -160,12 +165,18 @@ final class SetupDataActions
             var text = new StringBuilder();
             result.operation().items().forEach(item -> text.append(item.entityType()).append("  ")
                     .append(item.externalId()).append("  ").append(item.identityMatch()).append('\n'));
-            result.operation().messages().forEach(message -> text.append(message.message()).append('\n'));
+            result.operation().messages().stream()
+                    .filter(message -> !message.blocking() && message.severity() != InterchangeMessageSeverity.WARNING)
+                    .forEach(message -> text.append(message.message()).append('\n'));
             details.setText(text.toString());
             var errors = result.operation().messages().stream().filter(message -> message.blocking()).toList();
+            var reviewWarnings = result.operation().messages().stream()
+                    .filter(message -> message.severity() == InterchangeMessageSeverity.WARNING && !message.blocking())
+                    .map(InterchangeValidationMessage::message).toList();
+            if (!reviewWarnings.isEmpty()) warnings.warning(String.join("\n", reviewWarnings));
             if (!errors.isEmpty())
             {
-                status.setText(String.join("\n", errors.stream().map(message -> message.message()).toList()));
+                status.error(String.join("\n", errors.stream().map(InterchangeValidationMessage::message).toList()));
                 showRecovery();
                 showConflictActions(result);
             }
@@ -178,7 +189,7 @@ final class SetupDataActions
         if (visibleReview() == null || preview == null || !scope.currentScope()
                 || panel.hasUnsavedChanges() || panel.root().isDisabled())
         {
-            status.setText("Return to the original company and save or cancel your edits before importing.");
+            status.warning("Return to the original company and save or cancel your edits before importing.");
             return;
         }
         var service = UiServiceRegistry.setupDataTransfer(scope);
@@ -191,7 +202,7 @@ final class SetupDataActions
             }
             else
             {
-                status.setText(result.messages().stream().filter(message -> message.blocking())
+                status.error(result.messages().stream().filter(message -> message.blocking())
                         .map(message -> message.message()).findFirst().orElse("Import could not be completed."));
                 showRecovery();
             }
@@ -234,15 +245,13 @@ final class SetupDataActions
             root.setDisable(false);
             if (lock) panel.root().setDisable(false);
             if (!operationScope.currentScope()) return;
-            status.setText(UiErrors.safeMessage(failure));
+            status.error(UiErrors.safeMessage(failure));
             if (visibleReview() != null) showRecovery();
-            else ErrorAction.mark(status, true);
         });
     }
 
     private void showRecovery()
     {
-        ErrorAction.mark(status, true);
         chooseAnother.offer("Choose another SCLX file", this::chooseImport);
     }
 
@@ -310,6 +319,6 @@ final class SetupDataActions
         read.setText("Import SCLX…");
         workspace.setCenter(panel.root());
         status.setText(message);
-        ErrorAction.mark(status, false);
+        warnings.setText("");
     }
 }

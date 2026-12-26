@@ -27,6 +27,13 @@ command. You can also select a row and open **Row actions** or **Open Source
 Record**. Row actions open or copy information about that record. Use the
 visible workflow commands to post, match, close or delete records.
 
+In workspaces with two resizable work areas, read the context tabs above the
+divider. In Recognition Assistant, Asset Register, Depreciation Runs, Inventory
+and Property Custody, changing context keeps the shared area visible and retains
+your selections and drafts. Read red error messages before retrying an action.
+Yellow warnings identify conditions that need attention. Open **Help** for
+step-by-step operating directions, or **User manual (Word)** for full procedures.
+
 ## Dashboard
 
 Review the selected company's cash, open items, budget comparison and recent

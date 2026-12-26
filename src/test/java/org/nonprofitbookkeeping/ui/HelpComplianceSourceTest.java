@@ -26,6 +26,9 @@ class HelpComplianceSourceTest
         assertTrue(guide.contains("## Administration: company profiles, charts and reporting defaults"));
         assertTrue(guide.contains("## Bank Reconciliation: check review, Void and Reissue"));
         assertTrue(source.contains("helpContentScroll"));
+        assertTrue(source.contains("/blob/main/doc/user-manual.docx"));
+        assertTrue(source.contains("Reconcile a bank account"));
+        assertTrue(source.contains("Back up or restore a database"));
 
         assertFalse(source.contains("nonprofitbookkeeping/sca-jakarta-h2"));
         assertFalse(source.contains("docs/repo-local-build.md"));

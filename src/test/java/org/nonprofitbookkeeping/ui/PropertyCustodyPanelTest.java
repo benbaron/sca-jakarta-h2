@@ -56,7 +56,9 @@ class PropertyCustodyPanelTest
             Button save = (Button)panel.root().lookup("#propertyCustodySave");
             assertNotNull(save); assertEquals("Save Custody Event", save.getText()); assertFalse(save.isDisabled());
             assertEquals("Save Custody Event", panel.commandLabel(AppCommand.SAVE_ACTIVE));
-            assertEquals(2, ((SplitPane)((javafx.scene.layout.BorderPane)panel.root()).getCenter()).getItems().size());
+            SplitPane workAreas = (SplitPane) panel.root().lookup("#propertyCustodyWorkspaceSplit");
+            assertNotNull(workAreas);
+            assertEquals(2, workAreas.getItems().size());
             ScrollPane editor = (ScrollPane)panel.root().lookup("#propertyCustodyEditorScroll");
             assertTrue(editor.isFitToWidth());
             MainWindow.sharedSessionState().setAuthenticatedUser(UiPermissionTestSessions.viewer());

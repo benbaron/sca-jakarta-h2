@@ -33,7 +33,7 @@ public class DepreciationRunsPanel implements AppPanel
     private final BorderPane root = new BorderPane();
     private final TableView<DepreciationPeriodBatchService.Item> previewTable = new TableView<>();
     private final TableView<DepreciationPeriodBatchService.ExecutionItem> failures = new TableView<>();
-    private final WorkPaneTabs results = new WorkPaneTabs("depreciationResults");
+    private final SplitWorkspace results;
     private final ErrorAction openFailedAsset = new ErrorAction("depreciationOpenFailedAsset");
     private final javafx.scene.control.Hyperlink reviewFailedPeriod = PeriodCloseNavigation.failureLink("depreciationFailurePeriod");
     private CoaJsonReviewPane.Scope failureScope;
@@ -101,14 +101,16 @@ public class DepreciationRunsPanel implements AppPanel
         VBox failedRegion = new VBox(6,
                 new javafx.scene.layout.FlowPane(8, 4, openFailedAsset, reviewFailedPeriod), failures);
         VBox.setVgrow(failures, Priority.ALWAYS);
-        results.addPane("Completed Runs", runRegion).addPane("Failed Assets", failedRegion);
-        SplitPane split = new SplitPane(previewRegion, results);
+        SplitPane split = new SplitPane();
+        results = new SplitWorkspace("depreciationResults", split, previewRegion)
+                .addContext("Completed Runs", runRegion)
+                .addContext("Failed Assets", failedRegion);
         split.setId("depreciationRunsSplit");
         split.setOrientation(Orientation.VERTICAL);
         split.setDividerPositions(0.55);
         split.setMinSize(0.0, 0.0);
         CompanySplitPaneStateBinder.bind(split, "depreciation-runs", 0.55);
-        root.setCenter(split);
+        root.setCenter(results);
         reload(null);
     }
 
@@ -219,7 +221,7 @@ public class DepreciationRunsPanel implements AppPanel
         {
             failures.getItems().clear();
             failureScope = null;
-            results.getSelectionModel().select(0);
+            results.select(0);
         }
         run.setDisable(true);
         openReport.setDisable(true);
@@ -290,7 +292,7 @@ public class DepreciationRunsPanel implements AppPanel
                                 .filter(item -> item.outcome() == DepreciationPeriodBatchService.Outcome.FAILED).toList());
                         if (!failures.getItems().isEmpty())
                         {
-                            results.getSelectionModel().select(1);
+                            results.select(1);
                             failures.getSelectionModel().selectFirst();
                         }
                     }

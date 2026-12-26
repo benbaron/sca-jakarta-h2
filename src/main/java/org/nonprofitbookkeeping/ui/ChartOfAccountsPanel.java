@@ -281,7 +281,9 @@ public class ChartOfAccountsPanel implements AppPanel
         split.setDividerPositions(0.62);
         CompanySplitPaneStateBinder.bind(split, "chart-of-accounts-workspace", 0.62);
         split.setMinSize(0,0);
-        SplitPane chrome = ResizablePanelHeader.split(headerScroll,split,"chart-of-accounts-chrome",.38);
+        SplitPane chrome = ResizablePanelHeader.split(headerScroll,
+                SplitWorkspace.fixed("chartOfAccountsWorkPanes", "Accounts and editor", split),
+                "chart-of-accounts-chrome", .38);
         chrome.setId("chartOfAccountsChromeSplit");
         root.setCenter(chrome);
 
