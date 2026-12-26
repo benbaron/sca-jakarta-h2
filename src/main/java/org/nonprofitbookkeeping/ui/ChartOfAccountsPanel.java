@@ -266,16 +266,14 @@ public class ChartOfAccountsPanel implements AppPanel
         TableColumn<Account, String> posting = new TableColumn<>("Posting");
         posting.setCellValueFactory(v -> new SimpleStringProperty(v.getValue().isPosting() ? "Yes" : "Group"));
         table.getColumns().add(posting);
-        VBox tableRegion = new VBox(6, new Label("Accounts — including groups and inactive definitions"), table);
-        tableRegion.setMinHeight(0.0);
-        VBox.setVgrow(table, Priority.ALWAYS);
+        table.setMinHeight(0.0);
         ScrollPane editorScroll = new ScrollPane(editorForm);
         editorScroll.setId("chartOfAccountsEditorScroll");
         editorScroll.setFitToWidth(true);
         editorScroll.setMinHeight(0.0);
         editorScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         editorScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        SplitPane split = new SplitPane(tableRegion, editorScroll);
+        SplitPane split = new SplitPane(table, editorScroll);
         split.setId("chartOfAccountsWorkspaceSplit");
         split.setOrientation(Orientation.VERTICAL);
         split.setDividerPositions(0.62);
