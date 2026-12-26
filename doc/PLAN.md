@@ -1,12 +1,12 @@
 ---
-plan_version: 603
+plan_version: 604
 active_phase: P29
 active_slice: P29-C15
 active_status: VERIFYING
 active_branch: codex/P29-C15-workspace-rows-and-report-preview
-active_pull_request: null
-active_head: 0e20c37b848497915222e78d393961d5734f2d1d
-next_action: "Review the layout and report window on Windows and open a PR when authorized."
+active_pull_request: 476
+active_head: 07de6ac40389d1ad7cab6cdf3d1ade49b1dc4433
+next_action: "Run gh pr checks 476 and review the Import tabs and report preview on Windows."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -37,6 +37,9 @@ Java 17 `mvn clean verify` passed with 1,467 tests reported, zero failures or
 errors, and 246 headless skips. For desktop review, shrink the Import workspace,
 visit each tab, then open, resize, refresh and close a Report Library preview.
 Integrated main `cca95d38` with the optional report provider from PR #475.
+Opened [PR #476](https://github.com/benbaron/sca-jakarta-h2/pull/476) at
+`07de6ac4`. Check the latest run from the
+[PR checks page](https://github.com/benbaron/sca-jakarta-h2/pull/476/checks).
 Native Windows review remains pending.
 
 ### P27-C44 Optional SCA report provider — merged in #475
