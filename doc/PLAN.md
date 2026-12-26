@@ -5,8 +5,8 @@ active_slice: P29-C16
 active_status: VERIFYING
 active_branch: codex/P29-C16-context-work-panes
 active_pull_request: null
-active_head: dc16e666b95242be08a4adb7d9bcfb000b5b948a
-next_action: "Verify the thirteen production routes, contrast and operating help with the focused JavaFX tests."
+active_head: 5dfdf6b7671f62bb285f566b98cfe8c931fb7e95
+next_action: "Review the context tabs, status colors and Help on Windows at standard and enlarged text sizes."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -27,6 +27,18 @@ Errors and warnings are classified at the operation that reports them, with
 the semantic red and yellow colors kept readable on light and dark surfaces.
 The shared setup SCLX review displays errors and warnings separately. Help
 includes nine operating procedures and links to the authoritative Word manual.
+
+The focused JavaFX runs covered 52 checks. The corrected route test passed for
+all 25 production destinations and checked tab placement in the thirteen named
+workspaces. The Chart of Accounts large-text test passed after removing the
+duplicate table heading. Custody, contrast, Event Accounting and SCLX import
+review passed on rerun. Reviewed Asset Register and Merchants in Linux JavaFX
+at normal and constrained widths.
+
+Java 17 `mvn clean verify` passed at `5dfdf6b7`. The main suite reported 1,468
+tests with zero failures or errors and 247 headless skips. The packaged suites
+passed nine checks with one headless skip. The implementation remains local.
+Native Windows review remains pending.
 
 ### P29-C15 Two-row center panes and separate report preview — merged in #476
 
