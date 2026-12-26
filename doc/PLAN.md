@@ -5,7 +5,7 @@ active_slice: P29-C16
 active_status: VERIFYING
 active_branch: codex/P29-C16-context-work-panes
 active_pull_request: null
-active_head: 5dfdf6b7671f62bb285f566b98cfe8c931fb7e95
+active_head: d718c8ff9bfb9c257aa1eef7e9dc6fd4a63bfeea
 next_action: "Review the context tabs, status colors and Help on Windows at standard and enlarged text sizes."
 ---
 
@@ -39,6 +39,12 @@ Java 17 `mvn clean verify` passed at `5dfdf6b7`. The main suite reported 1,468
 tests with zero failures or errors and 247 headless skips. The packaged suites
 passed nine checks with one headless skip. The implementation remains local.
 Native Windows review remains pending.
+
+The follow-up checked the thirteen named layouts and the six status-color
+destinations individually. The maintenance list summary and empty-table
+placeholder also display load failures in red and return to normal color
+when loading resumes. Five focused checks passed at `d718c8ff`, including the
+25-destination route audit, color checks and Help checks.
 
 ### P29-C15 Two-row center panes and separate report preview — merged in #476
 
