@@ -1,12 +1,12 @@
 ---
-plan_version: 599
+plan_version: 600
 active_phase: P27
 active_slice: P27-C44
 active_status: VERIFYING
 active_branch: codex/P27-C44-report-plugins
 active_pull_request: null
-active_head: 7c0ead6f2e7526dcb962ef881ab9d7d3d3cafdc6
-next_action: "Obtain publication authorization, open the Jakarta PR and verify in UTC and on Windows."
+active_head: e16c97358f8a9a9122d17bf81fee731d113ced86
+next_action: "Await publication authorization for P27-C44, then open a PR, inspect CI and check native Windows restart behavior."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -24,8 +24,18 @@ The donor NonprofitAccounting Plugin contract exposes the application
 context and JavaFX menus. Here the existing Report Library owns navigation,
 so providers supply typed report results and statement layouts via Java
 ServiceLoader. Use the same version of the host and provider. New report IDs
-still require host support. A future installer can manage the launcher
-classpath if users need graphical deployment.
+still require host support. Administration → Plugins lets security administrators manage
+the matching package per desktop account. Changes take effect on restart.
+The standard distribution retains the shared report export renderer.
+
+Local implementation `e16c9735` passed the UTC offline clean verify build.
+The main suite reported 1,466 tests with 245 skips. Nine packaged checks
+passed and one JavaFX test was skipped headlessly. All ten packaged checks
+and 28 targeted regressions passed under Xvfb. A visual check at 960 × 640
+confirmed the Plugins tab and initial controls. Native Windows file selection
+and restart, publication and CI remain pending.
+
+Earlier validation history follows.
 
 Baseline compilation succeeded. The targeted report and JavaFX regressions
 passed under Xvfb. Isolated packaging checks passed both with and without
