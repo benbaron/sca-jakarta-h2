@@ -78,7 +78,8 @@ public final class AdministrationPanel implements AppPanel
                 tab("Bank Accounts", bankAccounts),
                 tab("User Admin", users),
                 tab("Company Ownership Diagnostics", ownershipDiagnostics),
-                tab("NMR Policies", new NmrPoliciesPanel()));
+                tab("NMR Policies", new NmrPoliciesPanel()),
+                tab("Plugins", new ReportPluginsPanel()));
         tabs.getTabs().stream()
                 .map(Tab::getUserData)
                 .filter(AppPanel.class::isInstance)
@@ -90,6 +91,7 @@ public final class AdministrationPanel implements AppPanel
                 {
                     if (newTab == openingReviewTab) openingReview.onPanelShown();
                     if (newTab != null && newTab.getUserData() == companies) companies.onPanelShown();
+                    if (newTab != null && newTab.getUserData() instanceof ReportPluginsPanel plugins) plugins.onPanelShown();
                     notifyCommandCapabilitiesChanged();
                 });
         root.setCenter(tabs);

@@ -190,6 +190,63 @@
       </resource>
     </resources>
     <plugins>
+      <!-- Stage the optional provider independently of the default runtime classpath. -->
+      <plugin>
+        <artifactId>maven-resources-plugin</artifactId>
+        <version>3.3.1</version>
+        <executions>
+          <execution>
+            <id>stage-sca-reports</id>
+            <phase>process-classes</phase>
+            <goals><goal>copy-resources</goal></goals>
+            <configuration>
+              <outputDirectory>${project.build.directory}/sca-reports</outputDirectory>
+              <resources>
+                <resource><directory>src/sca-reports</directory></resource>
+                <resource>
+                  <directory>${project.build.outputDirectory}</directory>
+                  <includes>
+                    <include>org/nonprofitbookkeeping/report/ScaReports*.class</include>
+                    <include>org/nonprofitbookkeeping/report/ExchequerStatementForms*.class</include>
+                    <include>org/nonprofitbookkeeping/report/WorkbookTablesReport*.class</include>
+                    <include>org/nonprofitbookkeeping/report/ChecksAndTransfersForm*.class</include>
+                    <include>org/nonprofitbookkeeping/report/NmrLiabilityReportBuilder*.class</include>
+                    <include>org/nonprofitbookkeeping/report/NmrPeriodReportBuilder*.class</include>
+                  </includes>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.4.1</version>
+        <executions>
+          <execution>
+            <id>default-jar</id>
+            <configuration>
+              <excludes>
+                <exclude>org/nonprofitbookkeeping/report/ScaReports*.class</exclude>
+                <exclude>org/nonprofitbookkeeping/report/ExchequerStatementForms*.class</exclude>
+                <exclude>org/nonprofitbookkeeping/report/WorkbookTablesReport*.class</exclude>
+                <exclude>org/nonprofitbookkeeping/report/ChecksAndTransfersForm*.class</exclude>
+                <exclude>org/nonprofitbookkeeping/report/NmrLiabilityReportBuilder*.class</exclude>
+                <exclude>org/nonprofitbookkeeping/report/NmrPeriodReportBuilder*.class</exclude>
+              </excludes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>sca-reports</id>
+            <phase>package</phase>
+            <goals><goal>jar</goal></goals>
+            <configuration>
+              <classesDirectory>${project.build.directory}/sca-reports</classesDirectory>
+              <classifier>sca-reports</classifier>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
@@ -204,6 +261,54 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <version>${maven.surefire.plugin.version}</version>
+        <executions>
+          <execution>
+            <id>default-test</id>
+            <configuration>
+              <additionalClasspathElements>
+                <additionalClasspathElement>${project.basedir}/src/sca-reports</additionalClasspathElement>
+              </additionalClasspathElements>
+            </configuration>
+          </execution>
+          <execution>
+            <id>verify-standard</id>
+            <phase>verify</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <classesDirectory>${project.build.directory}/${project.build.finalName}.jar</classesDirectory>
+              <includes><include>**/ReportPluginPackagingIT.java</include><include>**/ReportPluginWindowIT.java</include></includes>
+              <reportNameSuffix>standard</reportNameSuffix>
+              <systemPropertyVariables><expectedPlugin>false</expectedPlugin><user.home>${project.build.directory}/standard-home</user.home></systemPropertyVariables>
+            </configuration>
+          </execution>
+          <execution>
+            <id>verify-sca</id>
+            <phase>verify</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <classesDirectory>${project.build.directory}/${project.build.finalName}.jar</classesDirectory>
+              <includes><include>**/ReportPluginPackagingIT.java</include></includes>
+              <reportNameSuffix>sca</reportNameSuffix>
+              <systemPropertyVariables><expectedPlugin>true</expectedPlugin></systemPropertyVariables>
+              <additionalClasspathElements>
+                <additionalClasspathElement>${project.build.directory}/${project.build.finalName}-sca-reports.jar</additionalClasspathElement>
+              </additionalClasspathElements>
+            </configuration>
+          </execution>
+          <execution>
+            <id>verify-managed</id>
+            <phase>verify</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <classesDirectory>${project.build.directory}/${project.build.finalName}.jar</classesDirectory>
+              <includes><include>**/ManagedReportsIT.java</include></includes>
+              <reportNameSuffix>managed</reportNameSuffix>
+              <systemPropertyVariables>
+                <managedJar>${project.build.directory}/${project.build.finalName}-sca-reports.jar</managedJar>
+              </systemPropertyVariables>
+            </configuration>
+          </execution>
+        </executions>
         <configuration>
           <useModulePath>false</useModulePath>
         </configuration>
@@ -213,6 +318,21 @@
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>exec-maven-plugin</artifactId>
         <version>${maven.exec.plugin.version}</version>
+        <executions>
+          <execution>
+            <id>index-sca-reports</id>
+            <phase>process-classes</phase>
+            <goals><goal>exec</goal></goals>
+            <configuration>
+              <executable>${java.home}/bin/java</executable>
+              <arguments>
+                <argument>${project.basedir}/src/build/ReportPackageIndex.java</argument>
+                <argument>${project.build.directory}/sca-reports</argument>
+                <argument>${project.build.outputDirectory}/sca-reports.properties</argument>
+              </arguments>
+            </configuration>
+          </execution>
+        </executions>
         <configuration>
           <mainClass>org.nonprofitbookkeeping.app.Main</mainClass>
         </configuration>
@@ -221,6 +341,20 @@
   </build>
 
   <profiles>
+    <!-- Opt in with an absolute path to a trusted provider JAR. -->
+    <profile>
+      <id>installed-report-plugin</id>
+      <activation><property><name>reportPlugin</name></property></activation>
+      <dependencies>
+        <dependency>
+          <groupId>org.nonprofitbookkeeping</groupId>
+          <artifactId>installed-report-provider</artifactId>
+          <version>1</version>
+          <scope>system</scope>
+          <systemPath>${reportPlugin}</systemPath>
+        </dependency>
+      </dependencies>
+    </profile>
     <profile>
       <id>ui</id>
       

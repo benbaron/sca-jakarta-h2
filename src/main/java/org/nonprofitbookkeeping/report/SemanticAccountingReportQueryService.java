@@ -33,7 +33,7 @@ public final class SemanticAccountingReportQueryService
     }
 
     /** Activity behind the active-chart Income Statement, with the dimensions stored on each split. */
-    List<StatementActivity> statementActivity(LocalDate start, LocalDate end)
+    public List<StatementActivity> statementActivity(LocalDate start, LocalDate end)
     {
         try (var em = jpa.em())
         {

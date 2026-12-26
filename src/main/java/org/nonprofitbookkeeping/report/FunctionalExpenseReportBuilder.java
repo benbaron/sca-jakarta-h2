@@ -65,6 +65,6 @@ public final class FunctionalExpenseReportBuilder
                 format.formatDate(result.start()) + " through " + format.formatDate(result.end())
                         + " — " + request.fund().displayLabel() + " — " + request.domainFilter().summary()
                         + (result.ready() ? " — Coverage: COMPLETE" : " — Coverage: INCOMPLETE"), columns, rows);
-        return NmrLiabilityReportBuilder.render(request, table, format);
+        return ReportTableExport.render(request, table, format);
     }
 }

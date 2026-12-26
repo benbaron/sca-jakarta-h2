@@ -1,15 +1,60 @@
 ---
-plan_version: 598
+plan_version: 600
 active_phase: P27
-active_slice: P27-C43
+active_slice: P27-C44
 active_status: VERIFYING
-active_branch: codex/P27-C43-report-headers
-active_pull_request: 474
-active_head: f7bc2de4c46663c614dc69a9b366d3d207181791
-next_action: "Review Maven PR Tests and native Windows output for PR #474."
+active_branch: codex/P27-C44-report-plugins
+active_pull_request: null
+active_head: e16c97358f8a9a9122d17bf81fee731d113ced86
+next_action: "Await publication authorization for P27-C44, then open a PR, inspect CI and check native Windows restart behavior."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
+
+### P27-C44 Optional SCA report provider
+
+PR #474 merged at `736c9150`. The owner requested an optional SCA report
+installation for the general application. This slice covers report discovery,
+startup classpath selection, company defaults, execution and packaging.
+See the [installation and acceptance checks](reporting/report-library.md#optional-sca-reports)
+and the Word manual. Journal entry, accounting operations, imports, database
+schema and previously posted data remain unchanged.
+
+The donor NonprofitAccounting Plugin contract exposes the application
+context and JavaFX menus. Here the existing Report Library owns navigation,
+so providers supply typed report results and statement layouts via Java
+ServiceLoader. Use the same version of the host and provider. New report IDs
+still require host support. Administration → Plugins lets security administrators manage
+the matching package per desktop account. Changes take effect on restart.
+The standard distribution retains the shared report export renderer.
+
+Local implementation `e16c9735` passed the UTC offline clean verify build.
+The main suite reported 1,466 tests with 245 skips. Nine packaged checks
+passed and one JavaFX test was skipped headlessly. All ten packaged checks
+and 28 targeted regressions passed under Xvfb. A visual check at 960 × 640
+confirmed the Plugins tab and initial controls. Native Windows file selection
+and restart, publication and CI remain pending.
+
+Earlier validation history follows.
+
+Baseline compilation succeeded. The targeted report and JavaFX regressions
+passed under Xvfb. Isolated packaging checks passed both with and without
+the provider. A separate JavaFX probe verified the two Report Library lists
+and visibility of the layout checkbox on both statements. The Maven JavaFX
+launcher classpath probe found 20 standard reports and 25 with the optional
+provider. Native Windows acceptance and GitHub checks remain pending.
+
+Implementation commit `7c0ead6f` is local. Publication authorization is pending.
+The packaged provider passed four Exchequer form tests, and a saved-default
+probe retained PDF preference and selected Trial Balance after removal.
+The headless Mountain time clean verify run reported 1,466 tests, 245 skips,
+zero errors and three failures in IntegratedPortabilityTest. The unchanged
+736c9150 baseline reproduced the seven-hour reconciliation timestamp shift
+on the remapping case. All four portability tests passed on this branch
+under UTC. No accounting or timestamp code changed. Packaging verification
+ran separately because the failing tests stop the normal Maven lifecycle.
+Both JARs matched the tested artifacts entry for entry. The next CI run
+should verify the entire build in UTC and track the timezone issue separately.
 
 ### P27-C43 Report headers and company-neutral labels
 

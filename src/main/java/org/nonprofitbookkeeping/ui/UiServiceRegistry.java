@@ -222,6 +222,12 @@ public final class UiServiceRegistry
     }
     public static UserAdminService userAdmin() { return services().userAdmin(); }
     public static AuthenticationService authentication() { return new AuthenticationService(services().jpa()); }
+    /** @return the plugin manager guarded by the active authenticated session */
+    static org.nonprofitbookkeeping.report.ReportPluginStore reportPluginStore()
+    {
+        return new org.nonprofitbookkeeping.report.ReportPluginStore(services().authorizationGuard());
+    }
+
     public static SecurityAdminService securityAdmin()
     {
         ServiceBundle current = services();
