@@ -1,6 +1,6 @@
 package org.nonprofitbookkeeping.repository;
 
-import org.flywaydb.core.Flyway;
+import org.nonprofitbookkeeping.persistence.DatabaseMigrationService;
 import org.nonprofitbookkeeping.persistence.MigrationTestConnections;
 
 import javax.sql.DataSource;
@@ -15,14 +15,8 @@ public abstract class RepositoryIntegrationSupport extends MigrationTestConnecti
     {
         String dbName = "repo_test_" + UUID.randomUUID();
         String url = "jdbc:h2:mem:" + dbName + ";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1";
-        DataSource ds = migrationDataSource(url);
-
-        Flyway.configure()
-                .dataSource(ds)
-                .locations("classpath:db/migration")
-                .load()
-                .migrate();
-
-        return ds;
+        DataSource dataSource = migrationDataSource(url);
+        DatabaseMigrationService.migrateJdbcUrl(url);
+        return dataSource;
     }
 }

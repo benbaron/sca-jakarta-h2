@@ -27,11 +27,11 @@ public class Main
             return;
         }
 
-        Flyway flyway = Flyway.configure()
-            .dataSource("jdbc:h2:file:./data/sca-ledger;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH", "sa", "")
-            .locations("classpath:db/migration")
-            .load();
-        flyway.migrate();
+        Flyway.configure()
+                .dataSource("jdbc:h2:file:./data/sca-ledger;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH", "sa", "")
+                .locations("classpath:db/migration", "classpath:db/baseline")
+                .load()
+                .migrate();
 
         try (SeContainer container = SeContainerInitializer.newInstance().initialize())
         {

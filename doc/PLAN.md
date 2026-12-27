@@ -1,17 +1,35 @@
 ---
-plan_version: 606
-active_phase: P29
-active_slice: P29-C16
+plan_version: 607
+active_phase: P27
+active_slice: P27-C45
 active_status: VERIFYING
-active_branch: codex/P29-C16-context-work-panes
-active_pull_request: 477
-active_head: ae7919baeed248397f7c1a72daa602780296cff3
-next_action: "Run gh pr checks 477 and review context tabs, status colors and Help on Windows at standard and enlarged text sizes."
+active_branch: codex/P27-C45-flyway-baseline
+active_pull_request: null
+active_head: 0a2324d8ad69d56949c6fba3030912a84a27a8b8
+next_action: "Verify fresh and historical migrations, the Maven reports index, and the clean build."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P29-C16 Context tabs, status colors and operating help
+### P27-C45 Flyway baseline and portable Maven settings
+
+Based on main `0a2324d8` after PR #477. Create a baseline through V92 so a
+fresh database applies six migrations, including V93 through V97. Keep original
+V scripts for tracked database upgrades, recovery and historical test fixtures.
+The Eclipse failure in `index-sca-reports` originates in dependency resolution.
+Use Maven's normal settings and cache instead of the repository's forced proxy
+and mirror. See the [development workflow](workflow/development-workflow.md).
+
+The fresh and tracked-upgrade regression compares complete H2 schema definitions,
+including the accounting write guards, checks baseline seed rows and verifies
+that a pre-existing chart survives upgrade. Migration-only timing across ten
+warm runs per path showed medians of 596 ms for 61 scripts and 163 ms for six
+scripts. Historical fixture tests can still target older versions using the
+versioned location alone. The reported ShrinkWrap BOM was reachable through
+Maven Central, and the Maven `index-sca-reports` execution completed with the
+portable settings.
+
+### P29-C16 Context tabs, status colors and operating help — merged in #477
 
 Start from main `dc16e666` after PR #476. Put context tabs above two
 resizable work areas in the thirteen requested destinations. Give maintenance
