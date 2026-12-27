@@ -5,8 +5,8 @@ active_slice: P27-C45
 active_status: VERIFYING
 active_branch: codex/P27-C45-flyway-baseline
 active_pull_request: null
-active_head: 0a2324d8ad69d56949c6fba3030912a84a27a8b8
-next_action: "Verify fresh and historical migrations, the Maven reports index, and the clean build."
+active_head: c645652058122b2f1ff54ab56b7e36d143f9fbdf
+next_action: "Refresh the affected Eclipse project's Maven configuration and confirm the report index builds."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -28,6 +28,15 @@ scripts. Historical fixture tests can still target older versions using the
 versioned location alone. The reported ShrinkWrap BOM was reachable through
 Maven Central, and the Maven `index-sca-reports` execution completed with the
 portable settings.
+
+The CLI smoke test applied B92 and V93–V97 to a disposable file database.
+The first full run caught H2 check constraints retaining closed DDL sessions in
+repository tests. Restoring the existing pooled fixture lifecycle fixed the
+failure while retaining the baseline. Eight targeted tests passed after the
+fix. Java 17 `mvn clean verify` passed at `c6456520` in 6:34. The main suite
+reported 1,469 tests with no failures or errors and 248 headless skips. Packaged
+checks passed nine tests with one headless skip. The changes are local and
+verification in the affected Eclipse installation remains pending.
 
 ### P29-C16 Context tabs, status colors and operating help — merged in #477
 
