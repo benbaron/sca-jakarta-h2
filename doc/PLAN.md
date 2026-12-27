@@ -1,11 +1,11 @@
 ---
-plan_version: 608
+plan_version: 609
 active_phase: P27
 active_slice: P27-C45
 active_status: VERIFYING
 active_branch: codex/P27-C45-flyway-baseline
 active_pull_request: 478
-active_head: 49ec637e0bfe2b2653134432f43df5d66931e9fe
+active_head: 2e5ab1bde6e747f76905b5e98be490909e861528
 next_action: "Run gh pr checks 478 and verify the report index in the affected Eclipse installation."
 ---
 
@@ -41,6 +41,13 @@ Eclipse installation remains pending.
 Opened [PR #478](https://github.com/benbaron/sca-jakarta-h2/pull/478) at
 `49ec637e` against main `0a2324d8`. Follow the final head on the
 [GitHub checks page](https://github.com/benbaron/sca-jakarta-h2/pull/478/checks).
+
+The production JavaFX step failed in `JournalPaymentReferencesTest`. Local
+reproduction identified the obsolete embedded report preview lookup at line
+311. The updated test selects the report and Event, explicitly opens the
+preview, and checks totals and Journal navigation in the owned window.
+All 12 Journal Payment References and Report Library synchronization tests
+passed under Xvfb at `2e5ab1bd`. The full GitHub rerun remains pending.
 
 ### P29-C16 Context tabs, status colors and operating help — merged in #477
 
