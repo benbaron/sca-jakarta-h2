@@ -1,17 +1,63 @@
 ---
-plan_version: 606
-active_phase: P29
-active_slice: P29-C16
+plan_version: 610
+active_phase: P27
+active_slice: P27-C45
 active_status: VERIFYING
-active_branch: codex/P29-C16-context-work-panes
-active_pull_request: 477
-active_head: ae7919baeed248397f7c1a72daa602780296cff3
-next_action: "Run gh pr checks 477 and review context tabs, status colors and Help on Windows at standard and enlarged text sizes."
+active_branch: codex/P27-C45-flyway-baseline
+active_pull_request: 478
+active_head: e7504f8cafa8423b1b58f99a8e12b2c72fcbd641
+next_action: "Run gh pr checks 478 and verify the report index in the affected Eclipse installation."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P29-C16 Context tabs, status colors and operating help
+### P27-C45 Flyway baseline and portable Maven settings
+
+Based on main `0a2324d8` after PR #477. Create a baseline through V92 so a
+fresh database applies six migrations, including V93 through V97. Keep original
+V scripts for tracked database upgrades, recovery and historical test fixtures.
+The Eclipse failure in `index-sca-reports` originates in dependency resolution.
+Use Maven's normal settings and cache instead of the repository's forced proxy
+and mirror. See the [development workflow](workflow/development-workflow.md).
+
+The fresh and tracked-upgrade regression compares complete H2 schema definitions,
+including the accounting write guards, checks baseline seed rows and verifies
+that a pre-existing chart survives upgrade. Migration-only timing across ten
+warm runs per path showed medians of 596 ms for 61 scripts and 163 ms for six
+scripts. Historical fixture tests can still target older versions using the
+versioned location alone. The reported ShrinkWrap BOM was reachable through
+Maven Central, and the Maven `index-sca-reports` execution completed with the
+portable settings.
+
+The CLI smoke test applied B92 and V93–V97 to a disposable file database.
+The first full run caught H2 check constraints retaining closed DDL sessions in
+repository tests. Restoring the existing pooled fixture lifecycle fixed the
+failure while retaining the baseline. Eight targeted tests passed after the
+fix. Java 17 `mvn clean verify` passed at `c6456520` in 6:34. The main suite
+reported 1,469 tests with no failures or errors and 248 headless skips. Packaged
+checks passed nine tests with one headless skip. Verification in the affected
+Eclipse installation remains pending.
+
+Opened [PR #478](https://github.com/benbaron/sca-jakarta-h2/pull/478) at
+`49ec637e` against main `0a2324d8`. Follow the final head on the
+[GitHub checks page](https://github.com/benbaron/sca-jakarta-h2/pull/478/checks).
+
+The production JavaFX step failed in `JournalPaymentReferencesTest`. Local
+reproduction identified the obsolete embedded report preview lookup at line
+311. The updated test selects the report and Event, explicitly opens the
+preview, and checks totals and Journal navigation in the owned window.
+All 12 Journal Payment References and Report Library synchronization tests
+passed under Xvfb at `2e5ab1bd`. The full GitHub rerun remains pending.
+
+The local clean verification log showed five end-to-end replays across the
+company EIN, company ownership, bank import and budget plan fixtures. Those
+fresh-schema fixtures now use B92. Chart identity and journal information
+upgrade tests also start from B92 and apply the appropriate recent migrations.
+Fixtures that exercise a pre-V92 data upgrade still create the original older
+schema. All 14 focused tests passed at `e7504f8c`, and the run recorded zero
+61-script invocations.
+
+### P29-C16 Context tabs, status colors and operating help — merged in #477
 
 Start from main `dc16e666` after PR #476. Put context tabs above two
 resizable work areas in the thirteen requested destinations. Give maintenance

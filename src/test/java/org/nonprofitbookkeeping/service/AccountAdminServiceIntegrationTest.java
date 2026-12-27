@@ -1,6 +1,6 @@
 package org.nonprofitbookkeeping.service;
 
-import org.flywaydb.core.Flyway;
+import org.nonprofitbookkeeping.persistence.DatabaseMigrationService;
 import org.junit.jupiter.api.Test;
 import org.nonprofitbookkeeping.model.Account;
 import org.nonprofitbookkeeping.model.AccountFunction;
@@ -414,9 +414,6 @@ public class AccountAdminServiceIntegrationTest
 
     private static void runMigrations(Path databaseFile)
     {
-        String raw = databaseFile.toString();
-        String normalized = raw.endsWith(".mv.db") ? raw.substring(0, raw.length() - 6) : raw;
-        String jdbc = "jdbc:h2:file:" + normalized + ";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH";
-        Flyway.configure().dataSource(jdbc, "sa", "").load().migrate();
+        DatabaseMigrationService.migrate(databaseFile);
     }
 }

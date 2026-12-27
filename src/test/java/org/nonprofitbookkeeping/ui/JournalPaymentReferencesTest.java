@@ -308,8 +308,6 @@ class JournalPaymentReferencesTest
         {
             var reports = new ReportLibraryPanel(); stage.setScene(new Scene(new VBox(reports.root()), 950, 700)); stage.show(); return reports;
         });
-        await(() -> report.root().lookup(".formatted-report-table") != null);
-        await(() -> Thread.getAllStackTraces().keySet().stream().noneMatch(t -> t.isAlive() && t.getName().startsWith("report-preview-")));
         FxTestSupport.onFx(() ->
         {
             ((DatePicker)report.root().lookup("#reportLibraryStartDate")).setValue(java.time.LocalDate.of(2026, 2, 1));
@@ -317,8 +315,9 @@ class JournalPaymentReferencesTest
             ((ListView<org.nonprofitbookkeeping.report.ReportDefinition>)report.root().lookup("#reportLibraryReportList"))
                     .getSelectionModel().select(org.nonprofitbookkeeping.report.ReportDefinition.FUNCTIONAL_EXPENSES); return null;
         });
-        await(() -> report.root().lookup("#report-table-functional-expenses") != null);
-        await(() -> ((ComboBox<?>)report.root().lookup("#reportLibrarySubject")).getItems().size() >= 2);
+        await(() -> ((ComboBox<org.nonprofitbookkeeping.report.AssetInventoryReportQueryService.FilterOption>)
+                report.root().lookup("#reportLibrarySubject")).getItems().stream()
+                .anyMatch(option -> option != null && event.id().equals(option.id())), "Report event filter did not load");
         FxTestSupport.onFx(() ->
         {
             var events = (ComboBox<org.nonprofitbookkeeping.report.AssetInventoryReportQueryService.FilterOption>)report.root().lookup("#reportLibrarySubject");
@@ -328,26 +327,38 @@ class JournalPaymentReferencesTest
         });
         await(() ->
         {
-            var rows = (TableView<org.nonprofitbookkeeping.report.ReportTableModel.Row>)report.root().lookup("#report-table-functional-expenses");
+            var rows = functionalExpensePreview();
             return rows != null && rows.getItems().stream().anyMatch(r -> "GL CONTROL".equals(r.value("record"))
                     && new java.math.BigDecimal("10.1200").equals(r.value("net")));
-        });
+        }, "Filtered functional-expense preview did not show the expected total");
         FxTestSupport.onFx(() ->
         {
-            var rows = (TableView<org.nonprofitbookkeeping.report.ReportTableModel.Row>)report.root().lookup("#report-table-functional-expenses");
+            var rows = functionalExpensePreview();
             rows.getSelectionModel().select(rows.getItems().stream().filter(r -> "DETAIL".equals(r.value("record"))).findFirst().orElseThrow());
             var opened = new java.util.concurrent.atomic.AtomicReference<String>();
             DrillThroughCoordinator.configureOpener(id -> opened.set(DrillThroughCoordinator.consumeContext(id)));
-            ((Button)report.root().lookup("#supplementalReportRepair")).fire();
+            ((Button)rows.getScene().lookup("#supplementalReportRepair")).fire();
             assertTrue(opened.get().contains("Txn #" + saved.id()));
             var events = (ComboBox<?>)report.root().lookup("#reportLibrarySubject"); events.getSelectionModel().selectFirst();
             ((Button)report.root().lookup("#reportLibraryRun")).fire(); return null;
         });
         await(() ->
         {
-            var rows = (TableView<org.nonprofitbookkeeping.report.ReportTableModel.Row>)report.root().lookup("#report-table-functional-expenses");
+            var rows = functionalExpensePreview();
             return rows != null && rows.getItems().stream().anyMatch(r -> "GL CONTROL".equals(r.value("record")) && new java.math.BigDecimal("30.1200").equals(r.value("net")));
-        });
+        }, "Unfiltered functional-expense preview did not show the expected total");
+    }
+
+    @SuppressWarnings("unchecked")
+    private TableView<org.nonprofitbookkeeping.report.ReportTableModel.Row> functionalExpensePreview()
+    {
+        return javafx.stage.Window.getWindows().stream()
+                .filter(window -> window instanceof Stage preview && preview.getOwner() == stage)
+                .filter(window -> "reportLibraryPreviewWindow".equals(window.getScene().getRoot().getId()))
+                .map(window -> (TableView<org.nonprofitbookkeeping.report.ReportTableModel.Row>)
+                        window.getScene().lookup("#report-table-functional-expenses"))
+                .filter(java.util.Objects::nonNull)
+                .findFirst().orElse(null);
     }
 
     @SuppressWarnings("unchecked")
@@ -701,10 +712,15 @@ class JournalPaymentReferencesTest
 
     private static void await(BooleanSupplier condition) throws Exception
     {
+        await(condition, "Journal operation did not finish");
+    }
+
+    private static void await(BooleanSupplier condition, String message) throws Exception
+    {
         long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
         while (!FxTestSupport.onFx(condition::getAsBoolean))
         {
-            assertTrue(System.nanoTime() < deadline, "Journal choices did not finish loading");
+            assertTrue(System.nanoTime() < deadline, message);
             Thread.sleep(25);
         }
     }

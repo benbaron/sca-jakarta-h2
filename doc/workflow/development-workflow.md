@@ -22,6 +22,33 @@
 - Run `git diff --check` and inspect the final diff.
 - For documentation-only P00 changes, verify Markdown links/paths by script or targeted shell checks.
 
+## Maven settings in Eclipse and on the command line
+
+Maven uses its usual user settings and local repository. Set any company or
+machine-specific proxy and mirror in your Maven user settings. The repository's
+`.mvn/settings.xml` is also safe to select explicitly in an IDE. After pulling
+this change in Eclipse, use **Maven → Update Project** to refresh dependencies.
+If Eclipse still reports `No such host is known (proxy)`, check the settings
+path and mirror in **Preferences → Maven → User Settings**. The report-indexing
+goal requires the project's dependencies to resolve before it starts.
+
+## Flyway baselines
+
+`B92__schema_baseline.sql` contains the schema and built-in seed rows through
+V92. A new application database applies B92 followed by V93–V97. Maven tests
+that start the current application schema use this same path. Upgrades keep
+their existing Flyway history and apply the pending versioned migrations.
+Historical migration tests use `classpath:db/migration` alone to build the
+exact older schema they exercise. Keep the original versioned files and any
+previously released baseline files available for validation.
+
+To derive a future baseline, migrate a disposable empty H2 database to the
+chosen version using only `db/migration`, then use H2 `SCRIPT NODATA` for
+the schema. Exclude Flyway's history and database user and settings statements.
+Carry over only the built-in seed rows and preserve the accounting triggers.
+Compare the resulting fresh and upgraded schemas and verify that the recent
+versioned files run on both paths.
+
 ## Pull request handoff
 
 Every implementation run should leave:

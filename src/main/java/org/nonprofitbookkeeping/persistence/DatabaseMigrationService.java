@@ -51,7 +51,8 @@ public final class DatabaseMigrationService
 
             Flyway.configure()
                     .dataSource(jdbcUrl, "sa", "")
-                    .locations("classpath:db/migration")
+                    // Historical fixtures can still target pre-baseline versions using db/migration alone.
+                    .locations("classpath:db/migration", "classpath:db/baseline")
                     .baselineOnMigrate(true)
                     .load()
                     .migrate();
