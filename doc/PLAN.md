@@ -1,12 +1,12 @@
 ---
-plan_version: 607
+plan_version: 608
 active_phase: P27
 active_slice: P27-C45
 active_status: VERIFYING
 active_branch: codex/P27-C45-flyway-baseline
-active_pull_request: null
-active_head: c645652058122b2f1ff54ab56b7e36d143f9fbdf
-next_action: "Refresh the affected Eclipse project's Maven configuration and confirm the report index builds."
+active_pull_request: 478
+active_head: 49ec637e0bfe2b2653134432f43df5d66931e9fe
+next_action: "Run gh pr checks 478 and verify the report index in the affected Eclipse installation."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -35,8 +35,12 @@ repository tests. Restoring the existing pooled fixture lifecycle fixed the
 failure while retaining the baseline. Eight targeted tests passed after the
 fix. Java 17 `mvn clean verify` passed at `c6456520` in 6:34. The main suite
 reported 1,469 tests with no failures or errors and 248 headless skips. Packaged
-checks passed nine tests with one headless skip. The changes are local and
-verification in the affected Eclipse installation remains pending.
+checks passed nine tests with one headless skip. Verification in the affected
+Eclipse installation remains pending.
+
+Opened [PR #478](https://github.com/benbaron/sca-jakarta-h2/pull/478) at
+`49ec637e` against main `0a2324d8`. Follow the final head on the
+[GitHub checks page](https://github.com/benbaron/sca-jakarta-h2/pull/478/checks).
 
 ### P29-C16 Context tabs, status colors and operating help — merged in #477
 
