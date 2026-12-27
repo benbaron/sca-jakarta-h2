@@ -1,12 +1,12 @@
 ---
-plan_version: 605
+plan_version: 606
 active_phase: P29
 active_slice: P29-C16
 active_status: VERIFYING
 active_branch: codex/P29-C16-context-work-panes
-active_pull_request: null
-active_head: d718c8ff9bfb9c257aa1eef7e9dc6fd4a63bfeea
-next_action: "Review the context tabs, status colors and Help on Windows at standard and enlarged text sizes."
+active_pull_request: 477
+active_head: ae7919baeed248397f7c1a72daa602780296cff3
+next_action: "Run gh pr checks 477 and review context tabs, status colors and Help on Windows at standard and enlarged text sizes."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -37,14 +37,18 @@ at normal and constrained widths.
 
 Java 17 `mvn clean verify` passed at `5dfdf6b7`. The main suite reported 1,468
 tests with zero failures or errors and 247 headless skips. The packaged suites
-passed nine checks with one headless skip. The implementation remains local.
-Native Windows review remains pending.
+passed nine checks with one headless skip. Native Windows review remains pending.
 
 The follow-up checked the thirteen named layouts and the six status-color
 destinations individually. The maintenance list summary and empty-table
 placeholder also display load failures in red and return to normal color
 when loading resumes. Five focused checks passed at `d718c8ff`, including the
 25-destination route audit, color checks and Help checks.
+
+Published the branch and opened [PR #477](https://github.com/benbaron/sca-jakarta-h2/pull/477)
+at `ae7919ba` against main `dc16e666`. The opening workflow was queued. See the
+[PR checks page](https://github.com/benbaron/sca-jakarta-h2/pull/477/checks)
+for the latest commit's CI results.
 
 ### P29-C15 Two-row center panes and separate report preview — merged in #476
 
