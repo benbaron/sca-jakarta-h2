@@ -20,7 +20,7 @@ import java.util.function.Consumer;
 public class UiSessionState
 {
     private AppPreferencesState preferences = new AppPreferencesState(
-            UiThemePreference.SYSTEM_DEFAULT,
+            UiThemePreference.FLUENT_LIGHT,
             false,
             true,
             UserPrivilegeLevel.ACCOUNTANT);
@@ -127,9 +127,10 @@ public class UiSessionState
         authenticatedUser = authenticatedUser.withActivity(at);
     }
 
-    public void onPreferencesChanged(Consumer<AppPreferencesState> listener)
+    public Runnable onPreferencesChanged(Consumer<AppPreferencesState> listener)
     {
         preferenceListeners.add(listener);
+        return () -> preferenceListeners.remove(listener);
     }
 
     public void onMultiCompanyChanged(Consumer<MultiCompanyState> listener)

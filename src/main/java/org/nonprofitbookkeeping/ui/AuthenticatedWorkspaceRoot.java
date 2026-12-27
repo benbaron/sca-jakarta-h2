@@ -71,12 +71,8 @@ public final class AuthenticatedWorkspaceRoot extends BorderPane
     private void applyTheme(org.nonprofitbookkeeping.model.AppPreferencesState preferences)
     {
         var preference = preferences.themePreference();
-        getStyleClass().removeAll("theme-light", "theme-dark", "theme-system", "theme-atlantafx");
-        boolean dark = AtlantaFxThemeManager.isDark(preference);
-        getStyleClass().add(dark ? "theme-dark" : "theme-light");
-        getStyleClass().add(preference == org.nonprofitbookkeeping.model.UiThemePreference.SYSTEM_DEFAULT
-                ? "theme-system" : "theme-atlantafx");
-        WorkspaceTextContrastEnforcer.apply(this, dark);
+        AtlantaFxThemeManager.styleWorkspace(this, preference);
+        WorkspaceTextContrastEnforcer.apply(this, AtlantaFxThemeManager.isDark(preference));
     }
 
     ProductionWorkspaceWindow workspaceWindow()
@@ -258,7 +254,10 @@ public final class AuthenticatedWorkspaceRoot extends BorderPane
     {
         authenticationPane.refresh();
         setTop(buildDatabaseBar());
-        BorderPane loginRegion = new BorderPane(authenticationPane.root());
+        var signIn = authenticationPane.root();
+        BorderPane loginRegion = new BorderPane(signIn);
+        BorderPane.setAlignment(signIn, javafx.geometry.Pos.TOP_CENTER);
+        BorderPane.setMargin(signIn, new Insets(24, 12, 12, 12));
         loginRegion.setBottom(loginStatus);
         BorderPane.setMargin(loginStatus, new Insets(6, 12, 12, 12));
         setCenter(loginRegion);

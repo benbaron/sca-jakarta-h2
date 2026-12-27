@@ -44,7 +44,7 @@ final class ExchequerImportReviewPane extends BorderPane
     private final TextField notes = new TextField();
     private final CheckBox reviewed = new CheckBox("I reviewed the entries and mappings");
     private final CheckBox similar = new CheckBox("Accept similar Journal entries as distinct");
-    private final Label status = new Label("Choose an Exchequer CSV to review.");
+    private final PanelStatus status = new PanelStatus("Choose an Exchequer CSV to review.");
     private final Label totals = new Label();
     private final Label selectedValidation = new Label();
     private final Button commit = new Button("Commit Reviewed Entries…");
@@ -83,6 +83,7 @@ final class ExchequerImportReviewPane extends BorderPane
         status.setId("exchequerReviewStatus");
         status.setWrapText(true);
         commit.setId("commitExchequerEntries");
+        commit.getStyleClass().add("primary-action");
         commit.setTooltip(new Tooltip("Save all remaining reviewed entries together to Journal. No partial import."));
         commit.setOnAction(event -> confirmCommit());
         UiPermissionGate.gate(commit, ApplicationPermission.BOOKKEEPING_WRITE, "Commit reviewed Exchequer entries");
@@ -787,7 +788,7 @@ final class ExchequerImportReviewPane extends BorderPane
                 break;
             }
         }
-        status.setText("Import not committed: " + error.getMessage());
+        status.error("Import not committed: " + error.getMessage());
         resultListener.accept(new AppPanel.RunCommandResult(false, status.getText()));
         updateAvailability();
     }

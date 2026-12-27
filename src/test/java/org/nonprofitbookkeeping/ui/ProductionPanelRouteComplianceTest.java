@@ -1,10 +1,12 @@
 package org.nonprofitbookkeeping.ui;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.nonprofitbookkeeping.model.DatabaseSelectionState;
 import org.nonprofitbookkeeping.model.MultiCompanyState;
+import org.nonprofitbookkeeping.model.UiThemePreference;
 
 import java.nio.file.Path;
 import java.util.EnumSet;
@@ -21,8 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ResourceLock("ui-service-registry")
 class ProductionPanelRouteComplianceTest
 {
-    @Test
-    void everyCanonicalProductionRouteOpensAndOwnsCompliantTables(@TempDir Path tempDir)
+    @ParameterizedTest
+    @EnumSource(value = UiThemePreference.class, names = {"FLUENT_LIGHT", "FLUENT_DARK"})
+    void everyCanonicalProductionRouteOpensAndOwnsCompliantTables(UiThemePreference routeTheme, @TempDir Path tempDir)
     {
         Path database = tempDir.resolve("production-panel-routes");
         UiSessionState session = MainWindow.sharedSessionState();
@@ -60,7 +63,8 @@ class ProductionPanelRouteComplianceTest
                 javafx.scene.Scene scene = new javafx.scene.Scene(window, 1280, 800);
                 scene.getStylesheets().add(getClass().getResource("/ui/styles.css").toExternalForm());
                 scene.getStylesheets().add(getClass().getResource("/ui/competing-accent.css").toExternalForm());
-                for (var theme : org.nonprofitbookkeeping.model.UiThemePreference.values())
+                for (var theme : routeTheme == UiThemePreference.FLUENT_LIGHT
+                        ? UiThemePreference.values() : new UiThemePreference[]{routeTheme})
                 {
                     session.setPreferences(new org.nonprofitbookkeeping.model.AppPreferencesState(
                             theme, true, true, originalPreferences.defaultPrivilege()));
@@ -73,8 +77,10 @@ class ProductionPanelRouteComplianceTest
                             .map(javafx.scene.control.Label.class::cast).forEach(label ->
                                     SurfaceContrastAssertions.assertReadable(label));
                 }
-                window.applyCss();
-                window.layout();
+                session.setPreferences(new org.nonprofitbookkeeping.model.AppPreferencesState(
+                        routeTheme, true, true, originalPreferences.defaultPrivilege()));
+                ThemeTextContrastFxTest.settle(window);
+                assertTrue(window.getStyleClass().contains("theme-fluent"));
                 assertEquals(1280.0, scene.getWidth(),
                         "Production smoke must exercise the canonical laptop-width contract.");
                 verifyPeriodClosePreference(window, (NavigationPane) workspace.getItems().get(0), session, stateStore);

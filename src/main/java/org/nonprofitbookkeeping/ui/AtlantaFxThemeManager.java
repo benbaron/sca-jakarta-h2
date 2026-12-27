@@ -9,6 +9,8 @@ import atlantafx.base.theme.PrimerDark;
 import atlantafx.base.theme.PrimerLight;
 import atlantafx.base.theme.Theme;
 import javafx.application.Application;
+import javafx.scene.Node;
+import javafx.scene.text.Font;
 import org.nonprofitbookkeeping.model.UiThemePreference;
 
 import java.util.Objects;
@@ -32,8 +34,8 @@ final class AtlantaFxThemeManager
     {
         return switch (Objects.requireNonNull(preference, "preference"))
         {
-            case LIGHT -> new PrimerLight();
-            case DARK -> new PrimerDark();
+            case LIGHT, FLUENT_LIGHT -> new PrimerLight();
+            case DARK, FLUENT_DARK -> new PrimerDark();
             case NORD_LIGHT -> new NordLight();
             case NORD_DARK -> new NordDark();
             case CUPERTINO_LIGHT -> new CupertinoLight();
@@ -47,8 +49,23 @@ final class AtlantaFxThemeManager
     {
         return switch (preference)
         {
-            case DARK, NORD_DARK, CUPERTINO_DARK, DRACULA -> true;
-            case LIGHT, NORD_LIGHT, CUPERTINO_LIGHT, SYSTEM_DEFAULT -> false;
+            case DARK, NORD_DARK, CUPERTINO_DARK, DRACULA, FLUENT_DARK -> true;
+            case LIGHT, NORD_LIGHT, CUPERTINO_LIGHT, SYSTEM_DEFAULT, FLUENT_LIGHT -> false;
         };
+    }
+
+    static void styleWorkspace(Node workspace, UiThemePreference preference)
+    {
+        var styles = workspace.getStyleClass();
+        styles.removeAll("theme-light", "theme-dark", "theme-system", "theme-atlantafx", "theme-fluent",
+                "fluent-system-font");
+        styles.add(isDark(preference) ? "theme-dark" : "theme-light");
+        styles.add(preference == UiThemePreference.SYSTEM_DEFAULT ? "theme-system" : "theme-atlantafx");
+        if (preference == UiThemePreference.FLUENT_LIGHT || preference == UiThemePreference.FLUENT_DARK)
+        {
+            styles.add("theme-fluent");
+            if (!Font.getFamilies().contains("Segoe UI"))
+                styles.add("fluent-system-font");
+        }
     }
 }

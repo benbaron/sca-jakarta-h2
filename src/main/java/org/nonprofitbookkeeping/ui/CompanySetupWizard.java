@@ -147,6 +147,8 @@ final class CompanySetupWizard extends Wizard
         boolean opening = done && selectedCompany() && setupPage == SETUP.size();
         openingReviewVisible.set(opening);
         page.getChildren().clear();
+        page.getStyleClass().remove("guided-form");
+        if (step < 3) page.getStyleClass().add("guided-form");
         if (opening)
         {
             stepTitle.setText((SETUP.size() + 1) + " of " + (SETUP.size() + 1) + " · Review Opening Balances");

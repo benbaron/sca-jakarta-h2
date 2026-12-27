@@ -70,7 +70,43 @@ Ordinary workspace foreground rules must not override that pairing.
 
 ## Theme text contrast
 
-Production exposes the Java-17-compatible AtlantaFX 2.0.1 theme set: Primer, Nord and Cupertino in light/dark variants plus Dracula, alongside JavaFX System Default. Application shell CSS uses AtlantaFX palette variables for surfaces and controls. Ordinary workspace text uses exact black or white according to the effective painted background, choosing the greater WCAG contrast. White/pastel reports retain black text even inside dark themes; dark surfaces use white text. Transparent backgrounds inherit the composed ancestor surface. Enforcement runs after CSS/layout, covers dynamically created controls and never modifies a skin during its construction. The native Windows title bar remains operating-system controlled. Existing persisted Light/Dark settings map to Primer Light/Primer Dark. Theme changes apply immediately and must preserve readable menus, toolbar controls, forms, tabs, navigation, work panes, tables and lists.
+Fluent Light is the default. Settings offers Fluent Light and Fluent Dark
+alongside Primer, Nord, Cupertino, Dracula and JavaFX System Default. Saved
+theme selections continue to apply. The Fluent themes use shared semantic
+colors in `ui/fluent.css` that map surfaces, controls, and selection states to
+the Java-17-compatible AtlantaFX skins. Use a four-pixel radius for controls,
+eight-pixel raised surfaces, a two-band keyboard focus ring, and a brand
+accent for the active navigation item and primary action. Keep table and form
+spacing compact for the desktop bookkeeping layout. Shared Fluent metrics
+set 32 px minimums for workspace field and action controls and 40 px
+minimums for sign-in controls and guided setup actions. In-cell editors
+keep the grid's sizing. Group typography and compound geometry rules in
+the Fluent stylesheet, where JavaFX CSS requires literal values.
+
+Data tables and lists retain the brand selection marker when an operator
+hovers over a selected row. The keyboard-focused row or cell has a focus
+stroke. The focused border belongs to the outer control for compound inputs
+such as date pickers and spinners. A field with a known validation error
+keeps a distinct error border while focused. Provide the associated
+explanation in readable text and keep any recovery link.
+
+Fluent menu bars, row action buttons and right-click row menus share the
+popup palette. Inline error and warning messages pair an icon and readable
+text with a severity surface. Restoring ordinary status clears the
+severity styling.
+
+Wizard headings use a brief eased reveal on step changes. The JVM option
+`-Dsca.ui.reduceMotion=true` disables the reveal. Page content and its controls
+are available throughout the transition.
+
+Ordinary workspace text uses exact black or white based on the effective
+painted background, choosing the greater WCAG contrast. White and pastel
+report surfaces use black text, including in dark themes. Transparent
+backgrounds inherit the composed ancestor surface. Enforcement runs after
+CSS and layout, covers dynamically created controls and avoids modifying a
+skin during its construction. Theme changes apply immediately to sign-in,
+the workspace and open report previews. The operating system controls
+native title bars and file pickers.
 
 Unresolved Exchequer import text is an explicit semantic exception to the
 ordinary black/white rule: `import-source-suggestion` value cells and

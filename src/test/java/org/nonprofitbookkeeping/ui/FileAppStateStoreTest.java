@@ -73,14 +73,14 @@ public class FileAppStateStoreTest
     {
         FileAppStateStore store = new FileAppStateStore(tempDir.resolve("ui-state.properties"));
         AppPreferencesState preferences = new AppPreferencesState(
-                UiThemePreference.NORD_LIGHT,
+                UiThemePreference.FLUENT_DARK,
                 false,
                 true,
                 UserPrivilegeLevel.ACCOUNTANT);
 
         store.savePreferences(preferences);
 
-        assertEquals(UiThemePreference.NORD_LIGHT,
+        assertEquals(UiThemePreference.FLUENT_DARK,
                 store.loadPreferences().orElseThrow().themePreference());
     }
 

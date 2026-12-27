@@ -34,7 +34,7 @@ public final class BankingWorkspacePanel implements AppPanel
     private final TableView<BankItem> candidates = table("bankingWorkspaceCandidates");
     private final TableView<StatementEntryView> statements = table("bankingWorkspaceStatements");
     private final ComboBox<SessionSummary> history = new ComboBox<>();
-    private final Label status = label("Select a configured bank account.");
+    private final PanelStatus status = new PanelStatus("Select a configured bank account.");
     private final Label contextLabel = label("");
     private final Label openingAmount = label("Not established");
     private final Label openingSource = label("First statement opening required");
@@ -176,6 +176,7 @@ public final class BankingWorkspacePanel implements AppPanel
         unmatch = action("Unmatch", "bankingWorkspaceUnmatch", this::unmatch, ApplicationPermission.BOOKKEEPING_WRITE);
         complete = action("Complete reconciliation", "bankingWorkspaceComplete", this::complete,
                           ApplicationPermission.BOOKKEEPING_WRITE);
+        complete.getStyleClass().add("primary-action");
         saveReference = action("Save banking reference", "bankingWorkspaceSaveReference", this::saveReference,
                                ApplicationPermission.BOOKKEEPING_WRITE);
         saveAccount = action("Save account details", "bankingWorkspaceSaveAccount", this::saveAccount,
@@ -188,6 +189,7 @@ public final class BankingWorkspacePanel implements AppPanel
                                  ApplicationPermission.BOOKKEEPING_WRITE);
         saveManual = action("Save statement entry", "bankingWorkspaceSaveManual", this::saveManualEntry,
                             ApplicationPermission.BOOKKEEPING_WRITE);
+        saveManual.getStyleClass().add("primary-action");
         cancelManual = action("Cancel entry", "bankingWorkspaceCancelManual", this::cancelManualEntry, null);
         openStatementSetup = action("Open Statement setup", "bankingWorkspaceOpenStatementSetup",
                                     () -> reconciliationPages.getSelectionModel().select(0), null);
@@ -1306,7 +1308,7 @@ public final class BankingWorkspacePanel implements AppPanel
             }
             catch (RuntimeException ex)
             {
-                status.setText(UiErrors.safeMessage(ex));
+                status.error(UiErrors.safeMessage(ex));
             }
             updateActions();
         }, error->
@@ -1314,7 +1316,7 @@ public final class BankingWorkspacePanel implements AppPanel
             if (token != generation || !scope.equals(scope()))return;
             busy = false;
             root.setDisable(false);
-            status.setText(operation + " failed; draft retained: " + UiErrors.safeMessage(error));
+            status.error(operation + " failed; draft retained: " + UiErrors.safeMessage(error));
             updateActions();
             commandFeedback.accept(new RunCommandResult(false, status.getText()));
         });

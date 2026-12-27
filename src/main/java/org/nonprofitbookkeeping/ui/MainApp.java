@@ -3,12 +3,15 @@ package org.nonprofitbookkeeping.ui;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Application;
+import javafx.collections.ListChangeListener;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
+import javafx.scene.control.DialogPane;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import javafx.util.Duration;
 import org.nonprofitbookkeeping.model.AppPreferencesState;
 import org.nonprofitbookkeeping.model.WorkspaceWindowState;
@@ -40,6 +43,22 @@ public class MainApp extends Application
         Scene scene = new Scene(root, geometry.width(), geometry.height());
         scene.getStylesheets().add(
                 getClass().getResource("/ui/styles.css").toExternalForm());
+        ListChangeListener<Window> dialogStyles = change -> {
+            while (change.next())
+            {
+                for (Window window : change.getAddedSubList())
+                {
+                    if (window.getScene() != null && window.getScene().getRoot() instanceof DialogPane pane)
+                    {
+                        scene.getStylesheets().stream().filter(css -> !pane.getStylesheets().contains(css))
+                                .forEach(pane.getStylesheets()::add);
+                        AtlantaFxThemeManager.styleWorkspace(pane,
+                                MainWindow.sharedSessionState().preferences().themePreference());
+                    }
+                }
+            }
+        };
+        Window.getWindows().addListener(dialogStyles);
 
         FullTextTooltipInstaller.install(root);
         GlobalShortcuts.install(scene, root);
@@ -61,6 +80,7 @@ public class MainApp extends Application
         stage.setMaximized(remembered != null && remembered.maximized());
         stage.setOnHiding(event ->
         {
+            Window.getWindows().removeListener(dialogStyles);
             inactivityCheck.stop();
             root.shutdown();
             persistWindowState(stage, stateStore);

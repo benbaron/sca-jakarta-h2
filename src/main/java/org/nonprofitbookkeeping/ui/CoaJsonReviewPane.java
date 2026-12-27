@@ -132,7 +132,7 @@ final class CoaJsonReviewPane extends Wizard
         this.returnToAccounts = back;
         this.format = format;
         status.textProperty().addListener((observable, previous, current) ->
-                status.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, false));
+                ErrorAction.mark(status, false));
         keepNavigationVisible();
         root().setId("coaJsonReviewPane");
         this.back.setId("coaReviewPrevious");
@@ -162,7 +162,7 @@ final class CoaJsonReviewPane extends Wizard
         summary.setWrapText(true);
         blockingMessage.setId("coaReviewBlockingMessage");
         blockingMessage.setWrapText(true);
-        blockingMessage.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, true);
+        ErrorAction.mark(blockingMessage, true);
         blocker.setVisible(false);
         blocker.managedProperty().bind(blocker.visibleProperty());
         VBox header = new VBox(6, blocker, new FlowPane(8, 6, refresh, pause), sourceLabel, summary, reviewed, opening);
@@ -788,7 +788,7 @@ final class CoaJsonReviewPane extends Wizard
             Row row = accounts.getItems().stream().filter(item -> Objects.equals(item.sourceRow(), editingRow))
                     .findFirst().orElse(null);
             editorValidation.setText(row == null ? "" : row.validation());
-            editorValidation.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, row != null && row.invalid());
+            ErrorAction.mark(editorValidation, row != null && row.invalid());
             int ordinal = editingRow == null ? -1 : draft.rows().indexOf(editingRow);
             Map<String,ComboBox<?>> lookupFields = Map.of("type",type,"function",function,"subtype",subtype,"normalBalance",balance);
             lookupFields.forEach((field,combo) ->
@@ -1198,7 +1198,7 @@ final class CoaJsonReviewPane extends Wizard
     private void showError(String message)
     {
         status.setText(message);
-        status.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, true);
+        ErrorAction.mark(status, true);
     }
 
     @Override
