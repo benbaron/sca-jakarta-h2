@@ -1,17 +1,56 @@
 ---
-plan_version: 604
+plan_version: 606
 active_phase: P29
-active_slice: P29-C15
+active_slice: P29-C16
 active_status: VERIFYING
-active_branch: codex/P29-C15-workspace-rows-and-report-preview
-active_pull_request: 476
-active_head: 07de6ac40389d1ad7cab6cdf3d1ade49b1dc4433
-next_action: "Run gh pr checks 476 and review the Import tabs and report preview on Windows."
+active_branch: codex/P29-C16-context-work-panes
+active_pull_request: 477
+active_head: ae7919baeed248397f7c1a72daa602780296cff3
+next_action: "Run gh pr checks 477 and review context tabs, status colors and Help on Windows at standard and enlarged text sizes."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P29-C15 Two-row center panes and separate report preview
+### P29-C16 Context tabs, status colors and operating help
+
+Start from main `dc16e666` after PR #476. Put context tabs above two
+resizable work areas in the thirteen requested destinations. Give maintenance
+errors and warnings clear, theme-safe colors in the six requested destinations.
+Add practical on-screen procedures based on the Word user manual.
+
+The work area retains a draggable divider. Where contexts share a list or
+controls, the context strip switches only the second area. Recognition preview
+opens the proposals context, and recognition Save stays with its proposed
+installments. Asset repair and custody correction open their editor context.
+
+Errors and warnings are classified at the operation that reports them, with
+the semantic red and yellow colors kept readable on light and dark surfaces.
+The shared setup SCLX review displays errors and warnings separately. Help
+includes nine operating procedures and links to the authoritative Word manual.
+
+The focused JavaFX runs covered 52 checks. The corrected route test passed for
+all 25 production destinations and checked tab placement in the thirteen named
+workspaces. The Chart of Accounts large-text test passed after removing the
+duplicate table heading. Custody, contrast, Event Accounting and SCLX import
+review passed on rerun. Reviewed Asset Register and Merchants in Linux JavaFX
+at normal and constrained widths.
+
+Java 17 `mvn clean verify` passed at `5dfdf6b7`. The main suite reported 1,468
+tests with zero failures or errors and 247 headless skips. The packaged suites
+passed nine checks with one headless skip. Native Windows review remains pending.
+
+The follow-up checked the thirteen named layouts and the six status-color
+destinations individually. The maintenance list summary and empty-table
+placeholder also display load failures in red and return to normal color
+when loading resumes. Five focused checks passed at `d718c8ff`, including the
+25-destination route audit, color checks and Help checks.
+
+Published the branch and opened [PR #477](https://github.com/benbaron/sca-jakarta-h2/pull/477)
+at `ae7919ba` against main `dc16e666`. The opening workflow was queued. See the
+[PR checks page](https://github.com/benbaron/sca-jakarta-h2/pull/477/checks)
+for the latest commit's CI results.
+
+### P29-C15 Two-row center panes and separate report preview — merged in #476
 
 Start on main `736c9150` after PR #474. Audit every canonical production
 destination and its subpanes. Limit stacked work areas to two, keeping

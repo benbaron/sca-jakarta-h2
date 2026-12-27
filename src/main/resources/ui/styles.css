@@ -983,3 +983,13 @@ dashboard-footer-link,
 {
     -fx-fill: #ffffff;
 }
+
+.label:workspace-error
+{
+    -fx-text-fill: #b42318;
+}
+
+.label:workspace-warning
+{
+    -fx-text-fill: #775700;
+}

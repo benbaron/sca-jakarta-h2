@@ -44,9 +44,9 @@ public class ActivitiesPanel implements AppPanel
 
     private final VBox root = new VBox(6);
     private final TableView<ActivityView> table = new TableView<>();
-    private final Label status = new Label("Ready.");
+    private final PanelStatus status = new PanelStatus("Ready.");
     private final ImportAddPrefill importPrefill = new ImportAddPrefill("activities");
-    private final Label lifecycleStatus = new Label("Select an existing Activity to review deletion eligibility.");
+    private final PanelStatus lifecycleStatus = new PanelStatus("Select an existing Activity to review deletion eligibility.");
     private final Label editMode = new Label("New Event");
     private final TextField search = new TextField();
     private final javafx.collections.ObservableList<ActivityView> activities = FXCollections.observableArrayList();
@@ -86,7 +86,7 @@ public class ActivitiesPanel implements AppPanel
         if (id == null || Objects.equals(id, editingActivityId)) return;
         if (dirty)
         {
-            status.setText("Save or cancel the current event edit before selecting a different event.");
+            status.warning("Save or cancel the current event edit before selecting a different event.");
             return;
         }
         search.clear();
@@ -373,7 +373,7 @@ public class ActivitiesPanel implements AppPanel
         }
         catch (RuntimeException ex)
         {
-            status.setText("Could not save Activity: " + UiErrors.safeMessage(ex));
+            status.error("Could not save Activity: " + UiErrors.safeMessage(ex));
         }
     }
 
@@ -386,7 +386,7 @@ public class ActivitiesPanel implements AppPanel
                 ex -> {
                     if (Objects.equals(editingActivityId, activityId))
                     {
-                        lifecycleStatus.setText("Could not determine deletion eligibility: " + UiErrors.safeMessage(ex));
+                        lifecycleStatus.error("Could not determine deletion eligibility: " + UiErrors.safeMessage(ex));
                     }
                 });
     }
@@ -405,7 +405,7 @@ public class ActivitiesPanel implements AppPanel
         }
         else
         {
-            lifecycleStatus.setText("This Activity is referenced by " + usage.describeReferences()
+            lifecycleStatus.warning("This Activity is referenced by " + usage.describeReferences()
                     + ". Clear Active and Save to preserve history; permanent deletion is unavailable.");
         }
     }
@@ -414,7 +414,7 @@ public class ActivitiesPanel implements AppPanel
     {
         if (editingActivityId == null)
         {
-            status.setText("Select an existing Activity before deleting.");
+            status.warning("Select an existing Activity before deleting.");
             return;
         }
 
@@ -424,7 +424,7 @@ public class ActivitiesPanel implements AppPanel
             if (!usage.canDelete())
             {
                 applyUsage(editingActivityId, usage);
-                status.setText("Activity deletion is unavailable because historical references exist.");
+                status.warning("Activity deletion is unavailable because historical references exist.");
                 return;
             }
 
@@ -447,7 +447,7 @@ public class ActivitiesPanel implements AppPanel
         }
         catch (RuntimeException ex)
         {
-            status.setText("Could not delete Activity: " + UiErrors.safeMessage(ex));
+            status.error("Could not delete Activity: " + UiErrors.safeMessage(ex));
         }
     }
 
@@ -523,7 +523,7 @@ public class ActivitiesPanel implements AppPanel
                     }
                     listLoadFailed = true;
                     listFeedback.failed();
-                    status.setText("Failed to load Events / Activities: " + UiErrors.safeMessage(ex));
+                    status.error("Failed to load Events / Activities: " + UiErrors.safeMessage(ex));
                     refresh.setDisable(false);
                 });
     }
@@ -648,7 +648,7 @@ public class ActivitiesPanel implements AppPanel
                     return Boolean.TRUE;
                 },
                 ignored -> { },
-                ex -> status.setText("Could not save Activity workspace layout: " + UiErrors.safeMessage(ex)));
+                ex -> status.error("Could not save Activity workspace layout: " + UiErrors.safeMessage(ex)));
     }
 
     private static double parseDouble(String value, double fallback)
@@ -713,7 +713,7 @@ public class ActivitiesPanel implements AppPanel
         }
         else
         {
-            status.setText("New Event cancelled; unsaved changes remain.");
+            status.warning("New Event cancelled; unsaved changes remain.");
         }
     }
 

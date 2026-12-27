@@ -52,7 +52,7 @@ public class FundsPanel implements AppPanel
 
     private final BorderPane root = new BorderPane();
     private final TableView<Fund> table = new TableView<>();
-    private final Label status = new Label("Ready.");
+    private final PanelStatus status = new PanelStatus("Ready.");
     private final ErrorAction retireRemedy = new ErrorAction("fundReviewActive");
     private final javafx.scene.control.MenuButton references = new javafx.scene.control.MenuButton("Open referencing records");
     private final ImportAddPrefill importPrefill = new ImportAddPrefill("funds");
@@ -137,7 +137,6 @@ public class FundsPanel implements AppPanel
         status.textProperty().addListener((observable, previous, current) -> {
             references.getItems().clear();
             retireRemedy.clear();
-            ErrorAction.mark(status, false);
         });
         root.setTop(new VBox(6, title, actions, listFeedback.summary(), status,
                 new FlowPane(8, 4, retireRemedy, references), importPrefill.notice()));
@@ -161,7 +160,7 @@ public class FundsPanel implements AppPanel
         split.setOrientation(Orientation.VERTICAL);
         split.getItems().setAll(tableRegion, editorScroll);
         split.setDividerPositions(0.56);
-        root.setCenter(split);
+        root.setCenter(SplitWorkspace.fixed("fundsWorkPanes", "Funds and editor", split));
 
         installDirtyListeners();
     }
@@ -381,7 +380,7 @@ public class FundsPanel implements AppPanel
         }
         catch (RuntimeException ex)
         {
-            status.setText("Could not save fund: " + UiErrors.safeMessage(ex));
+            status.error("Could not save fund: " + UiErrors.safeMessage(ex));
         }
     }
 
@@ -389,7 +388,7 @@ public class FundsPanel implements AppPanel
     {
         if (editingFundId == null)
         {
-            status.setText("Select an existing fund before deleting.");
+            status.warning("Select an existing fund before deleting.");
             return;
         }
         try
@@ -397,9 +396,8 @@ public class FundsPanel implements AppPanel
             FundUsage usage = UiServiceRegistry.fundAdmin().usage(editingFundId);
             if (!usage.canDelete())
             {
-                status.setText("This fund is referenced by " + usage.describeReferences()
+                status.error("This fund is referenced by " + usage.describeReferences()
                         + ". Clear Active and Save to preserve history.");
-                ErrorAction.mark(status, true);
                 retireRemedy.offer("Review Active setting", () -> ErrorAction.focus(activeField));
                 var scope = CoaJsonReviewPane.Scope.current();
                 for (var reference : UiServiceRegistry.fundAdmin().deletionReferences(editingFundId))
@@ -411,7 +409,7 @@ public class FundsPanel implements AppPanel
                         {
                             if (dirty)
                             {
-                                status.setText("Save or discard the current fund edits before opening another fund.");
+                                status.warning("Save or discard the current fund edits before opening another fund.");
                                 return;
                             }
                             openRepairRecord(reference.id());
@@ -440,7 +438,7 @@ public class FundsPanel implements AppPanel
         }
         catch (RuntimeException ex)
         {
-            status.setText("Could not delete fund: " + UiErrors.safeMessage(ex));
+            status.error("Could not delete fund: " + UiErrors.safeMessage(ex));
         }
     }
 
@@ -503,7 +501,7 @@ public class FundsPanel implements AppPanel
                         return;
                     }
                     listFeedback.failed();
-                    status.setText(formatStatus("Failed to load funds: " + UiErrors.safeMessage(ex)));
+                    status.error(formatStatus("Failed to load funds: " + UiErrors.safeMessage(ex)));
                     refresh.setDisable(false);
                 });
     }
@@ -656,7 +654,7 @@ public class FundsPanel implements AppPanel
                 },
                 ignored -> { },
                 ex -> {
-                    if (canSaveLayout()) status.setText("Could not save Fund workspace layout: " + UiErrors.safeMessage(ex));
+                    if (canSaveLayout()) status.error("Could not save Fund workspace layout: " + UiErrors.safeMessage(ex));
                 });
     }
 
@@ -742,7 +740,7 @@ public class FundsPanel implements AppPanel
         }
         else
         {
-            status.setText("New fund cancelled; unsaved changes remain.");
+            status.warning("New fund cancelled; unsaved changes remain.");
         }
     }
 

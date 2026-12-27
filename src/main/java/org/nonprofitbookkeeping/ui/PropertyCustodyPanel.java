@@ -21,6 +21,7 @@ import javafx.util.Duration;
 /** Physical custody, confirmation, loan, return, transfer, and removal history. */
 public final class PropertyCustodyPanel implements AppPanel
 {
+    private final SplitWorkspace custodyViews;
     private final BorderPane root = new BorderPane();
     private final TableView<PropertyCustodyService.SubjectView> subjects = new TableView<>();
     private final TableView<PropertyCustodyService.EventView> history = new TableView<>();
@@ -50,11 +51,11 @@ public final class PropertyCustodyPanel implements AppPanel
     public PropertyCustodyPanel()
     {
         root.setPadding(new Insets(8));
-        build();
+        custodyViews = build();
         reloadSubjects();
     }
 
-    private void build()
+    private SplitWorkspace build()
     {
         Label title = new Label("Property Custody"); title.getStyleClass().add("panel-title");
         title.setTooltip(new javafx.scene.control.Tooltip("Record custody history; removal must reference its existing accounting record."));
@@ -109,16 +110,17 @@ public final class PropertyCustodyPanel implements AppPanel
         notes.setPrefRowCount(3);
         VBox editor = new VBox(6, new Label("Custody event draft"), form);
         ScrollPane editorScroll = new ScrollPane(editor); editorScroll.setFitToWidth(true); editorScroll.setId("propertyCustodyEditorScroll");
-        WorkPaneTabs custodyViews = new WorkPaneTabs("propertyCustodyWorkPanes")
-                .addPane("Custody event draft", editorScroll)
-                .addPane("Custody history", history);
-        SplitPane workspace = new SplitPane(subjects, custodyViews);
+        SplitPane workspace = new SplitPane();
+        SplitWorkspace views = new SplitWorkspace("propertyCustodyWorkPanes", workspace, subjects)
+                .addContext("Custody event draft", editorScroll)
+                .addContext("Custody history", history);
         workspace.setId("propertyCustodyWorkspaceSplit");
         workspace.setOrientation(javafx.geometry.Orientation.VERTICAL);
         persistDivider(workspace, "workspace-v2", 0.42);
-        root.setCenter(workspace);
+        root.setCenter(views);
         installDirtyTracking();
         FullTextTooltipInstaller.install(root);
+        return views;
     }
 
     private Button button(String text, String id, Runnable action) { Button b = new Button(text); b.setId(id); b.setOnAction(e -> action.run()); return b; }
@@ -163,10 +165,19 @@ public final class PropertyCustodyPanel implements AppPanel
         guardian.setText(event.guardianName()); email.setText(event.guardianEmail()); phone.setText(event.guardianPhone()); location.setText(event.location()); condition.setValue(event.condition());
         confirmation.setValue(event.confirmationStatus()); confirmationDue.setValue(event.confirmationDueDate()); confirmationDate.setValue(event.confirmationDate()); expectedReturn.setValue(event.expectedReturnDate());
         removalReason.setText(event.removalReason()); authorizationReference.setText(event.externalAuthorizationReference()); lifecycleSource.setText(text(event.fixedAssetLifecycleEventId())); movementSource.setText(text(event.inventoryMovementId())); notes.setText(event.notes());
-        dirty = true; populating = false; status.setText("Editing a replacement for custody event #" + event.id() + ". Save appends history.");
+        dirty = true; populating = false;
+        custodyViews.select(0);
+        status.setText("Editing a replacement for custody event #" + event.id() + ". Save appends history.");
     }
 
-    @Override public void onNew() { PropertyCustodyService.SubjectView s = subjects.getSelectionModel().getSelectedItem(); if (s == null) throw new IllegalStateException("Select a property subject"); resetEditor(s); status.setText("New custody event draft."); }
+    @Override public void onNew()
+    {
+        PropertyCustodyService.SubjectView subject = subjects.getSelectionModel().getSelectedItem();
+        if (subject == null) throw new IllegalStateException("Select a property subject");
+        resetEditor(subject);
+        custodyViews.select(0);
+        status.setText("New custody event draft.");
+    }
     @Override public void onSave()
     {
         PropertyCustodyService.SubjectView s = subjects.getSelectionModel().getSelectedItem();

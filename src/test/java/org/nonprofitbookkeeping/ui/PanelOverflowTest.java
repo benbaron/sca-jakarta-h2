@@ -225,7 +225,8 @@ class PanelOverflowTest
             snapshot("event-facts-compact");
             Node summary = panel.root().lookup("#eventAccountingReviewStatuses");
             assertTrue(summary.lookupAll(".label").stream().map(Label.class::cast)
-                    .anyMatch(label -> label.getText().contains("Attention") && label.isVisible()));
+                    .anyMatch(label -> label.getText().contains("Attention") && label.isVisible()
+                            && label.getPseudoClassStates().contains(WorkspaceTextContrastEnforcer.WARNING_TEXT)));
             VBox content = (VBox) details.getContent(); assertEquals(4, content.getChildren().size());
             for (int i = 0; i < facts.size(); i++) assertTrue(((Label) content.getChildren().get(i)).getText().contains(facts.get(i).detail()));
             details.setExpanded(true); layout();

@@ -65,6 +65,7 @@ public class AssetsRegisterPanel implements AppPanel
         });
     }
 
+    private final SplitWorkspace assetViews;
     private final BorderPane root = new BorderPane();
     private final TableView<FixedAssetView> table = new TableView<>();
     private final TableView<FixedAssetLifecycleEventView> lifecycleTable = new TableView<>();
@@ -217,15 +218,15 @@ public class AssetsRegisterPanel implements AppPanel
         editorScroll.setFitToWidth(true);
         editorScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         editorScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        WorkPaneTabs assetViews = new WorkPaneTabs("assetRegisterWorkPanes")
-                .addPane("Asset editor", editorScroll)
-                .addPane("Lifecycle History", lifecycleRegion);
-        SplitPane split = new SplitPane(tableRegion, assetViews);
+        SplitPane split = new SplitPane();
+        assetViews = new SplitWorkspace("assetRegisterWorkPanes", split, tableRegion)
+                .addContext("Asset editor", editorScroll)
+                .addContext("Lifecycle History", lifecycleRegion);
         split.setId("assetRegisterWorkspaceSplit");
         split.setOrientation(Orientation.VERTICAL);
         split.setMinSize(0, 0);
         CompanySplitPaneStateBinder.bind(split, "asset-register-workspace-v2", 0.5);
-        root.setCenter(split);
+        root.setCenter(assetViews);
         companyFormat.install(acquisitionDate);
         clearForm();
         reload();
@@ -502,6 +503,7 @@ public class AssetsRegisterPanel implements AppPanel
             return;
         }
         selectedAssetId = id;
+        assetViews.select(0);
         reload();
     }
 
@@ -1254,6 +1256,7 @@ public class AssetsRegisterPanel implements AppPanel
         if (!dirtyState.isDirty() || confirmDiscard())
         {
             clearForm();
+            assetViews.select(0);
         }
         else
         {

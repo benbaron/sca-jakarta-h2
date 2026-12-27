@@ -51,6 +51,11 @@ in two center sections. Report Library keeps its list and parameters in the
 workspace. **Preview Report** opens a separate top-level window that closes
 when its original workspace closes or changes company or database.
 
+For paired record, editor and history work areas, place the context tab strip
+above the divider. Changing context keeps the shared area, selection and draft.
+Errors use red text and warnings use a contrasting yellow shade on the current
+surface. Preserve the explanatory message and any available recovery action.
+
 ## Full text hover tooltips
 
 Every production JavaFX widget with visible non-blank display text should expose that full text in a hover tooltip so clipped, abbreviated, or partially hidden labels remain readable. This applies to labels, buttons, check boxes, radio buttons, menu buttons, table/list/tree cells, combo boxes, choice boxes, date pickers, spinners, and similar non-text-entry controls.

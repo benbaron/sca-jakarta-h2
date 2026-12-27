@@ -43,14 +43,20 @@ final class ResizablePanelHeader
             border.setCenter(split(header, body, key));
         }
         else if (node instanceof VBox box && box.getChildren().size() == 2
-                && box.getChildren().get(1) instanceof SplitPane body && actionable(box.getChildren().get(0)))
+                && isWorkspaceBody(box.getChildren().get(1)) && actionable(box.getChildren().get(0)))
         {
             Node header = box.getChildren().get(0);
+            Node body = box.getChildren().get(1);
             box.getChildren().clear();
             SplitPane split = split(header, body, key);
             VBox.setVgrow(split, Priority.ALWAYS);
             box.getChildren().add(split);
         }
+    }
+
+    private static boolean isWorkspaceBody(Node body)
+    {
+        return body instanceof SplitPane || body.getStyleClass().contains(SplitWorkspace.FIXED_CONTEXT_STYLE);
     }
 
     static boolean isHeaderSplit(SplitPane split)

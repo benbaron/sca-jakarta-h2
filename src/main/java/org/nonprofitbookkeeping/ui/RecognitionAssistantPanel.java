@@ -35,9 +35,12 @@ import java.util.Set;
 /** Explicit preview-and-accept workflow for prepaid expense and deferred revenue recognition. */
 public final class RecognitionAssistantPanel implements AppPanel
 {
+    private final SplitWorkspace context;
+
     private void offerConfigurationRepair(Throwable failure)
     {
         ErrorAction.mark(status, true);
+        if (failure instanceof org.nonprofitbookkeeping.service.ConfigurationFailure) context.select(0);
         ErrorAction.configuration(chooseConfiguration, openConfiguration, failure, field -> switch (field)
         {
             case "Destination account" -> destination;
@@ -129,14 +132,14 @@ public final class RecognitionAssistantPanel implements AppPanel
         form.addRow(2, new Label("Run through"), runThrough);
         form.addRow(3, new Label("Destination account"), destination);
         form.addRow(4, new Label("Expense function"), expenseFunction);
-        form.add(new HBox(8, preview, save), 1, 5);
+        form.add(preview, 1, 5);
         summary.setId("recognitionSummary");
         summary.setWrapText(true);
         form.add(summary, 0, 6, 2, 1);
         destination.setMaxWidth(Double.MAX_VALUE);
         GridPane.setHgrow(destination, Priority.ALWAYS);
 
-        VBox proposalRegion = new VBox(6, new Label("Due recognition proposals"), proposals);
+        VBox proposalRegion = new VBox(6, new Label("Due recognition proposals"), save, proposals);
         proposalRegion.setMinHeight(0);
         VBox.setVgrow(proposals, Priority.ALWAYS);
         ScrollPane editor = new ScrollPane(form);
@@ -145,14 +148,15 @@ public final class RecognitionAssistantPanel implements AppPanel
         editor.setMinHeight(0);
         editor.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         editor.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        SplitPane split = new SplitPane(items, new WorkPaneTabs("recognitionWorkPanes")
-                .addPane("Recognition draft", editor)
-                .addPane("Due recognition proposals", proposalRegion));
+        SplitPane split = new SplitPane();
+        context = new SplitWorkspace("recognitionWorkPanes", split, items)
+                .addContext("Recognition draft", editor)
+                .addContext("Due recognition proposals", proposalRegion);
         split.setId("recognitionWorkspaceSplit");
         split.setOrientation(Orientation.VERTICAL);
         split.setDividerPositions(0.42);
         CompanySplitPaneStateBinder.bind(split, "recognition-assistant-workspace", 0.42);
-        root.setCenter(split);
+        root.setCenter(context);
 
         kind.valueProperty().addListener((obs, oldValue, newValue) -> reload());
         items.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, row) -> selectItem(row));
@@ -265,6 +269,7 @@ public final class RecognitionAssistantPanel implements AppPanel
             status.setText(proposals.getItems().isEmpty()
                     ? "No unpaid installment is due through the selected date."
                     : "Previewed " + proposals.getItems().size() + " due installment(s). Select one to save.");
+            if (!proposals.getItems().isEmpty()) context.select(1);
             capabilitiesChanged.run();
         }
         catch (RuntimeException ex)

@@ -126,7 +126,7 @@ public class ApprovalAuditPanel implements AppPanel
         split.setMinSize(0, 0);
         split.setId("auditHistoryTableDetailsSplit");
         CompanySplitPaneStateBinder.bind(split, "audit-history-table-details", 0.62);
-        root.setCenter(split);
+        root.setCenter(SplitWorkspace.fixed("auditHistoryWorkPanes", "Events and details", split));
 
         reload();
     }

@@ -51,7 +51,7 @@ public final class FundTransfersPanel implements AppPanel
     private final TextField amount = new TextField();
     private final TextArea explanation = new TextArea();
     private final TextField reason = new TextField();
-    private final Label status = new Label("Ready.");
+    private final PanelStatus status = new PanelStatus("Ready.");
     private final GridPane fields = new GridPane();
     private final CompanyUiFormat format = CompanyUiFormat.activeCompany();
     private final BooleanSupplier discardConfirmation;
@@ -92,7 +92,7 @@ public final class FundTransfersPanel implements AppPanel
             FundTransferView row = table.getSelectionModel().getSelectedItem();
             if (row == null)
             {
-                status.setText("Select a transfer to open its transaction.");
+                status.warning("Select a transfer to open its transaction.");
                 return;
             }
             DrillThroughCoordinator.openPanelWithContext(AppPanelId.JOURNAL_PANE, "Txn #" + row.transactionId());
@@ -159,8 +159,9 @@ public final class FundTransfersPanel implements AppPanel
         workspace.setOrientation(Orientation.VERTICAL);
         workspace.setId("fundTransfersWorkspaceSplit");
         workspace.setMinSize(0, 0);
-        VBox.setVgrow(workspace, Priority.ALWAYS);
-        root.getChildren().setAll(headerScroll, workspace);
+        WorkPaneTabs context = SplitWorkspace.fixed("fundTransfersWorkPanes", "History and new transfer", workspace);
+        VBox.setVgrow(context, Priority.ALWAYS);
+        root.getChildren().setAll(headerScroll, context);
         persistDivider(workspace, "workspace", 0.55);
         FullTextTooltipInstaller.install(root);
     }
@@ -194,7 +195,7 @@ public final class FundTransfersPanel implements AppPanel
             }
             catch (RuntimeException ex)
             {
-                status.setText("Could not save layout: " + UiErrors.safeMessage(ex));
+                status.error("Could not save layout: " + UiErrors.safeMessage(ex));
             }
         });
         split.getDividers().get(0).positionProperty().addListener((obs, old, current) -> delay.playFromStart());
@@ -245,7 +246,7 @@ public final class FundTransfersPanel implements AppPanel
         table.getColumns().add(column);
     }
 
-    private void refresh()
+    private boolean refresh()
     {
         try
         {
@@ -269,10 +270,12 @@ public final class FundTransfersPanel implements AppPanel
                 }
             }
             status.setText(dirty ? "History refreshed; unsaved transfer draft preserved." : "History refreshed (latest 500 transfers).");
+            return true;
         }
         catch (RuntimeException ex)
         {
-            status.setText("Could not refresh transfers: " + UiErrors.safeMessage(ex));
+            status.error("Could not refresh transfers: " + UiErrors.safeMessage(ex));
+            return false;
         }
     }
 
@@ -326,13 +329,18 @@ public final class FundTransfersPanel implements AppPanel
             saved = true;
             dirty = false;
             fields.setDisable(true);
-            refresh();
-            table.getItems().stream().filter(row -> row.id().equals(result.id())).findFirst().ifPresent(table.getSelectionModel()::select);
-            status.setText("Saved transfer " + result.id() + ". Choose New to enter another transfer.");
+            String savedMessage = "Saved transfer " + result.id() + ". Choose New to enter another transfer.";
+            if (refresh())
+            {
+                table.getItems().stream().filter(row -> row.id().equals(result.id())).findFirst()
+                        .ifPresent(table.getSelectionModel()::select);
+                status.setText(savedMessage);
+            }
+            else status.warning(savedMessage + " " + status.getText());
         }
         catch (RuntimeException ex)
         {
-            status.setText("Could not save transfer: " + UiErrors.safeMessage(ex));
+            status.error("Could not save transfer: " + UiErrors.safeMessage(ex));
         }
     }
 
@@ -346,19 +354,20 @@ public final class FundTransfersPanel implements AppPanel
         FundTransferView selected = table.getSelectionModel().getSelectedItem();
         if (selected == null)
         {
-            status.setText("Select a saved transfer to reverse.");
+            status.warning("Select a saved transfer to reverse.");
             return;
         }
         try
         {
             reversalDate.commitValue();
             var reversal = UiServiceRegistry.fundTransfers().reverse(selected.id(), reversalDate.getValue(), reason.getText());
-            refresh();
-            status.setText("Saved reversal " + reversal.id() + "; original transfer history retained.");
+            String savedMessage = "Saved reversal " + reversal.id() + "; original transfer history retained.";
+            if (refresh()) status.setText(savedMessage);
+            else status.warning(savedMessage + " " + status.getText());
         }
         catch (RuntimeException ex)
         {
-            status.setText("Could not reverse transfer: " + UiErrors.safeMessage(ex));
+            status.error("Could not reverse transfer: " + UiErrors.safeMessage(ex));
         }
     }
 
