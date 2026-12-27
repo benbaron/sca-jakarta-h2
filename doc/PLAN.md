@@ -1,11 +1,11 @@
 ---
-plan_version: 609
+plan_version: 610
 active_phase: P27
 active_slice: P27-C45
 active_status: VERIFYING
 active_branch: codex/P27-C45-flyway-baseline
 active_pull_request: 478
-active_head: 2e5ab1bde6e747f76905b5e98be490909e861528
+active_head: e7504f8cafa8423b1b58f99a8e12b2c72fcbd641
 next_action: "Run gh pr checks 478 and verify the report index in the affected Eclipse installation."
 ---
 
@@ -48,6 +48,14 @@ reproduction identified the obsolete embedded report preview lookup at line
 preview, and checks totals and Journal navigation in the owned window.
 All 12 Journal Payment References and Report Library synchronization tests
 passed under Xvfb at `2e5ab1bd`. The full GitHub rerun remains pending.
+
+The local clean verification log showed five end-to-end replays across the
+company EIN, company ownership, bank import and budget plan fixtures. Those
+fresh-schema fixtures now use B92. Chart identity and journal information
+upgrade tests also start from B92 and apply the appropriate recent migrations.
+Fixtures that exercise a pre-V92 data upgrade still create the original older
+schema. All 14 focused tests passed at `e7504f8c`, and the run recorded zero
+61-script invocations.
 
 ### P29-C16 Context tabs, status colors and operating help — merged in #477
 
