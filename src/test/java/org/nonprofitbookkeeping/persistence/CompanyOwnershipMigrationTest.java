@@ -129,7 +129,7 @@ public class CompanyOwnershipMigrationTest
     {
         Flyway.configure()
                 .dataSource(url, "sa", "")
-                .locations("classpath:db/migration")
+                .locations("classpath:db/migration", "classpath:db/baseline")
                 .load()
                 .migrate();
     }

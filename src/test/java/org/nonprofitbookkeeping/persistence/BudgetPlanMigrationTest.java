@@ -18,7 +18,8 @@ public class BudgetPlanMigrationTest extends MigrationTestConnections
     public void createsBudgetPlanAndLineTablesWithScopedUniqueness() throws Exception
     {
         String jdbcUrl = jdbcUrl("budget-plan-model");
-        Flyway.configure().dataSource(migrationDataSource(jdbcUrl)).locations("classpath:db/migration").load().migrate();
+        Flyway.configure().dataSource(migrationDataSource(jdbcUrl)).locations("classpath:db/migration", "classpath:db/baseline")
+                .load().migrate();
 
         try (Connection connection = DriverManager.getConnection(jdbcUrl, "sa", "");
                 Statement statement = connection.createStatement())
