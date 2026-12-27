@@ -4,9 +4,9 @@ active_phase: P29
 active_slice: P29-C17
 active_status: VERIFYING
 active_branch: codex/P29-C17-fluent-theme
-active_pull_request: null
-active_head: 30d386e1a4d56dce5d44c9b5655de4ccf608137e
-next_action: "Publish the verified Fluent theme branch, check the pull request CI, and review the themes on Windows."
+active_pull_request: 479
+active_head: 1aaa81be12c9e7c086826fc0e97c32e23d45f33d
+next_action: "Check PR #479 on GitHub and review the Fluent themes on Windows before merge."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -50,6 +50,14 @@ passed on JavaFX without the earlier AtlantaFX lookup warnings. At a 480 px
 window width and 18 px type, the Reconcile matching table overflow assertion
 failed locally on both the earlier theme build and this one. Production
 route checks at the normal laptop width passed in both Fluent themes.
+
+Published [PR #479](https://github.com/benbaron/sca-jakarta-h2/pull/479)
+against current main. Java 17 clean verification passed on the published
+production code with 1,471 tests, zero failures or errors, and 250 headless
+skips. The focused JavaFX suite passed 31 tests. The final popup fixture
+checks passed separately. The Windows presentation job passed on the
+implementation commit. Follow the current
+[PR checks](https://github.com/benbaron/sca-jakarta-h2/pull/479/checks).
 
 ### P27-C45 Flyway baseline and portable Maven settings — merged in #478
 
