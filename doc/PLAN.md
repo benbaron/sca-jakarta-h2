@@ -4,9 +4,9 @@ active_phase: P29
 active_slice: P29-C18
 active_status: VERIFYING
 active_branch: codex/P29-C18-reconciliation-overflow
-active_pull_request: null
-active_head: 4a1ba08e8e13594d6984081a3f9f5b3f52f1310f
-next_action: "Publish the local Banking correction when authorized and run its GitHub checks."
+active_pull_request: 480
+active_head: 0cb497a5
+next_action: "Review the exact-head GitHub checks for PR #480 before merge."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -30,7 +30,8 @@ center and after moving the divider to either edge.
 Java 17 `mvn clean verify` passed in 9:59. The main suite reported 1,471
 tests with zero failures or errors and 250 headless skips. Packaged checks
 reported 10 tests with one headless skip. Implementation commit
-`4a1ba08e` is local on the recorded branch.
+`4a1ba08e` is published in [PR #480](https://github.com/benbaron/sca-jakarta-h2/pull/480).
+Follow the [PR checks](https://github.com/benbaron/sca-jakarta-h2/pull/480/checks).
 
 ### P29-C17 Fluent 2 desktop themes — merged in #479
 
