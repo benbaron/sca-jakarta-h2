@@ -22,6 +22,9 @@ import java.util.function.*;
 /** Approved account-scoped Banking workflow over canonical journal and reconciliation services. */
 public final class BankingWorkspacePanel implements AppPanel
 {
+    private static final double MATCH_PANE_MIN_WIDTH = 144;
+    private static final double MATCH_PANE_MIN_HEIGHT = 128;
+
     @Override public void openRepairRecord(long id) { pages.getSelectionModel().select(0); reload(id, null); }
 
     private final BorderPane root = new BorderPane();
@@ -377,10 +380,9 @@ public final class BankingWorkspacePanel implements AppPanel
         journalActions.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(candidates.getItems()));
         statementActions.managedProperty().bind(statementActions.visibleProperty());
         journalActions.managedProperty().bind(journalActions.visibleProperty());
-        var split = new SplitPane(titled("Bank statement entries", statements),
-                                  titled("Banking journal entries — selected account only", candidates));
+        var split = new SplitPane(matchingTablePane("Bank statement entries", statements),
+                                  matchingTablePane("Banking journal entries — selected account only", candidates));
         split.setId("bankingWorkspaceMatchingSplit");
-        split.setMinSize(0, 0);
         CompanySplitPaneStateBinder.bind(split, "banking-workspace-match", .5);
         var body = new BorderPane(split);
         reviewUnmatchedStatement = action("Review unmatched statement entry", "bankingReviewUnmatchedStatement", () ->
@@ -1541,11 +1543,11 @@ public final class BankingWorkspacePanel implements AppPanel
         grid.add(value, 1, row);
         GridPane.setHgrow(value, Priority.ALWAYS);
     }
-    private static Node titled(String title, Node node)
+    private static Node matchingTablePane(String title, TableView<?> table)
     {
-        VBox box = new VBox(6, label(title), node);
-        box.setMinSize(0, 0);
-        VBox.setVgrow(node, Priority.ALWAYS);
+        VBox box = new VBox(6, label(title), table);
+        box.setMinSize(MATCH_PANE_MIN_WIDTH, MATCH_PANE_MIN_HEIGHT);
+        VBox.setVgrow(table, Priority.ALWAYS);
         return box;
     }
     private static <T> TableView<T> table(String id)
