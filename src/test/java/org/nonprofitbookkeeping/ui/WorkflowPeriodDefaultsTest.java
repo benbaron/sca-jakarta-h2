@@ -317,7 +317,11 @@ class WorkflowPeriodDefaultsTest
     }
 
     @SuppressWarnings("unchecked")
-    private static <T> ComboBox<T> combo(AppPanel panel, String id) { return (ComboBox<T>) panel.root().lookup("#" + id); }
+    private static <T> ComboBox<T> combo(AppPanel panel, String id)
+    {
+        Node view = panel instanceof AssetsRegisterPanel assets ? assets.editorView() : panel.root();
+        return (ComboBox<T>) FxTestSupport.findById(view, id);
+    }
 
     private void awaitReady(AssetsRegisterPanel panel) throws Exception
     {
