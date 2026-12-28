@@ -720,25 +720,25 @@ class ExchequerImportReviewPaneTest
         {
             layout();
             assertTrue(maintenanceTable(host, route).getItems().stream().anyMatch(row -> maintenanceId(row) == retiredId));
-            ((TextField) host.lookup("#" + route.prefix() + "Name")).setText("Retain destination draft");
+            ((TextField) maintenanceNode(host, "#" + route.prefix() + "Name")).setText("Retain destination draft");
             if (destination == AppPanelId.CHART_OF_ACCOUNTS)
             {
-                ((TextField) host.lookup("#chartOfAccountsCode")).setText("1998");
+                ((TextField) maintenanceNode(host, "#chartOfAccountsCode")).setText("1998");
                 maintenanceCombo(host, "chartOfAccountsType").setValue(AccountType.ASSET);
                 maintenanceCombo(host, "chartOfAccountsBalance").setValue(NormalBalance.DEBIT);
             }
             else if (destination == AppPanelId.FUNDS)
             {
-                ((TextField) host.lookup("#fundsCode")).setText("C18NEW");
+                ((TextField) maintenanceNode(host, "#fundsCode")).setText("C18NEW");
                 maintenanceCombo(host, "fundsType").setValue(FundType.UNRESTRICTED);
             }
             else if (destination == AppPanelId.ACTIVITIES)
             {
-                ((TextField) host.lookup("#activitiesCode")).setText("C18NEW");
+                ((TextField) maintenanceNode(host, "#activitiesCode")).setText("C18NEW");
             }
             if (route.searchable())
             {
-                ((TextField) host.lookup("#" + route.prefix() + "Search")).setText("missing category");
+                ((TextField) maintenanceNode(host, "#" + route.prefix() + "Search")).setText("missing category");
                 assertTrue(maintenanceTable(host, route).getItems().isEmpty());
                 assertTrue(((Label) maintenanceTable(host, route).getPlaceholder()).getText().contains("No matching"));
             }
@@ -755,28 +755,28 @@ class ExchequerImportReviewPaneTest
         FxTestSupport.onFx(() ->
         {
             layout();
-            assertEquals("Return to Import", ((Button) host.lookup("#" + route.returnId())).getText());
-            assertEquals("Retain destination draft", ((TextField) host.lookup("#" + route.prefix() + "Name")).getText());
-            if (route.searchable()) assertEquals("", ((TextField) host.lookup("#" + route.prefix() + "Search")).getText());
+            assertEquals("Return to Import", ((Button) maintenanceNode(host, "#" + route.returnId())).getText());
+            assertEquals("Retain destination draft", ((TextField) maintenanceNode(host, "#" + route.prefix() + "Name")).getText());
+            if (route.searchable()) assertEquals("", ((TextField) maintenanceNode(host, "#" + route.prefix() + "Search")).getText());
             assertTrue(maintenanceTable(host, route).getItems().stream().anyMatch(row -> maintenanceId(row) == retiredId));
-            ((Button) host.lookup("#" + route.prefix() + "Refresh")).fire();
+            ((Button) maintenanceNode(host, "#" + route.prefix() + "Refresh")).fire();
             // Simulate typing while the real asynchronous load is in flight as well.
-            ((TextField) host.lookup("#" + route.prefix() + "Name")).setText("Created through Import");
+            ((TextField) maintenanceNode(host, "#" + route.prefix() + "Name")).setText("Created through Import");
             return null;
         });
         await(() -> maintenanceReady(host, route));
         FxTestSupport.onFx(() ->
         {
-            assertEquals("Created through Import", ((TextField) host.lookup("#" + route.prefix() + "Name")).getText());
-            if (route.searchable()) ((TextField) host.lookup("#" + route.prefix() + "Search")).setText("missing again");
-            ((Button) host.lookup("#" + route.prefix() + "ShowAll")).fire();
+            assertEquals("Created through Import", ((TextField) maintenanceNode(host, "#" + route.prefix() + "Name")).getText());
+            if (route.searchable()) ((TextField) maintenanceNode(host, "#" + route.prefix() + "Search")).setText("missing again");
+            ((Button) maintenanceNode(host, "#" + route.prefix() + "ShowAll")).fire();
             return null;
         });
         await(() -> maintenanceReady(host, route));
         FxTestSupport.onFx(() ->
         {
-            assertEquals("Created through Import", ((TextField) host.lookup("#" + route.prefix() + "Name")).getText());
-            if (route.searchable()) ((TextField) host.lookup("#" + route.prefix() + "Search")).setText("hide new record");
+            assertEquals("Created through Import", ((TextField) maintenanceNode(host, "#" + route.prefix() + "Name")).getText());
+            if (route.searchable()) ((TextField) maintenanceNode(host, "#" + route.prefix() + "Search")).setText("hide new record");
             host.saveActive();
             return null;
         });
@@ -786,12 +786,12 @@ class ExchequerImportReviewPaneTest
             var saved = maintenanceTable(host, route).getSelectionModel().getSelectedItem();
             assertNotNull(saved, "Save reveals and selects its record");
             assertEquals("Created through Import", maintenanceName(saved));
-            if (route.searchable()) assertEquals("", ((TextField) host.lookup("#" + route.prefix() + "Search")).getText());
+            if (route.searchable()) assertEquals("", ((TextField) maintenanceNode(host, "#" + route.prefix() + "Search")).getText());
             layout();
             assertMaintenanceActionVisible(host, route.returnId());
             assertMaintenanceActionVisible(host, route.prefix() + "ShowAll");
             saveScreenshot("sca.maintenanceScreenshot." + destination.name());
-            ((Button) host.lookup("#" + route.returnId())).fire();
+            ((Button) maintenanceNode(host, "#" + route.returnId())).fire();
             assertEquals(AppPanelId.IMPORT_PREVIEW, host.activePanelId());
             return maintenanceId(saved);
         });
@@ -813,8 +813,8 @@ class ExchequerImportReviewPaneTest
             host.show(destination);
             host.show(destination);
             layout();
-            assertEquals("Return to Journal", ((Button) host.lookup("#" + route.returnId())).getText());
-            ((Button) host.lookup("#" + route.returnId())).fire();
+            assertEquals("Return to Journal", ((Button) maintenanceNode(host, "#" + route.returnId())).getText());
+            ((Button) maintenanceNode(host, "#" + route.returnId())).fire();
             assertEquals(AppPanelId.JOURNAL_PANE, host.activePanelId());
             return null;
         });
@@ -844,7 +844,7 @@ class ExchequerImportReviewPaneTest
                 assertTrue(maintenanceTable(host, route).getItems().isEmpty());
                 assertTrue(((Label) maintenanceTable(host, route).getPlaceholder()).getText().contains("have been created"));
             }
-            ((TextField) host.lookup("#" + route.prefix() + "Name")).setText("Keep during recovery");
+            ((TextField) maintenanceNode(host, "#" + route.prefix() + "Name")).setText("Keep during recovery");
             MainWindow.sharedSessionState().setMultiCompany(new MultiCompanyState("MISSING", List.of("DEFAULT", "MISSING")));
             host.show(destination);
             return null;
@@ -853,7 +853,7 @@ class ExchequerImportReviewPaneTest
         FxTestSupport.onFx(() ->
         {
             assertTrue(((Label) maintenanceTable(host, route).getPlaceholder()).getText().contains("Could not load"));
-            assertEquals("Keep during recovery", ((TextField) host.lookup("#" + route.prefix() + "Name")).getText());
+            assertEquals("Keep during recovery", ((TextField) maintenanceNode(host, "#" + route.prefix() + "Name")).getText());
             MainWindow.sharedSessionState().setMultiCompany(new MultiCompanyState("DEFAULT", List.of("DEFAULT")));
             host.show(destination);
             return null;
@@ -861,7 +861,7 @@ class ExchequerImportReviewPaneTest
         await(() -> maintenanceReady(host, route));
         FxTestSupport.onFx(() ->
         {
-            assertEquals("Keep during recovery", ((TextField) host.lookup("#" + route.prefix() + "Name")).getText());
+            assertEquals("Keep during recovery", ((TextField) maintenanceNode(host, "#" + route.prefix() + "Name")).getText());
             assertFalse(((Label) maintenanceTable(host, route).getPlaceholder()).getText().contains("Could not load"));
             if (route.searchable()) assertTrue(((Label) maintenanceTable(host, route).getPlaceholder()).getText().contains("have been created"));
             return null;
@@ -883,7 +883,7 @@ class ExchequerImportReviewPaneTest
         FxTestSupport.onFx(() ->
         {
             selectMaintenanceRecord(host, route, oldId);
-            assertEquals("Retired choice", ((TextField) host.lookup("#" + route.prefix() + "Name")).getText());
+            assertEquals("Retired choice", ((TextField) maintenanceNode(host, "#" + route.prefix() + "Name")).getText());
             showImportHintAndAdd(host, route, destination, literal);
             return null;
         });
@@ -906,7 +906,7 @@ class ExchequerImportReviewPaneTest
             assertNotNull(saved);
             assertEquals(literal, maintenanceName(saved));
             assertNotEquals(oldId, maintenanceId(saved), "Explicit Save creates a distinct stable ID");
-            ((Button) host.lookup("#" + route.returnId())).fire();
+            ((Button) maintenanceNode(host, "#" + route.returnId())).fire();
             return maintenanceId(saved);
         });
         await(() -> ((Label) panel.root().lookup("#exchequerReviewStatus")).getText().startsWith("Choices reloaded after Add"));
@@ -935,15 +935,15 @@ class ExchequerImportReviewPaneTest
         FxTestSupport.onFx(() ->
         {
             selectMaintenanceRecord(host, route, oldId);
-            ((TextField) host.lookup("#" + route.prefix() + "Name")).setText("Keep unsaved master");
+            ((TextField) maintenanceNode(host, "#" + route.prefix() + "Name")).setText("Keep unsaved master");
             showImportHintAndAdd(host, route, destination, literal);
             return null;
         });
         await(() -> maintenanceReady(host, route));
         FxTestSupport.onFx(() ->
         {
-            assertEquals("Keep unsaved master", ((TextField) host.lookup("#" + route.prefix() + "Name")).getText());
-            var notice = (Label) host.lookup("#" + route.prefix() + "ImportSuggestion");
+            assertEquals("Keep unsaved master", ((TextField) maintenanceNode(host, "#" + route.prefix() + "Name")).getText());
+            var notice = (Label) maintenanceNode(host, "#" + route.prefix() + "ImportSuggestion");
             assertTrue(notice.isVisible());
             assertTrue(notice.getText().contains(literal));
             assertEquals(before, maintenanceRecords(destination).size());
@@ -953,18 +953,18 @@ class ExchequerImportReviewPaneTest
         await(() -> maintenanceReady(host, route));
         FxTestSupport.onFx(() ->
         {
-            assertEquals("Keep unsaved master", ((TextField) host.lookup("#" + route.prefix() + "Name")).getText(), "Saving/refreshing the old draft never accepts the queued suggestion");
+            assertEquals("Keep unsaved master", ((TextField) maintenanceNode(host, "#" + route.prefix() + "Name")).getText(), "Saving/refreshing the old draft never accepts the queued suggestion");
             assertTrue(host.newItemActive().handled());
             assertLiteralNewDraft(host, route, literal);
-            assertFalse(host.lookup("#" + route.prefix() + "ImportSuggestion").isVisible());
-            ((TextField) host.lookup("#" + route.prefix() + "Name")).setText("User revised the literal Name");
-            ((Button) host.lookup("#" + route.prefix() + "Refresh")).fire();
+            assertFalse(maintenanceNode(host, "#" + route.prefix() + "ImportSuggestion").isVisible());
+            ((TextField) maintenanceNode(host, "#" + route.prefix() + "Name")).setText("User revised the literal Name");
+            ((Button) maintenanceNode(host, "#" + route.prefix() + "Refresh")).fire();
             return null;
         });
         await(() -> maintenanceReady(host, route));
         FxTestSupport.onFx(() ->
         {
-            assertEquals("User revised the literal Name", ((TextField) host.lookup("#" + route.prefix() + "Name")).getText(), "A consumed hint never reapplies over user edits");
+            assertEquals("User revised the literal Name", ((TextField) maintenanceNode(host, "#" + route.prefix() + "Name")).getText(), "A consumed hint never reapplies over user edits");
             return null;
         });
         assertEquals(before, maintenanceRecords(destination).size(), "Queued New is still an unsaved draft");
@@ -999,14 +999,14 @@ class ExchequerImportReviewPaneTest
             button("exchequerLineBudgetAdd").fire();
             return null;
         });
-        await(() -> host.lookup("#budgetCategoriesName") != null);
+        await(() -> maintenanceNode(host, "#budgetCategoriesName") != null);
         FxTestSupport.onFx(() ->
         {
             assertLiteralNewDraft(host, maintenanceRoute(AppPanelId.BUDGET_CATEGORIES), literal);
             assertTrue(UiServiceRegistry.budgetCategoryLookup().listForMaintenance().isEmpty());
-            ((TextField) host.lookup("#budgetCategoriesCode")).setText("JAN-CORONATION");
+            ((TextField) maintenanceNode(host, "#budgetCategoriesCode")).setText("JAN-CORONATION");
             host.saveActive();
-            ((Button) host.lookup("#budgetCategoriesJournal")).fire();
+            ((Button) maintenanceNode(host, "#budgetCategoriesJournal")).fire();
             return null;
         });
         await(() -> ((Label) panel.root().lookup("#exchequerReviewStatus")).getText().startsWith("Choices reloaded after Add"));
@@ -1064,17 +1064,17 @@ class ExchequerImportReviewPaneTest
 
     private static void assertLiteralNewDraft(PanelHost host, MaintenanceRoute route, String literal)
     {
-        assertEquals(literal, ((TextField) host.lookup("#" + route.prefix() + "Name")).getText());
-        if (host.lookup("#" + route.prefix() + "Code") instanceof TextField code)
+        assertEquals(literal, ((TextField) maintenanceNode(host, "#" + route.prefix() + "Name")).getText());
+        if (maintenanceNode(host, "#" + route.prefix() + "Code") instanceof TextField code)
         {
             assertEquals("", code.getText(), "Only Name is copied; Code is never generated");
         }
-        assertTrue(((CheckBox) host.lookup("#" + route.prefix() + "Active")).isSelected(), "A clean New draft does not inherit an inactive saved record");
+        assertTrue(((CheckBox) maintenanceNode(host, "#" + route.prefix() + "Active")).isSelected(), "A clean New draft does not inherit an inactive saved record");
     }
 
     private static void enterRequiredMaintenanceFields(PanelHost host, MaintenanceRoute route, AppPanelId destination)
     {
-        if (host.lookup("#" + route.prefix() + "Code") instanceof TextField code)
+        if (maintenanceNode(host, "#" + route.prefix() + "Code") instanceof TextField code)
         {
             code.setText(destination == AppPanelId.CHART_OF_ACCOUNTS ? "1998" : "C19NEW");
         }
@@ -1133,12 +1133,48 @@ class ExchequerImportReviewPaneTest
     @SuppressWarnings("unchecked")
     private static ComboBox<Object> maintenanceCombo(PanelHost host, String id)
     {
-        return (ComboBox<Object>) host.lookup("#" + id);
+        return (ComboBox<Object>) maintenanceNode(host, "#" + id);
+    }
+
+    private static javafx.scene.Node maintenanceNode(PanelHost host, String selector)
+    {
+        var inline = host.lookup(selector);
+        if (inline != null) return inline;
+        var active = host.activePanelId();
+        if (active == null) return null;
+        String[] windowControls = switch (active)
+        {
+            case CHART_OF_ACCOUNTS -> new String[]{"#openChartAccountsWindow", "chartAccountsWindow"};
+            case COUNTERPARTIES -> new String[]{"#counterpartiesOpenWindow", "counterpartiesWindow"};
+            case MERCHANTS -> new String[]{"#merchantsOpenWindow", "merchantsWindow"};
+            default -> null;
+        };
+        if (windowControls == null) return null;
+        var owner = host.getScene().getWindow();
+        var current = maintenanceWindow(owner, windowControls[1]);
+        if (current == null && host.lookup(windowControls[0]) instanceof Button open)
+        {
+            open.fire();
+            current = maintenanceWindow(owner, windowControls[1]);
+        }
+        if (current == null) return null;
+        var view = current.getScene().getRoot();
+        view.applyCss();
+        view.layout();
+        return view.lookup(selector);
+    }
+
+    private static javafx.stage.Stage maintenanceWindow(javafx.stage.Window owner, String id)
+    {
+        return javafx.stage.Window.getWindows().stream()
+                .filter(javafx.stage.Stage.class::isInstance).map(javafx.stage.Stage.class::cast)
+                .filter(window -> window.getOwner() == owner && id.equals(window.getScene().getRoot().getId()))
+                .findFirst().orElse(null);
     }
 
     private static boolean maintenanceReady(PanelHost host, MaintenanceRoute route)
     {
-        var refresh = host.lookup("#" + route.prefix() + "Refresh");
+        var refresh = maintenanceNode(host, "#" + route.prefix() + "Refresh");
         return refresh instanceof Button button && !button.isDisabled();
     }
 
@@ -1147,14 +1183,14 @@ class ExchequerImportReviewPaneTest
         if ("chartOfAccounts".equals(route.prefix()))
         {
             // Keep the existing anonymous company table-state key unchanged.
-            return (TableView<?>) host.lookup("#chartOfAccountsWorkspaceSplit").lookup(".table-view");
+            return (TableView<?>) maintenanceNode(host, "#chartOfAccountsWorkspaceSplit").lookup(".table-view");
         }
-        return (TableView<?>) host.lookup("#" + route.prefix() + "Table");
+        return (TableView<?>) maintenanceNode(host, "#" + route.prefix() + "Table");
     }
 
     private static void assertMaintenanceActionVisible(PanelHost host, String controlId)
     {
-        var action = host.lookup("#" + controlId);
+        var action = maintenanceNode(host, "#" + controlId);
         javafx.scene.Node ancestor = action.getParent();
         while (ancestor != null && !(ancestor instanceof ScrollPane)) ancestor = ancestor.getParent();
         assertNotNull(ancestor, "Maintenance tools retain a local overflow viewport");

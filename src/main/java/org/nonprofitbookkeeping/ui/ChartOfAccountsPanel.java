@@ -47,11 +47,17 @@ import java.util.Objects;
  */
 public class ChartOfAccountsPanel implements AppPanel
 {
-    @Override public void openRepairRecord(long id) { reload(null, null, id); }
+    @Override
+    public void openRepairRecord(long id)
+    {
+        reload(null, null, id);
+        accountsWindow.showWhenMounted();
+    }
 
     private static final FunctionChoice NO_FUNCTION = new FunctionChoice("None", null);
 
     private final BorderPane root = new BorderPane();
+    private final DetachedMaintenanceWindow accountsWindow;
     private final TableView<Account> table = new TableView<>();
     private final Label status = new Label();
     private final ImportAddPrefill importPrefill = new ImportAddPrefill("chartOfAccounts");
@@ -139,8 +145,6 @@ public class ChartOfAccountsPanel implements AppPanel
         root.setPadding(new Insets(8));
         root.setMinSize(0,0);
 
-        Label title = new Label("Chart of Accounts");
-        title.getStyleClass().add("panel-title");
         lifecycle.setId("chartOfAccountsLifecycle");
         lifecycle.setWrapText(true);
 
@@ -211,7 +215,14 @@ public class ChartOfAccountsPanel implements AppPanel
                 new FlowPane(8, 6, ControlHelp.withButton(makeActiveChart, "making a chart active")));
         Node editorForm = buildEditorForm();
         accountEditor = editorForm;
-        VBox header = new VBox(6, title, actions, status, chartActionsBar, chartStatus, lifecycle, listFeedback.summary(), importPrefill.notice(), new Separator());
+        Label viewedChart = new Label();
+        viewedChart.setWrapText(true);
+        viewedChart.textProperty().bind(javafx.beans.binding.Bindings.createStringBinding(() ->
+        {
+            var chart = chartSelection.getValue();
+            return chart == null ? "No chart selected" : chart.name() + " — " + chart.version();
+        }, chartSelection.valueProperty()));
+        VBox header = new VBox(6, viewedChart, actions, status, lifecycle, listFeedback.summary(), importPrefill.notice(), new Separator());
 
         header.setMinWidth(0);
         ScrollPane headerScroll = new ScrollPane(header);
@@ -279,11 +290,23 @@ public class ChartOfAccountsPanel implements AppPanel
         split.setDividerPositions(0.62);
         CompanySplitPaneStateBinder.bind(split, "chart-of-accounts-workspace", 0.62);
         split.setMinSize(0,0);
-        SplitPane chrome = ResizablePanelHeader.split(headerScroll,
-                SplitWorkspace.fixed("chartOfAccountsWorkPanes", "Accounts and editor", split),
-                "chart-of-accounts-chrome", .38);
+        SplitPane chrome = ResizablePanelHeader.split(headerScroll, split, "chart-of-accounts-chrome", .30);
         chrome.setId("chartOfAccountsChromeSplit");
-        root.setCenter(chrome);
+        var accountsView = new BorderPane(chrome);
+        accountsView.setId("chartAccountsWindow");
+        accountsView.setPadding(new Insets(8));
+        accountsWindow = new DetachedMaintenanceWindow(root, accountsView, "Accounts and Editor",
+                AppPanelId.CHART_OF_ACCOUNTS, add, save);
+        returnAction.button().addEventFilter(javafx.event.ActionEvent.ACTION, event -> accountsWindow.close());
+
+        Label title = new Label("Chart of Accounts");
+        title.getStyleClass().add("panel-title");
+        Label summary = new Label();
+        summary.setWrapText(true);
+        summary.textProperty().bind(status.textProperty());
+        VBox chartOverview = new VBox(8, title, chartActionsBar, chartStatus,
+                accountsWindow.launcherButton("Open Accounts and Editor", "openChartAccountsWindow"), summary);
+        root.setCenter(PanelViewport.section(chartOverview));
 
         clearFormForNew();
         for (TextField field : List.of(codeField, nameField, parentCodeField, openingBalance, effectiveFrom.getEditor(), effectiveTo.getEditor()))
@@ -301,7 +324,11 @@ public class ChartOfAccountsPanel implements AppPanel
         Runnable scopeChanged = () ->
         {
             var panel = weakPanel.get();
-            if (panel != null) panel.updateChartState();
+            if (panel != null)
+            {
+                panel.accountsWindow.close();
+                panel.updateChartState();
+            }
         };
         MainWindow.sharedSessionState().onMultiCompanyChanged(ignored -> onFx(scopeChanged));
         MainWindow.sharedSessionState().onDatabaseSelectionChanged(ignored -> onFx(scopeChanged));
@@ -311,6 +338,13 @@ public class ChartOfAccountsPanel implements AppPanel
 
     @Override public String title() { return "Chart of Accounts"; }
     @Override public Node root() { return root; }
+    javafx.scene.Parent accountsView() { return accountsWindow.view(); }
+
+    @Override
+    public void onPanelClosed()
+    {
+        accountsWindow.close();
+    }
 
     @Override
     public java.util.Optional<ApplicationPermission> requiredPermission(AppCommand command)
@@ -336,6 +370,7 @@ public class ChartOfAccountsPanel implements AppPanel
             status.setText(saveUnavailableReason());
             return;
         }
+        accountsWindow.showWhenMounted();
         if (!dirtyState.isDirty() || confirmDiscard())
         {
             clearFormForNew();
@@ -668,6 +703,7 @@ public class ChartOfAccountsPanel implements AppPanel
         var focusedAccount = repairId == null
                 ? BankImportNavigationContext.recordId(incomingContext, "chart:account=")
                 : java.util.OptionalLong.of(repairId);
+        if (focusedAccount.isPresent()) accountsWindow.showWhenMounted();
         Long requestedAccount = focusedAccount.isPresent() ? Long.valueOf(focusedAccount.getAsLong()) : reselectId;
         if (!incomingContext.isBlank() && focusedAccount.isEmpty())
         {
@@ -921,7 +957,7 @@ public class ChartOfAccountsPanel implements AppPanel
         confirmation.setHeaderText("Delete " + preview.accountCode() + " — " + preview.accountName() + " from '" + preview.chartName() + "'?");
         confirmation.setContentText("This permanently removes this unused draft account and " + preview.effects()
                 + ". Children and operational history are never deleted. The deletion is audited.");
-        if (root.getScene() != null) confirmation.initOwner(root.getScene().getWindow());
+        if (accountsView().getScene() != null) confirmation.initOwner(accountsView().getScene().getWindow());
         return confirmation.showAndWait().filter(ButtonType.OK::equals).isPresent();
     }
 
@@ -1099,6 +1135,8 @@ public class ChartOfAccountsPanel implements AppPanel
         confirmation.setTitle("Discard account edits");
         confirmation.setHeaderText("Discard unsaved Chart of Accounts changes?");
         confirmation.setContentText("Choose Cancel to remain in the current editor.");
+        var scene = accountsView().getScene() == null ? root.getScene() : accountsView().getScene();
+        if (scene != null) confirmation.initOwner(scene.getWindow());
         return confirmation.showAndWait().filter(ButtonType.OK::equals).isPresent();
     }
 
@@ -1156,6 +1194,7 @@ public class ChartOfAccountsPanel implements AppPanel
     @Override
     public void onImportAddSuggestion(ImportAddSuggestion suggestion)
     {
+        accountsWindow.showWhenMounted();
         importPrefill.offer(suggestion, dirtyState.isDirty(), !loadingCharts, this::startImportDraft);
     }
 

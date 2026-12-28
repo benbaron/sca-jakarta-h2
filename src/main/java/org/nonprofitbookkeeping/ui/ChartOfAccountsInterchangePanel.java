@@ -577,6 +577,12 @@ public final class ChartOfAccountsInterchangePanel implements AppPanel
     }
 
     @Override
+    public void onPanelClosed()
+    {
+        delegate.onPanelClosed();
+    }
+
+    @Override
     public void onPanelShownFrom(AppPanelId origin, String title)
     {
         delegate.onPanelShownFrom(origin,title);

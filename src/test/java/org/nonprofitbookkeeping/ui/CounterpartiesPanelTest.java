@@ -154,23 +154,24 @@ class CounterpartiesPanelTest
         FxTestSupport.onFx(() ->
         {
             panel = new CounterpartiesPanel(() -> false);
-            CompanyTableStateBinder.applyProductionPanel(panel.root(), AppPanelId.COUNTERPARTIES);
             stage = new Stage();
-            stage.setScene(new Scene((VBox) panel.root(), 900, 650));
+            stage.setScene(new Scene((javafx.scene.Parent) panel.root(), 900, 650));
             stage.show();
+            ((Button) panel.root().lookup("#counterpartiesOpenWindow")).fire();
             return null;
         });
         FxTestSupport.onFx(() ->
         {
-            TableView<?> table = (TableView<?>) panel.root().lookup("#counterpartiesTable");
+            TableView<?> table = (TableView<?>) panel.maintenanceView().lookup("#counterpartiesTable");
             assertEquals(1, table.getItems().size());
             table.getSelectionModel().select(0);
-            TextField name = (TextField) panel.root().lookup("#counterpartiesName");
+            TextField name = (TextField) panel.maintenanceView().lookup("#counterpartiesName");
             name.setText("Retired Operations");
-            CheckBox active = (CheckBox) panel.root().lookup("#counterpartiesActive");
+            CheckBox active = (CheckBox) panel.maintenanceView().lookup("#counterpartiesActive");
             active.setSelected(false);
             assertTrue(panel.hasUnsavedChanges());
-            ((Button) panel.root().lookup("#counterpartiesSave")).fire();
+            var saveShortcut = GlobalCommandRegistry.definition(AppCommand.SAVE_ACTIVE).accelerator();
+            panel.maintenanceView().getScene().getAccelerators().get(saveShortcut).run();
             return null;
         });
         FxTestSupport.onFx(() ->
@@ -179,35 +180,43 @@ class CounterpartiesPanelTest
                     .filter(row -> row.id().equals(initial.id())).findFirst().orElseThrow();
             assertEquals("Retired Operations", saved.name());
             assertFalse(saved.active());
-            ((Button) panel.root().lookup("#counterpartiesNew")).fire();
-            ((TextField) panel.root().lookup("#counterpartiesName")).setText("New Payee");
+            var newShortcut = GlobalCommandRegistry.definition(AppCommand.NEW_ACTIVE).accelerator();
+            panel.maintenanceView().getScene().getAccelerators().get(newShortcut).run();
+            ((TextField) panel.maintenanceView().lookup("#counterpartiesName")).setText("New Payee");
             assertTrue(panel.hasUnsavedChanges());
-            ((TextField) panel.root().lookup("#counterpartiesSearch")).setText("new");
+            var window = (Stage) panel.maintenanceView().getScene().getWindow();
+            assertSame(stage, window.getOwner());
+            assertTrue(window.isResizable());
+            window.close();
+            assertTrue(panel.hasUnsavedChanges());
+            ((Button) panel.root().lookup("#counterpartiesOpenWindow")).fire();
+            assertEquals("New Payee", ((TextField) panel.maintenanceView().lookup("#counterpartiesName")).getText());
+            ((TextField) panel.maintenanceView().lookup("#counterpartiesSearch")).setText("new");
             assertTrue(panel.hasUnsavedChanges(), "Search must not discard a draft");
-            ((TextField) panel.root().lookup("#counterpartiesSearch")).clear();
-            ((TableView<?>) panel.root().lookup("#counterpartiesTable")).getSelectionModel().select(0);
-            assertEquals("New Payee", ((TextField) panel.root().lookup("#counterpartiesName")).getText(), "Rejected discard retains new draft");
-            ((Button) panel.root().lookup("#counterpartiesRefresh")).fire();
+            ((TextField) panel.maintenanceView().lookup("#counterpartiesSearch")).clear();
+            ((TableView<?>) panel.maintenanceView().lookup("#counterpartiesTable")).getSelectionModel().select(0);
+            assertEquals("New Payee", ((TextField) panel.maintenanceView().lookup("#counterpartiesName")).getText(), "Rejected discard retains new draft");
+            ((Button) panel.maintenanceView().lookup("#counterpartiesRefresh")).fire();
             assertTrue(panel.hasUnsavedChanges());
-            ((Button) panel.root().lookup("#counterpartiesNew")).fire();
-            assertEquals("New Payee", ((TextField) panel.root().lookup("#counterpartiesName")).getText());
-            SplitPane split = (SplitPane) panel.root().lookup("#counterpartiesWorkspaceSplit");
-            ScrollPane editor = (ScrollPane) panel.root().lookup("#counterpartiesEditorScroll");
+            ((Button) panel.maintenanceView().lookup("#counterpartiesNew")).fire();
+            assertEquals("New Payee", ((TextField) panel.maintenanceView().lookup("#counterpartiesName")).getText());
+            SplitPane split = (SplitPane) panel.maintenanceView().lookup("#counterpartiesWorkspaceSplit");
+            ScrollPane editor = (ScrollPane) panel.maintenanceView().lookup("#counterpartiesEditorScroll");
             assertEquals(ScrollPane.ScrollBarPolicy.AS_NEEDED, editor.getVbarPolicy());
             split.setDividerPositions(0.25);
-            panel.root().applyCss();
-            ((javafx.scene.Parent) panel.root()).layout();
+            panel.maintenanceView().applyCss();
+            ((javafx.scene.Parent) panel.maintenanceView()).layout();
             assertTrue(editor.getViewportBounds().getHeight() > 0);
             assertEquals(ScrollPane.ScrollBarPolicy.AS_NEEDED, editor.getHbarPolicy());
-            stage.setWidth(600);
-            panel.root().setStyle("-fx-font-size: 17px;");
-            panel.root().applyCss();
-            ((javafx.scene.Parent) panel.root()).layout();
+            panel.maintenanceView().getScene().getWindow().setWidth(600);
+            panel.maintenanceView().setStyle("-fx-font-size: 17px;");
+            panel.maintenanceView().applyCss();
+            ((javafx.scene.Parent) panel.maintenanceView()).layout();
             assertTrue(editor.getViewportBounds().getWidth() > 0);
-            TableView<?> maintainedTable = (TableView<?>) panel.root().lookup("#counterpartiesTable");
+            TableView<?> maintainedTable = (TableView<?>) panel.maintenanceView().lookup("#counterpartiesTable");
             maintainedTable.getColumns().get(0).setPrefWidth(1100);
-            panel.root().applyCss();
-            ((javafx.scene.Parent) panel.root()).layout();
+            panel.maintenanceView().applyCss();
+            ((javafx.scene.Parent) panel.maintenanceView()).layout();
             assertTrue(CompanyTableStateBinder.isCompanyStateOwned(maintainedTable));
             assertTrue(maintainedTable.lookupAll(".scroll-bar").stream().anyMatch(node ->
                     node instanceof javafx.scene.control.ScrollBar bar && bar.isVisible()
@@ -215,8 +224,8 @@ class CounterpartiesPanelTest
             CompanyTableStateBinder.saveNow(maintainedTable);
             assertFalse(UiServiceRegistry.companyUiPreferences().loadState("DEFAULT", "ui.table.counterparties.").isEmpty());
             MainWindow.sharedSessionState().setAuthenticatedUser(UiPermissionTestSessions.viewer());
-            assertTrue(((Button) panel.root().lookup("#counterpartiesSave")).isDisabled());
-            assertTrue(((TextField) panel.root().lookup("#counterpartiesName")).isDisabled());
+            assertTrue(((Button) panel.maintenanceView().lookup("#counterpartiesSave")).isDisabled());
+            assertTrue(((TextField) panel.maintenanceView().lookup("#counterpartiesName")).isDisabled());
             return null;
         });
     }
