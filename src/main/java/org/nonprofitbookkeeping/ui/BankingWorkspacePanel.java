@@ -25,9 +25,16 @@ public final class BankingWorkspacePanel implements AppPanel
     private static final double MATCH_PANE_MIN_WIDTH = 144;
     private static final double MATCH_PANE_MIN_HEIGHT = 128;
 
-    @Override public void openRepairRecord(long id) { pages.getSelectionModel().select(0); reload(id, null); }
+    @Override public void openRepairRecord(long id)
+    {
+        pages.getSelectionModel().select(0);
+        workspaceWindow.showWhenMounted();
+        reload(id, null);
+    }
 
     private final BorderPane root = new BorderPane();
+    private final BorderPane workspaceView = new BorderPane();
+    private final DetachedMaintenanceWindow workspaceWindow;
     private final WorkPaneTabs pages = new WorkPaneTabs("bankingWorkspacePages");
     private final ErrorAction completionRemedy = new ErrorAction("bankingCompletionRemedy");
     private final WorkPaneTabs reconciliationPages = new WorkPaneTabs("bankingWorkspaceReconciliationPages");
@@ -215,17 +222,25 @@ public final class BankingWorkspacePanel implements AppPanel
             UiPermissionGate.gate(input,ApplicationPermission.BOOKKEEPING_WRITE,"Edit banking or statement details");
         }
         configureTables();
-        pages.addPane("Accounts", accountsPane()).addPane("Bank journal", journalPane()).addPane("Reconcile",
+        pages.addPane("Accounts", accountsPane()).addPane("Bank Journal", journalPane()).addPane("Reconcile",
                 reconciliationPane());
         account.setMinWidth(0);
         contextLabel.setMinWidth(0);
         HBox selector = new HBox(8, label("Bank / account"), account);
         HBox.setHgrow(account, Priority.ALWAYS);
         VBox chrome = new VBox(4, selector, contextLabel);
-        root.setTop(PanelViewport.section(chrome));
-        ResizablePanelHeader.keepCompact(root);
-        root.setCenter(pages);
-        root.setBottom(status);
+        workspaceView.setId("bankingWorkspaceWindow");
+        workspaceView.setPadding(new Insets(8));
+        workspaceView.setTop(PanelViewport.section(chrome));
+        ResizablePanelHeader.keepCompact(workspaceView);
+        workspaceView.setCenter(pages);
+        workspaceView.setBottom(status);
+        workspaceWindow = new DetachedMaintenanceWindow(root, workspaceView, "Banking", AppPanelId.BANKING,
+                Map.of(AppCommand.NEW_ACTIVE, () -> executeWindowCommand(AppCommand.NEW_ACTIVE),
+                       AppCommand.SAVE_ACTIVE, () -> executeWindowCommand(AppCommand.SAVE_ACTIVE)));
+        Label heading = label("Banking");
+        heading.getStyleClass().add("panel-title");
+        root.setTop(new VBox(8, heading, workspaceWindow.launcherButton("Open Banking", "bankingOpenWindow")));
         account.valueProperty().addListener((obs, old, value) ->
         {
             if (!loading && value != null)
@@ -301,8 +316,6 @@ public final class BankingWorkspacePanel implements AppPanel
         {
             format.installMoney(money);
         }
-        FullTextTooltipInstaller.install(root);
-        CompanyTableStateBinder.applyProductionPanel(root, AppPanelId.BANKING);
         updateActions();
     }
 
@@ -393,7 +406,7 @@ public final class BankingWorkspacePanel implements AppPanel
         reviewCandidate = action("Open selected journal entry", "bankingReviewCandidate", () ->
         {
             var item = candidates.getSelectionModel().getSelectedItem();
-            if (item != null) DrillThroughCoordinator.openTransactionEditorWithContext("Edit transaction Txn #" + item.transactionId());
+            if (item != null) openJournalItem(item);
         }, null);
         body.setBottom(new VBox(7, pairDifference, flow(openStatementSetup, match, unmatch, removeManual),
                                 label("Reconciliation history and imported sources cannot be deleted. Remove an unlinked manual entry after unmatching; correct ledger entries in Journal."),
@@ -469,10 +482,12 @@ public final class BankingWorkspacePanel implements AppPanel
         if (requested == AppPanelId.RECONCILIATION_RUNS)
         {
             pages.getSelectionModel().select(2);
+            workspaceWindow.showWhenMounted();
         }
         if (requested == AppPanelId.BANK_TRANSACTIONS)
         {
             pages.getSelectionModel().select(1);
+            workspaceWindow.showWhenMounted();
         }
     }
 
@@ -483,6 +498,21 @@ public final class BankingWorkspacePanel implements AppPanel
     @Override public Node root()
     {
         return root;
+    }
+
+    BorderPane workspaceView()
+    {
+        return workspaceView;
+    }
+
+    @Override public void onPanelClosed()
+    {
+        workspaceWindow.close();
+    }
+
+    private void executeWindowCommand(AppCommand command)
+    {
+        if (requiredPermission(command).map(UiPermissionGate::allows).orElse(true)) executeCommand(command);
     }
     @Override public void onPanelShown()
     {
@@ -501,6 +531,7 @@ public final class BankingWorkspacePanel implements AppPanel
             account.getItems().clear();
         }
         String context = DrillThroughCoordinator.consumeContext(AppPanelId.BANKING);
+        if (context != null && !context.isBlank()) workspaceWindow.showWhenMounted();
         showStatementTools = "banking:statements".equals(context);
         String legacyPrefix = "banking:legacy-protection=";
         if (context != null && context.startsWith(legacyPrefix))
@@ -977,8 +1008,8 @@ public final class BankingWorkspacePanel implements AppPanel
             {
                 return;
             }
-            root.applyCss();
-            root.layout();
+            workspaceView.applyCss();
+            workspaceView.layout();
             manualDate.requestFocus();
             Node parent = manualEditor.getParent();
             while (parent != null && !(parent instanceof ScrollPane))
@@ -1093,6 +1124,7 @@ public final class BankingWorkspacePanel implements AppPanel
             return;
         }
         capture();
+        workspaceWindow.close();
         DrillThroughCoordinator.openPanelWithContext(AppPanelId.IMPORT_PREVIEW, snapshot == null
                 ? BankImportNavigationContext.forAccount(selected.id())
                 : BankImportNavigationContext.forReconciliation(selected.id(), snapshot.sessionId()));
@@ -1103,8 +1135,14 @@ public final class BankingWorkspacePanel implements AppPanel
         var item = journal.getSelectionModel().getSelectedItem();
         if (item != null)
         {
-            DrillThroughCoordinator.openTransactionEditorWithContext("Edit transaction Txn #" + item.transactionId());
+            openJournalItem(item);
         }
+    }
+
+    private void openJournalItem(BankItem item)
+    {
+        workspaceWindow.close();
+        DrillThroughCoordinator.openTransactionEditorWithContext("Edit transaction Txn #" + item.transactionId());
     }
 
     private void secondary(String title, AppPanel panel)
@@ -1112,7 +1150,8 @@ public final class BankingWorkspacePanel implements AppPanel
         capture();
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setResizable(true);
-        if (root.getScene() != null && root.getScene().getWindow() != null) dialog.initOwner(root.getScene().getWindow());
+        var scene = workspaceView.getScene() == null ? root.getScene() : workspaceView.getScene();
+        if (scene != null) dialog.initOwner(scene.getWindow());
         PanelViewport.prepare(panel.root(), "banking-secondary-" + title);
         dialog.setTitle(title + (selected == null ? "" : " — " + selected.label()));
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
@@ -1440,6 +1479,7 @@ public final class BankingWorkspacePanel implements AppPanel
     @Override
     public void onNew()
     {
+        workspaceWindow.showWhenMounted();
         if (pages.getSelectionModel().getSelectedIndex() == 0)
         {
             AppPanel panel = maintenance.get();

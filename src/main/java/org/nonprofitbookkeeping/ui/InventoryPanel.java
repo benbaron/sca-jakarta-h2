@@ -3,7 +3,6 @@ package org.nonprofitbookkeeping.ui;
 import org.nonprofitbookkeeping.service.ApplicationPermission;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
-import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
@@ -13,13 +12,13 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Separator;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -40,6 +39,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 /** H2-backed Inventory panel. */
@@ -50,11 +50,21 @@ public class InventoryPanel implements AppPanel
     private final BorderPane root = new BorderPane();
     private final VBox listPanel = new VBox(8);
     private final VBox itemEditorPanel = new VBox(8);
+    private final BorderPane itemsView = new BorderPane();
+    private DetachedMaintenanceWindow itemsWindow;
+    private DetachedMaintenanceWindow movementsWindow;
     private final TableView<InventoryItemView> itemTable = new TableView<>();
     private final TableView<InventoryMovementView> movementTable = new TableView<>();
     private final ErrorAction chooseConfiguration = new ErrorAction("inventoryChooseConfiguration");
     private final ErrorAction openConfiguration = new ErrorAction("inventoryOpenConfiguration");
+    private final FlowPane movementRemedies = new FlowPane(8, 4);
+    private final FlowPane itemsRemedies = new FlowPane(8, 4);
+    private ScrollPane movementControls;
     private final Label status = new Label();
+    private final Label itemsStatus = new Label();
+    private final Label historyStatus = new Label();
+    private final Button newItem = new Button("New Item");
+    private final Button saveItem = new Button("Save Item");
     private final Label editorTitle = new Label("Inventory Item");
     private final CompanyUiFormat companyFormat = CompanyUiFormat.activeCompany();
 
@@ -106,9 +116,15 @@ public class InventoryPanel implements AppPanel
         status.textProperty().addListener((observable, previous, current) -> {
             chooseConfiguration.clear();
             openConfiguration.clear();
-            ErrorAction.mark(status, false);
+            markStatus(false);
         });
-        root.setTop(new VBox(6, title, status, new javafx.scene.layout.FlowPane(8, 4, chooseConfiguration, openConfiguration), new Separator()));
+        status.setWrapText(true);
+        for (Label secondaryStatus : List.of(itemsStatus, historyStatus))
+        {
+            secondaryStatus.setWrapText(true);
+            secondaryStatus.textProperty().bind(status.textProperty());
+        }
+        root.setTop(new VBox(6, title, status, movementRemedies));
 
         configureSelectors();
         configureItemTable();
@@ -126,7 +142,7 @@ public class InventoryPanel implements AppPanel
 
     private void offerConfigurationRepair(Throwable failure)
     {
-        ErrorAction.mark(status, true);
+        markStatus(true);
         ErrorAction.configuration(chooseConfiguration, openConfiguration, failure, field -> switch (field)
         {
             case "Inventory account" -> inventoryAccount;
@@ -134,6 +150,13 @@ public class InventoryPanel implements AppPanel
             case "Fund" -> fund;
             default -> null;
         });
+    }
+
+    private void markStatus(boolean error)
+    {
+        ErrorAction.mark(status, error);
+        ErrorAction.mark(itemsStatus, error);
+        ErrorAction.mark(historyStatus, error);
     }
 
     @Override
@@ -201,7 +224,6 @@ public class InventoryPanel implements AppPanel
     {
         Button refresh = new Button("Refresh");
         refresh.setOnAction(e -> reload());
-        Button newItem = new Button("New Item");
         newItem.setOnAction(e -> openNewItemEditor());
         Button editItem = new Button("Edit Selected");
         editItem.setOnAction(e -> openEditItemEditor());
@@ -232,15 +254,15 @@ public class InventoryPanel implements AppPanel
         Button drill = new Button("Drill Selected Txn to Ledger");
         drill.setOnAction(e -> drillSelectedMovement());
 
-        HBox itemActions = new HBox(8, refresh, newItem, editItem);
+        var itemActions = new FlowPane(8, 6, refresh, newItem, editItem);
         Label lifecycleHelp = new Label("Items cannot be deleted. Reduce quantity to zero before retiring them.");
         lifecycleHelp.setWrapText(true);
         lifecycleActor.setPrefWidth(120);
         lifecycleReason.setPrefWidth(300);
-        HBox lifecycleInputs = new HBox(8,
+        var lifecycleInputs = new FlowPane(8, 6,
                 new Label("Lifecycle actor"), lifecycleActor,
                 new Label("Reason"), lifecycleReason);
-        HBox lifecycleActions = new HBox(8, deactivateItem, reactivateItem, disposeItem);
+        var lifecycleActions = new FlowPane(8, 6, deactivateItem, reactivateItem, disposeItem);
         HBox movementInputs = new HBox(8,
                 new Label("Movement qty"), movementQuantity,
                 new Label("Receipt/upward unit cost"), movementUnitCost,
@@ -309,44 +331,54 @@ public class InventoryPanel implements AppPanel
                 new Label("Budget category"), movementBudget, clearBudget, refreshTags, maintainBudget);
         movementEvent.setTooltip(new javafx.scene.control.Tooltip("Event and Budget classify the offset line; both lines keep the item Fund."));
 
-        VBox items = new VBox(6, new Label("Inventory Items"), itemTable);
         var movementRowActions = RowActions.install(movementTable, row -> RowActions.journal(row.transactionId()));
-        VBox movements = new VBox(6, new javafx.scene.layout.FlowPane(8, 6,
-                new Label("Movement History"), movementRowActions), movementTable);
+        VBox movements = new VBox(6, new FlowPane(8, 6, movementRowActions), historyStatus, movementTable);
+        movements.setId("inventoryMovementsWindow");
+        movements.setPadding(new Insets(8));
         VBox.setVgrow(itemTable, Priority.ALWAYS);
         VBox.setVgrow(movementTable, Priority.ALWAYS);
         movementInputs.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        VBox controls = new VBox(6, itemActions, lifecycleHelp, lifecycleInputs, lifecycleActions,
-                movementInputs, tagging, movementActions);
+        listPanel.setMinSize(0, 0);
+        listPanel.getChildren().setAll(itemActions, lifecycleHelp, lifecycleInputs, lifecycleActions, itemTable);
+        itemsView.setId("inventoryItemsWindow");
+        itemsView.setPadding(new Insets(8));
+        itemsView.setCenter(listPanel);
+        itemsView.setBottom(new VBox(4, itemsStatus, itemsRemedies));
+        AppPanelId panelId = AppPanelId.INVENTORY;
+        itemsWindow = new DetachedMaintenanceWindow(root, itemsView, "Inventory Items", panelId, newItem, saveItem);
+        movementsWindow = new DetachedMaintenanceWindow(root, movements, "Movement History", panelId, Map.of());
+        var selectedItem = itemTable.getSelectionModel().selectedItemProperty();
+        var itemLabel = new Label();
+        itemLabel.setWrapText(true);
+        itemLabel.textProperty().bind(javafx.beans.binding.Bindings.createStringBinding(
+                () -> selectedItem.get() == null ? "Select an item in Inventory Items." : "Selected item: " + selectedItem.get().name(), selectedItem));
+        VBox controls = new VBox(6, itemLabel, movementInputs, tagging, movementActions);
         ScrollPane controlsScroll = new ScrollPane(controls);
         controlsScroll.setId("inventoryMovementControlsScroll");
         controlsScroll.setFitToWidth(true);
         controlsScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         controlsScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         controlsScroll.setMinSize(0, 0);
-        SplitPane workspace = new SplitPane();
-        SplitWorkspace inventoryViews = new SplitWorkspace("inventoryWorkPanes", workspace, controlsScroll)
-                .addContext("Items", items)
-                .addContext("Movement History", movements);
+        movementControls = controlsScroll;
+        var header = (VBox) root.getTop();
+        root.setTop(null);
+        header.getChildren().add(new FlowPane(8, 6,
+                itemsWindow.launcherButton("Open Inventory Items", "inventoryOpenItems"),
+                movementsWindow.launcherButton("Open Movement History", "inventoryOpenHistory")));
+        SplitPane workspace = ResizablePanelHeader.split(header, controlsScroll, "inventory-movement-workspace", 0.28);
         workspace.setId("inventoryMovementWorkspaceSplit");
-        workspace.setOrientation(Orientation.VERTICAL);
-        workspace.setMinSize(0, 0);
-        CompanySplitPaneStateBinder.bind(workspace, "inventory-movement-workspace", 0.4);
-        VBox.setVgrow(inventoryViews, Priority.ALWAYS);
-        listPanel.setMinSize(0, 0);
-        listPanel.getChildren().setAll(inventoryViews);
+        root.setCenter(workspace);
     }
 
     private void configureItemEditorPanel()
     {
         editorTitle.getStyleClass().add("panel-title");
-        Button save = new Button("Save Item");
-        save.setOnAction(e -> saveItem());
-        UiPermissionGate.gate(save, ApplicationPermission.BOOKKEEPING_WRITE, "Save an inventory item");
+        saveItem.setOnAction(e -> saveItem());
+        UiPermissionGate.gate(saveItem, ApplicationPermission.BOOKKEEPING_WRITE, "Save an inventory item");
         Button cancel = new Button("Cancel");
         cancel.setId("inventoryItemCancelButton");
         cancel.setOnAction(e -> cancelItemEditor());
-        HBox actions = new HBox(8, save, cancel);
+        HBox actions = new HBox(8, saveItem, cancel);
         ScrollPane editorScroll = new ScrollPane(form());
         editorScroll.setFitToWidth(true);
         VBox.setVgrow(editorScroll, Priority.ALWAYS);
@@ -558,7 +590,10 @@ public class InventoryPanel implements AppPanel
     {
         editorOpen = false;
         dirty = false;
-        root.setCenter(listPanel);
+        itemsView.setCenter(listPanel);
+        movementControls.setDisable(false);
+        itemsRemedies.getChildren().clear();
+        movementRemedies.getChildren().setAll(chooseConfiguration, openConfiguration);
         status.setText(message);
         commandCapabilitiesChangedListener.run();
     }
@@ -566,7 +601,11 @@ public class InventoryPanel implements AppPanel
     private void showEditorPanel(String message)
     {
         editorOpen = true;
-        root.setCenter(itemEditorPanel);
+        itemsView.setCenter(itemEditorPanel);
+        movementControls.setDisable(true);
+        movementRemedies.getChildren().clear();
+        itemsRemedies.getChildren().setAll(chooseConfiguration, openConfiguration);
+        itemsWindow.showWhenMounted();
         status.setText(message);
         commandCapabilitiesChangedListener.run();
     }
@@ -1144,4 +1183,12 @@ public class InventoryPanel implements AppPanel
 
     @Override public String title() { return "Inventory"; }
     @Override public Node root() { return root; }
+    BorderPane itemsView() { return itemsView; }
+    javafx.scene.Parent movementsView() { return movementsWindow.view(); }
+
+    @Override public void onPanelClosed()
+    {
+        itemsWindow.close();
+        movementsWindow.close();
+    }
 }

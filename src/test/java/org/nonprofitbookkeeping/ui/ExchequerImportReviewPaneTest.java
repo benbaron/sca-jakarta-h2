@@ -647,8 +647,8 @@ class ExchequerImportReviewPaneTest
             DrillThroughCoordinator.configureOpener(value::show);
             value.show(AppPanelId.BUDGET_CATEGORIES);
             layout();
-            ((TextField) value.lookup("#budgetCategoriesCode")).setText("C17");
-            ((TextField) value.lookup("#budgetCategoriesName")).setText("Preserve existing category draft");
+            ((TextField) maintenanceNode(value, "#budgetCategoriesCode")).setText("C17");
+            ((TextField) maintenanceNode(value, "#budgetCategoriesName")).setText("Preserve existing category draft");
             value.show(AppPanelId.IMPORT_PREVIEW);
             button("editExchequerEntry").fire();
             table("exchequerProposedLines").getSelectionModel().select(1);
@@ -658,13 +658,13 @@ class ExchequerImportReviewPaneTest
             assertEquals(AppPanelId.BUDGET_CATEGORIES, value.activePanelId());
             assertTrue(value.isOpen(AppPanelId.IMPORT_PREVIEW));
             layout();
-            assertEquals("Preserve existing category draft", ((TextField) value.lookup("#budgetCategoriesName")).getText());
-            ((TextField) value.lookup("#budgetCategoriesName")).setText("Created from Import");
+            assertEquals("Preserve existing category draft", ((TextField) maintenanceNode(value, "#budgetCategoriesName")).getText());
+            ((TextField) maintenanceNode(value, "#budgetCategoriesName")).setText("Created from Import");
             value.saveActive();
-            var back = (Button) value.lookup("#budgetCategoriesJournal");
+            var back = (Button) maintenanceNode(value, "#budgetCategoriesJournal");
             assertEquals("Return to Import", back.getText());
             @SuppressWarnings("unchecked")
-            var visibleCategories = (TableView<BudgetCategoryView>) value.lookup("#budgetCategoriesTable");
+            var visibleCategories = (TableView<BudgetCategoryView>) maintenanceNode(value, "#budgetCategoriesTable");
             assertTrue(visibleCategories.getItems().stream().anyMatch(category -> "RETIRED".equals(category.code()) && !category.active()));
             saveScreenshot("sca.budgetCategoriesCallerScreenshot");
             back.fire();
@@ -1147,6 +1147,7 @@ class ExchequerImportReviewPaneTest
             case CHART_OF_ACCOUNTS -> new String[]{"#openChartAccountsWindow", "chartAccountsWindow"};
             case COUNTERPARTIES -> new String[]{"#counterpartiesOpenWindow", "counterpartiesWindow"};
             case MERCHANTS -> new String[]{"#merchantsOpenWindow", "merchantsWindow"};
+            case BUDGET_CATEGORIES -> new String[]{"#budgetCategoriesOpenWindow", "budgetCategoriesWindow"};
             default -> null;
         };
         if (windowControls == null) return null;

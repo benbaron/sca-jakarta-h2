@@ -7,24 +7,31 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.stage.Stage;
 
+import java.util.Map;
+
 /** Displays a panel's existing maintenance view in a single owned desktop window. */
 final class DetachedMaintenanceWindow
 {
     private final Parent launcher;
     private final Parent view;
     private final String title;
-    private final Button newRecord;
-    private final Button saveRecord;
+    private final Map<AppCommand, Runnable> commands;
     private Stage stage;
 
     DetachedMaintenanceWindow(Parent launcher, Parent view, String title, AppPanelId panelId,
                               Button newRecord, Button saveRecord)
     {
+        this(launcher, view, title, panelId,
+                Map.of(AppCommand.NEW_ACTIVE, newRecord::fire, AppCommand.SAVE_ACTIVE, saveRecord::fire));
+    }
+
+    DetachedMaintenanceWindow(Parent launcher, Parent view, String title, AppPanelId panelId,
+                              Map<AppCommand, Runnable> commands)
+    {
         this.launcher = launcher;
         this.view = view;
         this.title = title;
-        this.newRecord = newRecord;
-        this.saveRecord = saveRecord;
+        this.commands = Map.copyOf(commands);
         view.getStyleClass().add("production-workspace");
         view.disableProperty().bind(launcher.disabledProperty());
         CompanyTableStateBinder.applyProductionPanel(view, panelId);
@@ -78,12 +85,13 @@ final class DetachedMaintenanceWindow
         scene.getStylesheets().setAll(ownerScene.getStylesheets());
         if (ownerScene.getRoot() instanceof AuthenticatedWorkspaceRoot workspace)
         {
-            GlobalShortcuts.install(scene, workspace);
+            var closeTabs = GlobalCommandRegistry.definition(AppCommand.CLOSE_ALL_TABS);
+            scene.getAccelerators().put(closeTabs.accelerator(), () -> workspace.executeCommand(closeTabs.command()));
             scene.addEventFilter(javafx.scene.input.KeyEvent.ANY, event -> workspace.recordUserActivity());
             scene.addEventFilter(javafx.scene.input.MouseEvent.ANY, event -> workspace.recordUserActivity());
         }
-        scene.getAccelerators().put(GlobalCommandRegistry.definition(AppCommand.NEW_ACTIVE).accelerator(), newRecord::fire);
-        scene.getAccelerators().put(GlobalCommandRegistry.definition(AppCommand.SAVE_ACTIVE).accelerator(), saveRecord::fire);
+        commands.forEach((command, action) ->
+                scene.getAccelerators().put(GlobalCommandRegistry.definition(command).accelerator(), action));
         window.setScene(scene);
         window.setOnHidden(event ->
         {

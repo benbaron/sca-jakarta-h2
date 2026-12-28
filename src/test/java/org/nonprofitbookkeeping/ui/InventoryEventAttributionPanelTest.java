@@ -137,14 +137,17 @@ class InventoryEventAttributionPanelTest
 
             SplitPane workspace = (SplitPane) panel.root().lookup("#inventoryMovementWorkspaceSplit");
             ScrollPane controls = (ScrollPane) panel.root().lookup("#inventoryMovementControlsScroll");
-            var panes = (javafx.scene.control.TabPane) panel.root().lookup("#inventoryWorkPanes");
-            assertEquals(2, panes.getTabs().size());
-            panes.getSelectionModel().select(1);
+            button("inventoryOpenItems").fire();
+            button("inventoryOpenHistory").fire();
+            assertEquals(stage, ((Stage) panel.itemsView().getScene().getWindow()).getOwner());
+            var historyWindow = (Stage) panel.movementsView().getScene().getWindow();
+            assertEquals(stage, historyWindow.getOwner());
+            assertTrue(historyWindow.isResizable());
             for (double width : new double[] {900, 600})
             {
                 stage.setWidth(width);
                 panel.root().setStyle("-fx-font-size: " + (width == 600 ? 17 : 13) + "px;");
-                workspace.setDividerPositions(0.12);
+                workspace.setDividerPositions(0.85);
                 panel.root().applyCss();
                 ((javafx.scene.Parent) panel.root()).layout();
                 assertTrue(controls.getViewportBounds().getWidth() > 0);
@@ -155,10 +158,10 @@ class InventoryEventAttributionPanelTest
                         "Wide movement inputs must expose horizontal scrolling");
             }
             double smallHeight = controls.getHeight();
-            workspace.setDividerPositions(0.6);
+            workspace.setDividerPositions(0.35);
             ((javafx.scene.Parent) panel.root()).layout();
             assertTrue(controls.getHeight() > smallHeight + 10);
-            var history = panel.root().lookupAll(".table-view").stream().map(TableView.class::cast)
+            var history = panel.movementsView().lookupAll(".table-view").stream().map(TableView.class::cast)
                     .filter(table -> table.getColumns().stream().anyMatch(column ->
                             "Event / Activity".equals(((TableColumn<?, ?>) column).getText())))
                     .findFirst().orElseThrow();
@@ -170,20 +173,18 @@ class InventoryEventAttributionPanelTest
                     1L, "Event cost", "FAIR — Autumn Fair", "COST — Event Cost");
             history.getItems().setAll(java.util.Collections.nCopies(40, historyRow));
             ((TableColumn<?, ?>) history.getColumns().get(0)).setPrefWidth(1200);
-            panel.root().applyCss();
-            ((javafx.scene.Parent) panel.root()).layout();
+            panel.movementsView().applyCss();
+            panel.movementsView().layout();
             for (javafx.geometry.Orientation orientation : javafx.geometry.Orientation.values())
             {
                 assertTrue(history.lookupAll(".scroll-bar").stream().map(ScrollBar.class::cast)
                         .anyMatch(bar -> ((ScrollBar) bar).getOrientation() == orientation && ((ScrollBar) bar).isVisible()),
                         "Movement history must scroll " + orientation);
             }
-            workspace.setDividerPositions(0.25);
-            ((javafx.scene.Parent) panel.root()).layout();
-            double historyHeight = history.getHeight();
-            workspace.setDividerPositions(0.75);
-            ((javafx.scene.Parent) panel.root()).layout();
-            assertTrue(history.getHeight() < historyHeight - 10, "History independently resizes");
+            assertTrue(history.getHeight() > 100);
+            historyWindow.close();
+            button("inventoryOpenHistory").fire();
+            assertEquals(40, history.getItems().size());
             MainWindow.sharedSessionState().setAuthenticatedUser(UiPermissionTestSessions.viewer());
             assertTrue(button("inventoryReceive").isDisabled());
             assertTrue(button("inventoryIssue").isDisabled());

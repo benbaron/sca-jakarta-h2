@@ -2,7 +2,6 @@ package org.nonprofitbookkeeping.ui;
 
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
-import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -11,7 +10,6 @@ import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
-import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
@@ -50,6 +48,8 @@ public final class EventAccountingPanel implements AppPanel
     private final DatePicker throughDate = new DatePicker();
     private final TableView<LinkedSplitRow> linkedTable = new TableView<>();
     private final TableView<RelatedBankRow> bankTable = new TableView<>();
+    private DetachedMaintenanceWindow linkedWindow;
+    private DetachedMaintenanceWindow bankWindow;
     private final PanelStatus status = new PanelStatus("Event Accounting is ready.");
     private final Label activityIdentity = new Label("—");
     private final Label activityStatus = new Label("—");
@@ -140,16 +140,25 @@ public final class EventAccountingPanel implements AppPanel
         configureLinkedTable();
         configureBankTable();
 
-        WorkPaneTabs eventViews = new WorkPaneTabs("eventAccountingWorkPanes")
-                .addPane("Linked transactions", linkedRegion())
-                .addPane("Bank activity", bankRegion());
-        SplitPane outer = new SplitPane(infoRegion(), eventViews);
-        outer.setId("eventAccountingOuterSplit");
-        outer.setOrientation(Orientation.VERTICAL);
-        outer.setMinSize(0, 0);
-        CompanySplitPaneStateBinder.bind(outer, "event-accounting-workspace-v2", 0.36);
-        root.setCenter(outer);
+        var linked = linkedRegion();
+        linked.setId("eventAccountingLinkedWindow");
+        var bank = bankRegion();
+        bank.setId("eventAccountingBankWindow");
+        linkedWindow = new DetachedMaintenanceWindow(root, linked, "Linked Transactions", AppPanelId.EVENT_ACCOUNTING,
+                java.util.Map.of());
+        bankWindow = new DetachedMaintenanceWindow(root, bank, "Bank Activity", AppPanelId.EVENT_ACCOUNTING,
+                java.util.Map.of());
+        root.setCenter(infoRegion());
         root.setBottom(status);
+    }
+
+    javafx.scene.Parent linkedView() { return linkedWindow.view(); }
+    javafx.scene.Parent bankView() { return bankWindow.view(); }
+
+    @Override public void onPanelClosed()
+    {
+        linkedWindow.close();
+        bankWindow.close();
     }
 
     private Node infoRegion()
@@ -186,7 +195,9 @@ public final class EventAccountingPanel implements AppPanel
                 new Label("From"), fromDate,
                 new Label("Through"), throughDate,
                 new Label("Fund"), fund,
-                manageEvents, refresh, resetScope, openJournal);
+                manageEvents, refresh, resetScope, openJournal,
+                linkedWindow.launcherButton("Open Linked Transactions", "eventAccountingOpenLinked"),
+                bankWindow.launcherButton("Open Bank Activity", "eventAccountingOpenBank"));
         controls.setAlignment(Pos.CENTER_LEFT);
 
         GridPane summary = new GridPane();
@@ -222,28 +233,41 @@ public final class EventAccountingPanel implements AppPanel
         return scroll;
     }
 
-    private Node linkedRegion()
+    private VBox linkedRegion()
     {
         Label heading = new Label("Activity-tagged Journal splits");
         heading.getStyleClass().add("section-title");
 
         var rowActions = RowActions.install(linkedTable, row -> RowActions.journal(row.transactionId()));
-        VBox box = new VBox(5, new FlowPane(8, 6, heading, rowActions), linkedTable);
+        VBox box = new VBox(5, new FlowPane(8, 6, heading, rowActions,
+                journalButton(linkedTable, LinkedSplitRow::transactionId)), linkedTable);
+        box.setPadding(new Insets(8));
         box.setMinSize(0, 0);
         VBox.setVgrow(linkedTable, Priority.ALWAYS);
         return box;
     }
 
-    private Node bankRegion()
+    private VBox bankRegion()
     {
         Label heading = new Label("Related configured-bank movement");
         heading.getStyleClass().add("section-title");
 
         var rowActions = RowActions.install(bankTable, row -> RowActions.journal(row.transactionId()));
-        VBox box = new VBox(5, new FlowPane(8, 6, heading, rowActions), bankTable);
+        VBox box = new VBox(5, new FlowPane(8, 6, heading, rowActions,
+                journalButton(bankTable, RelatedBankRow::transactionId)), bankTable);
+        box.setPadding(new Insets(8));
         box.setMinSize(0, 0);
         VBox.setVgrow(bankTable, Priority.ALWAYS);
         return box;
+    }
+
+    private <T> Button journalButton(TableView<T> table, java.util.function.Function<T, Long> transaction)
+    {
+        var open = new Button("Open Selected in Journal");
+        var selection = table.getSelectionModel();
+        open.disableProperty().bind(selection.selectedItemProperty().isNull());
+        open.setOnAction(event -> openTransaction(transaction.apply(selection.getSelectedItem())));
+        return open;
     }
 
     private void configureLinkedTable()
@@ -513,6 +537,7 @@ public final class EventAccountingPanel implements AppPanel
         {
             return;
         }
+        onPanelClosed();
         DrillThroughCoordinator.openPanelWithContext(
                 AppPanelId.JOURNAL_PANE,
                 "Txn #" + transactionId + " from Event Accounting");

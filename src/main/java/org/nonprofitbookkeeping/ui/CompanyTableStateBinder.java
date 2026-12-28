@@ -180,7 +180,7 @@ final class CompanyTableStateBinder
             }
 
             restore(service.loadState(companyCode, prefix));
-            saveDelay.setOnFinished(event -> save());
+            saveDelay.setOnFinished(event -> saveWhileAuthorized());
             installTableListeners();
             columns.forEach(column ->
             {
@@ -302,6 +302,19 @@ final class CompanyTableStateBinder
                     .reduce((left, right) -> left + "," + right)
                     .orElse(""));
             service.saveState(companyCode, state);
+        }
+
+        private void saveWhileAuthorized()
+        {
+            if (!UiPermissionGate.allows(org.nonprofitbookkeeping.service.ApplicationPermission.UI_PREFERENCE_WRITE)) return;
+            try
+            {
+                save();
+            }
+            catch (org.nonprofitbookkeeping.service.AuthorizationException ignored)
+            {
+                // The remembered table can belong to a company the user has just left.
+            }
         }
 
         @SuppressWarnings({"rawtypes", "unchecked"})

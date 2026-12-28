@@ -424,7 +424,7 @@ public class PanelHost extends TabPane
             }
             String headerKey = "workspace-setup-" + id.name();
             PanelViewport.prepare(header, headerKey);
-            if (section != null && id != AppPanelId.BANKING)
+            if (section != null && id != AppPanelId.BANKING && id != AppPanelId.FUNDS)
                 body = ResizablePanelHeader.split(header, frame, headerKey, .14);
             else
             {

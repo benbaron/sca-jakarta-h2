@@ -99,17 +99,19 @@ class RecognitionAssistantPanelTest
             stage.setScene(new Scene((javafx.scene.Parent) panel.root(), 900, 700));
             stage.show();
             assertNotNull(panel.root().lookup("#recognitionWorkspaceSplit"));
-            assertNotNull(panel.root().lookup("#recognitionEditorScroll"));
+            button("recognitionOpenDraft").fire();
+            assertNotNull(panel.draftView().lookup("#recognitionEditorScroll"));
             itemTable().getSelectionModel().selectFirst();
             destination().getSelectionModel().selectFirst();
             function().setValue(ExpenseFunction.OA);
             button("recognitionPreview").fire();
-            var tabs = (javafx.scene.control.TabPane) panel.root().lookup("#recognitionWorkPanes");
-            assertEquals(1, tabs.getSelectionModel().getSelectedIndex());
+            var proposals = (Stage) panel.proposalsView().getScene().getWindow();
+            assertTrue(proposals.isResizable());
+            assertEquals(stage, proposals.getOwner());
             assertEquals(12, proposalTable().getItems().size());
-            tabs.getSelectionModel().selectFirst();
-            assertEquals(12, proposalTable().getItems().size(), "Switching context must keep the preview");
-            tabs.getSelectionModel().selectLast();
+            proposals.close();
+            button("recognitionOpenProposals").fire();
+            assertEquals(12, proposalTable().getItems().size(), "Reopening keeps the preview");
             assertTrue(panel.commandCapabilities().contains(AppCommand.SAVE_ACTIVE));
             assertEquals("Save Selected Recognition", panel.commandLabel(AppCommand.SAVE_ACTIVE));
             panel.onSave();
@@ -129,14 +131,18 @@ class RecognitionAssistantPanelTest
     private TableView<SupplementalOpenItemQueryService.Row> itemTable()
     { return (TableView<SupplementalOpenItemQueryService.Row>) panel.root().lookup("#recognitionItems"); }
     @SuppressWarnings("unchecked")
-    private TableView<?> proposalTable() { return (TableView<?>) panel.root().lookup("#recognitionProposals"); }
+    private TableView<?> proposalTable() { return (TableView<?>) panel.proposalsView().lookup("#recognitionProposals"); }
     @SuppressWarnings("unchecked")
     private ComboBox<org.nonprofitbookkeeping.model.Account> destination()
-    { return (ComboBox<org.nonprofitbookkeeping.model.Account>) panel.root().lookup("#recognitionDestination"); }
+    { return (ComboBox<org.nonprofitbookkeeping.model.Account>) panel.draftView().lookup("#recognitionDestination"); }
     @SuppressWarnings("unchecked")
     private ComboBox<ExpenseFunction> function()
-    { return (ComboBox<ExpenseFunction>) panel.root().lookup("#recognitionExpenseFunction"); }
-    private Button button(String id) { return (Button) panel.root().lookup("#" + id); }
+    { return (ComboBox<ExpenseFunction>) panel.draftView().lookup("#recognitionExpenseFunction"); }
+    private Button button(String id)
+    {
+        return (Button) java.util.stream.Stream.of(panel.root(), panel.draftView(), panel.proposalsView())
+                .map(view -> view.lookup("#" + id)).filter(java.util.Objects::nonNull).findFirst().orElseThrow();
+    }
 
     private static TransactionLineCommand line(long account, String debit, String credit, ExpenseFunction function)
     {

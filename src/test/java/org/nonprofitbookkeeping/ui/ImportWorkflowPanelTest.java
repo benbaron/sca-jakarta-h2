@@ -111,20 +111,29 @@ class ImportWorkflowPanelTest
     }
 
     @Test
-    void importTabsKeepFileSetupAndApprovalsOutOfTheResultArea()
+    void importWindowsKeepFileSetupAndApprovalsOutOfTheResultArea()
     {
         FxTestSupport.onFx(() ->
         {
-            var pages = (TabPane) node("importWorkspacePages");
-            assertEquals(List.of("Choose File", "Bank Statements", "Results", "Messages", "Approvals and Import"),
-                    pages.getTabs().stream().map(Tab::getText).toList());
             var split = (javafx.scene.control.SplitPane) node("importPreviewWorkspaceSplit");
             assertEquals(2, split.getItems().size());
-            assertNotNull(FxTestSupport.findById(pages.getTabs().get(0).getContent(), "previewExchequerCsvButton"));
-            assertNotNull(FxTestSupport.findById(pages.getTabs().get(1).getContent(), "previewBankStatementButton"));
-            assertNotNull(FxTestSupport.findById(pages.getTabs().get(2).getContent(), "importPreviewResultTabs"));
-            assertNotNull(FxTestSupport.findById(pages.getTabs().get(3).getContent(), "importPreviewMessages"));
-            assertNotNull(FxTestSupport.findById(pages.getTabs().get(4).getContent(), "commitPreviewedSclxButton"));
+            assertNull(FxTestSupport.findById(panel.root(), "importViewMessages"));
+            String[][] windows = {
+                    {"importOpenFiles", "Choose File", "previewExchequerCsvButton"},
+                    {"importOpenBank", "Bank Statements", "previewBankStatementButton"},
+                    {"importOpenResults", "Results", "importPreviewResultTabs"},
+                    {"importOpenMessages", "Messages", "importPreviewMessages"},
+                    {"importOpenApprovals", "Approvals and Import", "commitPreviewedSclxButton"}
+            };
+            for (var item : windows)
+            {
+                button(item[0]).fire();
+                var control = FxTestSupport.findOwnedControl(stage, item[2]);
+                assertNotNull(control, item[1]);
+                var window = (Stage) control.getScene().getWindow();
+                assertEquals(item[1], window.getTitle());
+                assertTrue(window.isResizable());
+            }
             assertNull(FxTestSupport.findById(split.getItems().get(0), "commitPreviewedSclxButton"));
             return null;
         });
@@ -148,7 +157,7 @@ class ImportWorkflowPanelTest
             ImportPreviewPanel unshown = new ImportPreviewPanel(this::choose);
             new Scene((Parent) unshown.root(), 1100, 800);
             unshown.root().applyCss(); ((Parent) unshown.root()).layout();
-            ((Button) unshown.root().lookup("#previewCoaCsvButton")).fire();
+            ((Button) FxTestSupport.findImportControl(unshown, "previewCoaCsvButton")).fire();
             assertTrue(((Label) unshown.root().lookup("#importPreviewStatus")).getText().contains("window is not ready"));
             return null;
         });
@@ -598,6 +607,7 @@ class ImportWorkflowPanelTest
         FxTestSupport.onFx(() ->
         {
             assertTrue(status().contains("BLOCKED"));
+            button("importOpenMessages").fire();
             selectCellChoice("importPreviewMessages", SclxImportDisposition.MAKE_SUGGESTED_CORRECTION);
             assertTrue(button("commitPreviewedSclxButton").isDisabled());
             button("applySclxMappingsButton").fire();
@@ -652,7 +662,8 @@ class ImportWorkflowPanelTest
     {
         TableView<?> table = table(tableId);
         table.scrollToColumnIndex(table.getColumns().size() - 1);
-        panel.root().applyCss(); ((Parent) panel.root()).layout();
+        Parent view = table.getScene().getRoot();
+        view.applyCss(); view.layout();
         ComboBox<Object> selector = table.lookupAll(".combo-box").stream().filter(ComboBox.class::isInstance)
                 .map(node -> (ComboBox<Object>) node).filter(combo -> combo.getItems().contains(choice) && !combo.isDisabled())
                 .findFirst().orElseThrow(() -> new AssertionError("Missing visible cell choice " + choice + " in " + tableId));
@@ -742,7 +753,7 @@ class ImportWorkflowPanelTest
 
     private File choose(FileChooser chooser, Window owner)
     {
-        assertSame(stage, owner);
+        assertTrue(owner == stage || owner instanceof Stage child && child.getOwner() == stage);
         chooserTitles.add(chooser.getTitle());
         chooserFilters.add(List.copyOf(chooser.getExtensionFilters().get(0).getExtensions()));
         return selected == null ? null : selected.toFile();
@@ -855,7 +866,7 @@ class ImportWorkflowPanelTest
     }
     private Node node(String id)
     {
-        return Objects.requireNonNull(FxTestSupport.findById(panel.root(), id), id);
+        return Objects.requireNonNull(FxTestSupport.findImportControl(panel, id), id);
     }
     private Button button(String id)
     {

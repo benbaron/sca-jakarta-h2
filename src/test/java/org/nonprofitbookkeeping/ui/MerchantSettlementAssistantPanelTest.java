@@ -7,7 +7,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.SplitPane;
-import javafx.scene.control.TabPane;
+import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -35,6 +35,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.nonprofitbookkeeping.service.NmrItemTestFixture.COMPANY;
 import static org.nonprofitbookkeeping.service.NmrItemTestFixture.DATE;
 
@@ -95,7 +98,8 @@ class MerchantSettlementAssistantPanelTest
     {
         FxTestSupport.onFx(() ->
         {
-            ((DatePicker) panel.root().lookup("#merchantSettlementDate")).setValue(DATE.plusDays(1));
+            button("merchantSettlementOpenDraft").fire();
+            ((DatePicker) panel.draftView().lookup("#merchantSettlementDate")).setValue(DATE.plusDays(1));
             receivables().getSelectionModel().selectFirst();
             selectAccount("merchantSettlementBank", "1000");
             selectAccount("merchantSettlementFeeAccount", "6000");
@@ -103,14 +107,20 @@ class MerchantSettlementAssistantPanelTest
             text("merchantSettlementFee").setText("20");
             function().setValue(ExpenseFunction.AR);
             text("merchantSettlementWithheld").setText("30");
-            ((TextArea) panel.root().lookup("#merchantSettlementEvidence")).setText("processor/ui/001");
+            ((TextArea) panel.draftView().lookup("#merchantSettlementEvidence")).setText("processor/ui/001");
             button("merchantSettlementPreview").fire();
 
             assertTrue(panel.supportsCommand(AppCommand.SAVE_ACTIVE));
             assertTrue(panel.hasUnsavedChanges());
             assertEquals("Save Settlement", panel.commandLabel(AppCommand.SAVE_ACTIVE));
-            assertTrue(((javafx.scene.control.Label) panel.root().lookup("#merchantSettlementPreviewSummary"))
+            assertTrue(((javafx.scene.control.Label) panel.draftView().lookup("#merchantSettlementPreviewSummary"))
                     .getText().contains("remaining"));
+
+            var draft = (Stage) panel.draftView().getScene().getWindow();
+            draft.close();
+            button("merchantSettlementOpenDraft").fire();
+            assertTrue(panel.hasUnsavedChanges());
+            assertEquals("950", text("merchantSettlementPayout").getText());
 
             MainWindow.sharedSessionState().setAuthenticatedUser(UiPermissionTestSessions.viewer());
             assertFalse(panel.supportsCommand(AppCommand.SAVE_ACTIVE));
@@ -135,17 +145,24 @@ class MerchantSettlementAssistantPanelTest
         FxTestSupport.onFx(() ->
         {
             SplitPane workspace = (SplitPane) panel.root().lookup("#merchantSettlementWorkspaceSplit");
-            TabPane detail = (TabPane) panel.root().lookup("#merchantSettlementWorkPanes");
             assertEquals(Orientation.VERTICAL, workspace.getOrientation());
             assertEquals(2, workspace.getItems().size());
-            assertEquals(2, detail.getTabs().size());
-            workspace.setDividerPositions(.28);
-            detail.getSelectionModel().select(0);
-            stage.setWidth(540);
-            panel.root().setStyle("-fx-font-size: 17px;");
-            panel.root().applyCss();
-            ((VBox) panel.root()).layout();
-            assertNotNull(panel.root().lookup("#merchantSettlementFormScroll"));
+            button("merchantSettlementOpenDraft").fire();
+            button("merchantSettlementChooseNmr").fire();
+            var draft = (Stage) panel.draftView().getScene().getWindow();
+            var nmr = (Stage) panel.nmrView().getScene().getWindow();
+            assertNotSame(draft, nmr);
+            assertSame(stage, draft.getOwner());
+            assertSame(stage, nmr.getOwner());
+            assertTrue(draft.isResizable());
+            assertTrue(nmr.isResizable());
+            assertNotNull(panel.draftView().lookup("#merchantSettlementFormScroll"));
+            assertNull(panel.root().lookup("#merchantSettlementFormScroll"));
+            receivables().getSelectionModel().selectFirst();
+            nmrItems().getSelectionModel().selectFirst();
+            assertTrue(((Label) panel.draftView().lookup("#merchantSettlementSelectedNmr")).getText().startsWith("NMR item:"));
+            button("merchantSettlementClearNmr").fire();
+            assertNull(nmrItems().getSelectionModel().getSelectedItem());
             assertNotNull(panel.root().lookup("#merchantSettlementCorrectionRoute"));
             assertEquals(TableView.UNCONSTRAINED_RESIZE_POLICY, receivables().getColumnResizePolicy());
             assertEquals(TableView.UNCONSTRAINED_RESIZE_POLICY, nmrItems().getColumnResizePolicy());
@@ -162,13 +179,13 @@ class MerchantSettlementAssistantPanelTest
     @SuppressWarnings("unchecked")
     private TableView<?> nmrItems()
     {
-        return (TableView<?>) panel.root().lookup("#merchantSettlementNmrItems");
+        return (TableView<?>) panel.nmrView().lookup("#merchantSettlementNmrItems");
     }
 
     @SuppressWarnings("unchecked")
     private void selectAccount(String id, String code)
     {
-        ComboBox<Account> box = (ComboBox<Account>) panel.root().lookup("#" + id);
+        ComboBox<Account> box = (ComboBox<Account>) panel.draftView().lookup("#" + id);
         box.getSelectionModel().select(box.getItems().stream()
                 .filter(value -> code.equals(value.getCode())).findFirst().orElseThrow());
     }
@@ -176,9 +193,13 @@ class MerchantSettlementAssistantPanelTest
     @SuppressWarnings("unchecked")
     private ComboBox<ExpenseFunction> function()
     {
-        return (ComboBox<ExpenseFunction>) panel.root().lookup("#merchantSettlementFeeFunction");
+        return (ComboBox<ExpenseFunction>) panel.draftView().lookup("#merchantSettlementFeeFunction");
     }
 
-    private TextField text(String id) { return (TextField) panel.root().lookup("#" + id); }
-    private Button button(String id) { return (Button) panel.root().lookup("#" + id); }
+    private TextField text(String id) { return (TextField) panel.draftView().lookup("#" + id); }
+    private Button button(String id)
+    {
+        var main = panel.root().lookup("#" + id);
+        return (Button) (main == null ? panel.draftView().lookup("#" + id) : main);
+    }
 }

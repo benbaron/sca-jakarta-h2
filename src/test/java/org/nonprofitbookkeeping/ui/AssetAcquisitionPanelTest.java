@@ -97,7 +97,9 @@ class AssetAcquisitionPanelTest
             CompanyTableStateBinder.applyProductionPanel(panel.root(), AppPanelId.ASSETS_REGISTER);
             stage = new Stage();
             VBox wrapper = new VBox(panel.root()); VBox.setVgrow(panel.root(), Priority.ALWAYS);
-            stage.setScene(new Scene(wrapper, 950, 700)); stage.show(); return null;
+            stage.setScene(new Scene(wrapper, 950, 700)); stage.show();
+            button("assetOpenEditor").fire();
+            return null;
         });
         await(() -> !button("assetRegisterSave").isDisabled());
     }
@@ -223,24 +225,32 @@ class AssetAcquisitionPanelTest
             assertTrue(table().lookupAll(".scroll-bar").stream().anyMatch(n -> n instanceof ScrollBar b
                     && b.isVisible() && b.getOrientation() == Orientation.HORIZONTAL && b.getMax() > b.getMin()));
             snapshot("laptop");
-            var laptopEditor = (ScrollPane)panel.root().lookup("#assetRegisterEditorScroll");
+            var laptopEditor = (ScrollPane)panel.editorView().lookup("#assetRegisterEditorScroll");
             assertTrue(laptopEditor.getViewportBounds().getWidth() > 800);
-            assertTrue(laptopEditor.getContent().getLayoutBounds().getHeight() > laptopEditor.getViewportBounds().getHeight());
-            stage.setWidth(520); stage.setHeight(700); panel.root().setStyle("-fx-font-size: 26px;");
+            var window = (Stage) panel.editorView().getScene().getWindow();
+            assertTrue(window.isResizable());
+            assertEquals(stage, window.getOwner());
+            button("assetOpenLifecycle").fire();
+            assertEquals(stage, ((Stage) panel.historyView().getScene().getWindow()).getOwner());
+            assertNotNull(panel.historyView().lookup("#assetLifecycleTable"));
+            ((Stage) panel.historyView().getScene().getWindow()).close();
+            window.setWidth(520); window.setHeight(580);
+            stage.setWidth(520);
+            panel.editorView().setStyle("-fx-font-size: 26px;");
+            panel.editorView().applyCss(); panel.editorView().layout();
             var split = (SplitPane)panel.root().lookup("#assetRegisterWorkspaceSplit");
             split.setDividerPositions(.7); panel.root().applyCss(); ((javafx.scene.Parent)panel.root()).layout(); return null;
         });
         await(() ->
         {
-            var editor = (ScrollPane)panel.root().lookup("#assetRegisterEditorScroll");
+            var editor = (ScrollPane)panel.editorView().lookup("#assetRegisterEditorScroll");
             return editor.getContent().getLayoutBounds().getHeight() > editor.getViewportBounds().getHeight()
                     && editor.getContent().getLayoutBounds().getWidth() > editor.getViewportBounds().getWidth();
         });
         FxTestSupport.onFx(() ->
         {
-            var actions = (ScrollPane)panel.root().lookup("#assetRegisterActionsScroll");
+            var actions = (ScrollPane)panel.editorView().lookup("#assetRegisterActionsScroll");
             assertTrue(actions.getHeight() <= 104.1);
-            assertTrue(actions.getContent().getLayoutBounds().getHeight() > actions.getViewportBounds().getHeight());
             actions.setVvalue(1); actions.layout();
             var split = (SplitPane)panel.root().lookup("#assetRegisterWorkspaceSplit");
             double before = split.getDividerPositions()[0]; split.setDividerPositions(.4);
@@ -249,9 +259,9 @@ class AssetAcquisitionPanelTest
         });
         FxTestSupport.onFx(() ->
         {
-            var editor = (ScrollPane)panel.root().lookup("#assetRegisterEditorScroll");
+            var editor = (ScrollPane)panel.editorView().lookup("#assetRegisterEditorScroll");
             assertEquals(2, editor.lookupAll(".scroll-bar").stream().filter(n -> n instanceof ScrollBar b && b.isVisible()).count());
-            editor.setHvalue(1); editor.setVvalue(1); ((javafx.scene.Parent)panel.root()).layout();
+            editor.setHvalue(1); editor.setVvalue(1); panel.editorView().layout();
             var form = editor.getContent();
             assertTrue(form.localToScene(form.getBoundsInLocal()).getMinY() < editor.localToScene(editor.getBoundsInLocal()).getMinY());
             assertTrue(form.localToScene(form.getBoundsInLocal()).getMinX() < editor.localToScene(editor.getBoundsInLocal()).getMinX());
@@ -267,7 +277,7 @@ class AssetAcquisitionPanelTest
         if (destination == null) { return; }
         try
         {
-            var pixels = stage.getScene().snapshot(null);
+            var pixels = panel.editorView().getScene().snapshot(null);
             var image = new java.awt.image.BufferedImage((int)pixels.getWidth(), (int)pixels.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
             for (int y = 0; y < image.getHeight(); y++)
             {
@@ -283,7 +293,7 @@ class AssetAcquisitionPanelTest
         text("assetName").setText(name); text("assetAcquisitionCost").setText(cost);
         select("assetAccount", fixture.asset()); select("assetAccumulatedAccount", fixture.accumulated());
         select("assetExpenseAccount", fixture.base().expense()); select("assetFund", fixture.base().source());
-        ((DatePicker)panel.root().lookup("#assetAcquisitionDate")).setValue(AssetAcquisitionTestFixture.DATE);
+        ((DatePicker)panel.editorView().lookup("#assetAcquisitionDate")).setValue(AssetAcquisitionTestFixture.DATE);
         combo("assetAcquisitionSource").setValue(source);
         if (source == AssetAcquisitionSource.NEW_PURCHASE) { select("assetAcquisitionBank", fixture.base().bank()); }
     }
@@ -316,15 +326,19 @@ class AssetAcquisitionPanelTest
             try { Thread.sleep(60); } catch (InterruptedException ex) { throw new AssertionError(ex); }
         }
         fail("Timed out: " + FxTestSupport.onFx(() -> {
-            var editor = (ScrollPane)panel.root().lookup("#assetRegisterEditorScroll");
+            var editor = (ScrollPane)panel.editorView().lookup("#assetRegisterEditorScroll");
             return status() + "; root=" + panel.root().getLayoutBounds() + "; viewport=" + editor.getViewportBounds()
                     + "; content=" + editor.getContent().getLayoutBounds();
         }));
     }
 
     private String status() { return ((Label)panel.root().lookup("#assetRegisterStatus")).getText(); }
-    private Button button(String id) { return (Button)panel.root().lookup("#" + id); }
-    private TextField text(String id) { return (TextField)panel.root().lookup("#" + id); }
-    @SuppressWarnings("unchecked") private ComboBox<Object> combo(String id) { return (ComboBox<Object>)panel.root().lookup("#" + id); }
+    private Button button(String id)
+    {
+        var inline = panel.root().lookup("#" + id);
+        return (Button) (inline != null ? inline : panel.editorView().lookup("#" + id));
+    }
+    private TextField text(String id) { return (TextField)panel.editorView().lookup("#" + id); }
+    @SuppressWarnings("unchecked") private ComboBox<Object> combo(String id) { return (ComboBox<Object>)panel.editorView().lookup("#" + id); }
     @SuppressWarnings("unchecked") private TableView<FixedAssetView> table() { return (TableView<FixedAssetView>)panel.root().lookup("#assetRegisterTable"); }
 }

@@ -35,6 +35,7 @@ final class EventsWorkspacePanel implements AppPanel
             }
             else
             {
+                accounting.onPanelClosed();
                 activityOnEntry = maintenance.selectedActivityId();
                 if (!openingMaintenance) maintenance.selectActivity(accounting.selectedActivityId());
             }
@@ -87,6 +88,7 @@ final class EventsWorkspacePanel implements AppPanel
     @Override public void onSave() { active().onSave(); }
     @Override public boolean hasUnsavedChanges() { return maintenance.hasUnsavedChanges(); }
     @Override public void onPanelShown() { active().onPanelShown(); }
+    @Override public void onPanelClosed() { accounting.onPanelClosed(); }
 
     @Override
     public void onPanelShownFrom(AppPanelId origin, String title)

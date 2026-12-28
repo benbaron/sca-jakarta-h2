@@ -88,7 +88,7 @@ class BudgetCategoriesPanelTest
         FxTestSupport.onFx(() ->
         {
             panel = new BudgetCategoriesPanel(() -> false);
-            stage = new Stage(); stage.setScene(new Scene((VBox) panel.root(), 900, 650)); stage.show();
+            stage = new Stage(); stage.setScene(new Scene((VBox) panel.root(), 900, 650)); stage.show(); openEditor();
             var session = MainWindow.sharedSessionState();
             var request = ImportAddSuggestion.capture("Literal / MiXeD name");
             var currentDatabase = session.databaseSelection();
@@ -123,20 +123,20 @@ class BudgetCategoriesPanelTest
             panel = new BudgetCategoriesPanel();
             stage = new Stage();
             stage.setScene(new Scene((VBox) panel.root(), 900, 650));
-            stage.show();
+            stage.show(); openEditor();
             return null;
         });
         FxTestSupport.onFx(() ->
         {
-            TableView<?> table = (TableView<?>) panel.root().lookup("#budgetCategoriesTable");
+            TableView<?> table = (TableView<?>) panel.maintenanceView().lookup("#budgetCategoriesTable");
             assertEquals(1, table.getItems().size());
             table.getSelectionModel().select(0);
-            TextField name = (TextField) panel.root().lookup("#budgetCategoriesName");
+            TextField name = (TextField) panel.maintenanceView().lookup("#budgetCategoriesName");
             name.setText("Retired Operations");
-            CheckBox active = (CheckBox) panel.root().lookup("#budgetCategoriesActive");
+            CheckBox active = (CheckBox) panel.maintenanceView().lookup("#budgetCategoriesActive");
             active.setSelected(false);
             assertTrue(panel.hasUnsavedChanges());
-            ((Button) panel.root().lookup("#budgetCategoriesSave")).fire();
+            ((Button) panel.maintenanceView().lookup("#budgetCategoriesSave")).fire();
             return null;
         });
         FxTestSupport.onFx(() ->
@@ -145,22 +145,28 @@ class BudgetCategoriesPanelTest
                     .filter(row -> row.id().equals(initial.id())).findFirst().orElseThrow();
             assertEquals("Retired Operations", saved.name());
             assertFalse(saved.active());
-            ((Button) panel.root().lookup("#budgetCategoriesNew")).fire();
-            ((TextField) panel.root().lookup("#budgetCategoriesCode")).setText("NEW");
-            ((TextField) panel.root().lookup("#budgetCategoriesName")).setText("New Category");
+            ((Button) panel.maintenanceView().lookup("#budgetCategoriesNew")).fire();
+            ((TextField) panel.maintenanceView().lookup("#budgetCategoriesCode")).setText("NEW");
+            ((TextField) panel.maintenanceView().lookup("#budgetCategoriesName")).setText("New Category");
             assertTrue(panel.hasUnsavedChanges());
-            ((TextField) panel.root().lookup("#budgetCategoriesSearch")).setText("new");
+            var editorWindow = (Stage) panel.maintenanceView().getScene().getWindow();
+            assertSame(stage, editorWindow.getOwner());
+            assertTrue(editorWindow.isResizable());
+            editorWindow.close();
+            openEditor();
+            assertEquals("New Category", field("budgetCategoriesName").getText());
+            search().setText("new");
             assertTrue(panel.hasUnsavedChanges(), "Search must not discard a draft");
-            SplitPane split = (SplitPane) panel.root().lookup("#budgetCategoriesWorkspaceSplit");
-            ScrollPane editor = (ScrollPane) panel.root().lookup("#budgetCategoriesEditorScroll");
+            SplitPane split = (SplitPane) panel.maintenanceView().lookup("#budgetCategoriesWorkspaceSplit");
+            ScrollPane editor = (ScrollPane) panel.maintenanceView().lookup("#budgetCategoriesEditorScroll");
             assertEquals(ScrollPane.ScrollBarPolicy.AS_NEEDED, editor.getVbarPolicy());
             split.setDividerPositions(0.25);
-            panel.root().applyCss();
-            ((javafx.scene.Parent) panel.root()).layout();
+            panel.maintenanceView().applyCss();
+            panel.maintenanceView().layout();
             assertTrue(editor.getViewportBounds().getHeight() > 0);
             MainWindow.sharedSessionState().setAuthenticatedUser(UiPermissionTestSessions.viewer());
-            assertTrue(((Button) panel.root().lookup("#budgetCategoriesSave")).isDisabled());
-            assertTrue(((TextField) panel.root().lookup("#budgetCategoriesName")).isDisabled());
+            assertTrue(((Button) panel.maintenanceView().lookup("#budgetCategoriesSave")).isDisabled());
+            assertTrue(((TextField) panel.maintenanceView().lookup("#budgetCategoriesName")).isDisabled());
             return null;
         });
     }
@@ -186,6 +192,7 @@ class BudgetCategoriesPanelTest
             panel = new BudgetCategoriesPanel(() -> false);
             host.showReplacement(AppPanelId.BUDGET_CATEGORIES, panel);
             settle();
+            openEditor();
             assertEquals(2, categories().getItems().size());
             search().setText("no match");
             assertTrue(categories().getItems().isEmpty());
@@ -201,11 +208,11 @@ class BudgetCategoriesPanelTest
             assertEquals("Keep unsaved category", field("budgetCategoriesName").getText());
             assertTrue(panel.hasUnsavedChanges());
             search().setText("no match");
-            ((Button) panel.root().lookup("#budgetCategoriesShowAll")).fire();
+            ((Button) panel.maintenanceView().lookup("#budgetCategoriesShowAll")).fire();
             assertEquals(3, categories().getItems().size());
             assertEquals("Keep unsaved category", field("budgetCategoriesName").getText());
             seed("REFRESH", "Refresh while dirty", true);
-            ((Button) panel.root().lookup("#budgetCategoriesRefresh")).fire();
+            ((Button) panel.maintenanceView().lookup("#budgetCategoriesRefresh")).fire();
             assertEquals(4, categories().getItems().size());
             assertEquals("Keep unsaved category", field("budgetCategoriesName").getText());
             return null;
@@ -218,13 +225,13 @@ class BudgetCategoriesPanelTest
         FxTestSupport.onFx(() ->
         {
             panel = new BudgetCategoriesPanel();
-            stage = new Stage(); stage.setScene(new Scene((VBox) panel.root(), 900, 650)); stage.show();
+            stage = new Stage(); stage.setScene(new Scene((VBox) panel.root(), 900, 650)); stage.show(); openEditor();
             String empty = ((javafx.scene.control.Label) categories().getPlaceholder()).getText();
             assertTrue(empty.contains("No Budget Categories have been created"), empty);
             field("budgetCategoriesCode").setText("NEW");
             field("budgetCategoriesName").setText("New category");
             search().setText("does not match new category");
-            ((Button) panel.root().lookup("#budgetCategoriesSave")).fire();
+            ((Button) panel.maintenanceView().lookup("#budgetCategoriesSave")).fire();
             assertEquals("", search().getText());
             assertEquals(1, categories().getItems().size());
             assertEquals("NEW", categories().getSelectionModel().getSelectedItem().code());
@@ -245,20 +252,24 @@ class BudgetCategoriesPanelTest
             panel = new BudgetCategoriesPanel();
             host.showReplacement(AppPanelId.BUDGET_CATEGORIES, panel);
             settle();
+            openEditor();
             DrillThroughCoordinator.configureOpener(host::show);
-            Button back = (Button) panel.root().lookup("#budgetCategoriesJournal");
+            Button back = (Button) panel.maintenanceView().lookup("#budgetCategoriesJournal");
             assertEquals("Return to Import", back.getText());
             host.show(AppPanelId.BUDGET_CATEGORIES);
             assertEquals("Return to Import", back.getText());
             back.fire();
+            assertNull(panel.maintenanceView().getScene());
             assertEquals(AppPanelId.IMPORT_PREVIEW, host.activePanelId());
             host.showReplacement(AppPanelId.JOURNAL_PANE, source("Journal"));
             host.show(AppPanelId.BUDGET_CATEGORIES);
+            openEditor();
             assertEquals("Return to Journal", back.getText());
             back.fire();
             assertEquals(AppPanelId.JOURNAL_PANE, host.activePanelId());
             host.showReplacement(AppPanelId.DASHBOARD, source("Dashboard"));
             host.show(AppPanelId.BUDGET_CATEGORIES);
+            openEditor();
             assertEquals("Return to Dashboard", back.getText());
             back.fire();
             assertEquals(AppPanelId.DASHBOARD, host.activePanelId());
@@ -272,7 +283,7 @@ class BudgetCategoriesPanelTest
         FxTestSupport.onFx(() ->
         {
             panel = new BudgetCategoriesPanel();
-            stage = new Stage(); stage.setScene(new Scene((VBox) panel.root(), 900, 650)); stage.show();
+            stage = new Stage(); stage.setScene(new Scene((VBox) panel.root(), 900, 650)); stage.show(); openEditor();
             field("budgetCategoriesCode").setText("PENDING");
             field("budgetCategoriesName").setText("Retain category draft");
             MainWindow.sharedSessionState().setMultiCompany(new MultiCompanyState("MISSING", List.of("DEFAULT", "MISSING")));
@@ -317,7 +328,12 @@ class BudgetCategoriesPanelTest
     @SuppressWarnings("unchecked")
     private TableView<BudgetCategoryView> categories()
     {
-        return (TableView<BudgetCategoryView>) panel.root().lookup("#budgetCategoriesTable");
+        return (TableView<BudgetCategoryView>) panel.maintenanceView().lookup("#budgetCategoriesTable");
+    }
+
+    private void openEditor()
+    {
+        ((Button) panel.root().lookup("#budgetCategoriesOpenWindow")).fire();
     }
 
     private void settle()
@@ -328,6 +344,6 @@ class BudgetCategoriesPanelTest
         }
     }
 
-    private TextField field(String id) { return (TextField) panel.root().lookup("#" + id); }
+    private TextField field(String id) { return (TextField) panel.maintenanceView().lookup("#" + id); }
     private TextField search() { return field("budgetCategoriesSearch"); }
 }

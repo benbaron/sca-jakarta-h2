@@ -46,6 +46,7 @@ import java.util.Objects;
 /** Stable-ID Fund administration workspace with protected delete/deactivate behavior. */
 public class FundsPanel implements AppPanel
 {
+    private final FlowPane actions = new FlowPane(8, 6);
     @Override public void openRepairRecord(long id) { reload(id); }
 
     private static final String STATE_PREFIX = "funds.";
@@ -130,7 +131,8 @@ public class FundsPanel implements AppPanel
         Button transfers = new Button("Fund Transfers");
         transfers.setId("fundsTransfers");
         transfers.setOnAction(event -> DrillThroughCoordinator.openPanelWithContext(AppPanelId.FUND_TRANSFERS, ""));
-        FlowPane actions = new FlowPane(8, 6, add, save, deleteUnused, refresh, showAll, transfers, returnAction.button());
+        actions.setId("fundsActions");
+        actions.getChildren().setAll(add, save, deleteUnused, refresh, showAll, transfers, returnAction.button());
         references.setId("fundDeletionReferences");
         references.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(references.getItems()));
         references.managedProperty().bind(references.visibleProperty());
@@ -140,6 +142,7 @@ public class FundsPanel implements AppPanel
         });
         root.setTop(new VBox(6, title, actions, listFeedback.summary(), status,
                 new FlowPane(8, 4, retireRemedy, references), importPrefill.notice()));
+        ResizablePanelHeader.keepCompact(root);
 
         configureTable();
         Node editor = buildEditor();
@@ -164,6 +167,8 @@ public class FundsPanel implements AppPanel
 
         installDirtyListeners();
     }
+
+    FlowPane setupFileActions() { return actions; }
 
     private void configureTable()
     {

@@ -326,7 +326,10 @@ class CompanySetupWizardTest
                             var importButton = (Button) destination.lookup("#setupImportJson");
                             assertEquals("Import SCLX…", importButton.getText());
                             assertEquals("Export SCLX…", ((Button) destination.lookup("#setupExportJson")).getText());
-                            assertEquals(destinations.get(index) != AppPanelId.BANKING, hasResizableHeader(importButton));
+                            var section = destinations.get(index);
+                            assertEquals(section != AppPanelId.BANKING && section != AppPanelId.FUNDS,
+                                    hasResizableHeader(importButton));
+                            if (section == AppPanelId.FUNDS) assertSame(destination.lookup("#fundsActions"), importButton.getParent());
                         }
                         var returnButton = (Button) destination.lookup("#returnToWizard");
                         assertTrue(returnButton.isVisible());

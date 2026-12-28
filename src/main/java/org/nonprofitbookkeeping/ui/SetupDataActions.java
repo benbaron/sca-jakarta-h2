@@ -87,7 +87,9 @@ final class SetupDataActions
         existingRecords.setId("setupImportOpenExisting");
         existingRecords.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(existingRecords.getItems()));
         existingRecords.managedProperty().bind(existingRecords.visibleProperty());
-        actions.getChildren().addAll(read, write, commit, dismiss, chooseAnother, existingRecords, keepExisting);
+        FlowPane fileActions = panel instanceof FundsPanel funds ? funds.setupFileActions() : actions;
+        fileActions.getChildren().addAll(read, write);
+        actions.getChildren().addAll(commit, dismiss, chooseAnother, existingRecords, keepExisting);
         var editing = workspace.centerProperty().isEqualTo(panel.root());
         var reviewing = workspace.centerProperty().isEqualTo(reviewPane);
         read.visibleProperty().bind(editing);
@@ -100,6 +102,14 @@ final class SetupDataActions
         workspace.centerProperty().addListener((observable, previous, current) -> updateCommitVisibility());
         UiPermissionGate.gate(read, ApplicationPermission.BOOKKEEPING_WRITE, "Review a setup import");
         UiPermissionGate.gate(write, ApplicationPermission.EXPORT, "Export setup SCLX");
+        if (fileActions != actions)
+        {
+            root.disabledProperty().addListener((observable, previous, disabled) ->
+            {
+                read.setDisable(disabled);
+                write.setDisable(disabled);
+            });
+        }
         UiPermissionGate.gate(commit, ApplicationPermission.BOOKKEEPING_WRITE, "Import setup records");
         read.setOnAction(event -> {
             if (source == null) chooseImport();

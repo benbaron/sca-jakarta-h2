@@ -4,6 +4,7 @@ import org.nonprofitbookkeeping.service.ApplicationPermission;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Alert;
@@ -28,6 +29,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.stage.FileChooser;
+import javafx.stage.Window;
 import org.nonprofitbookkeeping.model.AccountType;
 import org.nonprofitbookkeeping.model.NormalBalance;
 import org.nonprofitbookkeeping.interchange.InterchangeValidationMessage;
@@ -65,6 +67,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -127,10 +130,11 @@ public class ImportPreviewPanel implements AppPanel
 	private final Button commitAccepted =
 		new Button("Save Accepted COA Rows");
 	private ExchequerImportReviewPane exchequerReview;
-    private static final int RESULTS_PAGE = 2;
-    private static final int MESSAGES_PAGE = 3;
-    private static final int APPROVALS_PAGE = 4;
-    private final WorkPaneTabs importPages = new WorkPaneTabs("importWorkspacePages");
+    private DetachedMaintenanceWindow filesWindow;
+    private DetachedMaintenanceWindow bankWindow;
+    private DetachedMaintenanceWindow resultsWindow;
+    private DetachedMaintenanceWindow messagesWindow;
+    private DetachedMaintenanceWindow approvalsWindow;
     private Node standardImportControls;
     private Node standardImportWorkspace;
     private java.util.function.Consumer<RunCommandResult> exchequerResultListener = ignored -> { };
@@ -422,19 +426,23 @@ public class ImportPreviewPanel implements AppPanel
         });
         reviewSclxApprovals.setId("reviewSclxApprovals");
         reviewSclxApprovals.setOnAction(event -> {
-            importPages.getSelectionModel().select(APPROVALS_PAGE);
+            approvalsWindow.showWhenMounted();
             firstPendingApproval().ifPresent(ErrorAction::focus);
         });
         reviewBankApproval.setId("reviewBankApproval");
         reviewBankApproval.setOnAction(event -> {
-            importPages.getSelectionModel().select(APPROVALS_PAGE);
+            approvalsWindow.showWhenMounted();
             ErrorAction.focus(confirmBankIdentity);
         });
         reviewBankTarget.setId("reviewBankImportTarget");
         reviewBankTarget.setOnAction(event -> {
             long id = lastNormalizedBankCsvReview != null ? lastNormalizedBankCsvReview.bankAccountId()
                     : lastBankReview == null ? -1 : lastBankReview.bankAccountId();
-            if (id > 0) DrillThroughCoordinator.openPanelWithContext(AppPanelId.BANKING, "banking:review-account=" + id);
+            if (id > 0)
+            {
+                onPanelClosed();
+                DrillThroughCoordinator.openPanelWithContext(AppPanelId.BANKING, "banking:review-account=" + id);
+            }
         });
         repreviewBankSource.setId("previewSameBankSource");
         repreviewBankSource.setOnAction(event -> {
@@ -446,12 +454,8 @@ public class ImportPreviewPanel implements AppPanel
         {
             Wizard.show(action, false);
         }
-        Button viewMessages = new Button("View messages");
-        viewMessages.setId("importViewMessages");
-        viewMessages.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(warnings.getItems()));
-        viewMessages.setOnAction(event -> importPages.getSelectionModel().select(MESSAGES_PAGE));
         VBox controls = new VBox(6, title, status,
-                new FlowPane(8, 4, viewMessages, resolveMapping, reviewSclxApprovals, reviewBankApproval,
+                new FlowPane(8, 4, resolveMapping, reviewSclxApprovals, reviewBankApproval,
                         reviewBankTarget, repreviewBankSource, sourceFileRepair, csvProfileRepair,
                         operationProgress, operationStage, cancelOperation));
         controls.setPadding(new Insets(6));
@@ -524,22 +528,80 @@ public class ImportPreviewPanel implements AppPanel
                         applySclxMappings, commitSclx, commitAccepted, confirmBankIdentity, commitBankReview));
         approvals.setPadding(new Insets(8));
 
-        importPages.addPane("Choose File", files)
-                .addPane("Bank Statements", bank)
-                .addPane("Results", previewTabs)
-                .addPane("Messages", messages)
-                .addPane("Approvals and Import", approvals);
-        SplitPane center = ResizablePanelHeader.split(controls, importPages, "import-workspace-pages", 0.22);
+        filesWindow = importWindow("Choose File", "importFilesWindow", PanelViewport.section(files), Map.of());
+        bankWindow = importWindow("Bank Statements", "importBankWindow", PanelViewport.section(bank), Map.of());
+        resultsWindow = importWindow("Results", "importResultsWindow", previewTabs, Map.of(AppCommand.SAVE_ACTIVE, this::saveFromWindow));
+        messagesWindow = importWindow("Messages", "importMessagesWindow", messages, Map.of());
+        approvalsWindow = importWindow("Approvals and Import", "importApprovalsWindow", PanelViewport.section(approvals),
+                Map.of(AppCommand.SAVE_ACTIVE, this::saveFromWindow));
+        var windows = new FlowPane(8, 6,
+                filesWindow.launcherButton("Choose File", "importOpenFiles"),
+                bankWindow.launcherButton("Bank Statements", "importOpenBank"),
+                resultsWindow.launcherButton("Results", "importOpenResults"),
+                messagesWindow.launcherButton("Messages", "importOpenMessages"),
+                approvalsWindow.launcherButton("Approvals and Import", "importOpenApprovals"));
+        windows.setPadding(new Insets(6));
+        SplitPane center = ResizablePanelHeader.split(controls, PanelViewport.section(windows), "import-workspace-pages", 0.22);
         center.setId("importPreviewWorkspaceSplit");
         center.getItems().get(0).setId("importPreviewControlsScroll");
         standardImportWorkspace = center;
         root.setCenter(center);
     }
 
+    private DetachedMaintenanceWindow importWindow(String title, String id, Node content, Map<AppCommand, Runnable> commands)
+    {
+        var view = new BorderPane(content);
+        view.setId(id);
+        view.setPadding(new Insets(8));
+        var feedback = new Label();
+        feedback.setWrapText(true);
+        feedback.textProperty().bind(status.textProperty());
+        status.getPseudoClassStates().addListener((javafx.collections.SetChangeListener<javafx.css.PseudoClass>) change ->
+                ErrorAction.mark(feedback, status.getPseudoClassStates().contains(WorkspaceTextContrastEnforcer.ERROR_TEXT)));
+        view.setBottom(feedback);
+        return new DetachedMaintenanceWindow(root, view, title, AppPanelId.IMPORT_PREVIEW, commands);
+    }
+
+    private void saveFromWindow()
+    {
+        if (UiPermissionGate.allows(ApplicationPermission.BOOKKEEPING_WRITE)) executeCommand(AppCommand.SAVE_ACTIVE);
+    }
+
+    private List<DetachedMaintenanceWindow> importWindows()
+    {
+        return List.of(filesWindow, bankWindow, resultsWindow, messagesWindow, approvalsWindow);
+    }
+
+    List<Parent> workflowViews()
+    {
+        return importWindows().stream().map(DetachedMaintenanceWindow::view).toList();
+    }
+
+    private Window dialogOwner()
+    {
+        for (Parent view : workflowViews())
+        {
+            var scene = view.getScene();
+            if (scene != null && scene.getWindow() != null && scene.getWindow().isFocused()) return scene.getWindow();
+        }
+        return root.getScene() == null ? null : root.getScene().getWindow();
+    }
+
+    private void ownDialog(Alert dialog)
+    {
+        Window owner = dialogOwner();
+        if (owner != null) dialog.initOwner(owner);
+    }
+
+    @Override public void onPanelClosed()
+    {
+        importWindows().forEach(DetachedMaintenanceWindow::close);
+    }
+
     private void showResults(int index)
     {
         previewTabs.getSelectionModel().select(index);
-        importPages.getSelectionModel().select(RESULTS_PAGE);
+        resultsWindow.showWhenMounted();
     }
 
 
@@ -714,6 +776,7 @@ public class ImportPreviewPanel implements AppPanel
         {
             Alert discard = new Alert(Alert.AlertType.CONFIRMATION,
                     "Discard the current Exchequer import review and choose another file?", ButtonType.OK, ButtonType.CANCEL);
+            ownDialog(discard);
             if (discard.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK)
             {
                 return;
@@ -722,7 +785,7 @@ public class ImportPreviewPanel implements AppPanel
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Import Exchequer Ledger CSV");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Exchequer CSV", "*.csv"));
-        File file = fileSelection.apply(chooser, root.getScene() == null ? null : root.getScene().getWindow());
+        File file = fileSelection.apply(chooser, dialogOwner());
         if (file == null)
         {
             return;
@@ -744,6 +807,7 @@ public class ImportPreviewPanel implements AppPanel
 
     private void showExchequerReview()
     {
+        onPanelClosed();
         if (!(root.getCenter() instanceof ExchequerImportReviewPane))
         {
             // Preserve the actual production composition, including the shared header divider.
@@ -903,6 +967,7 @@ public class ImportPreviewPanel implements AppPanel
         status.setText((returnReconciliationSessionId == null ? "Banking" : "Reconciliation session " + returnReconciliationSessionId)
                 + " selected configured account " + target.getName() +
 			". Preview OFX/QFX, mapped CSV, or normalized CSV; QIF is not a governed production import format.");
+		bankWindow.showWhenMounted();
 		
 	}
 	
@@ -1495,6 +1560,7 @@ public class ImportPreviewPanel implements AppPanel
 		confirmation.setTitle("Confirm Atomic COA CSV Commit");
 		confirmation.setHeaderText("Commit the exact previewed accepted rows");
 		
+		ownDialog(confirmation);
 		if (confirmation.showAndWait().orElse(ButtonType.CANCEL) !=
 			ButtonType.OK)
 		{
@@ -2101,6 +2167,7 @@ public class ImportPreviewPanel implements AppPanel
 		confirmation.setTitle("Confirm Atomic SCLX Import");
 		confirmation.setHeaderText("Import the exact previewed SCLX file");
 		
+		ownDialog(confirmation);
 		if (confirmation.showAndWait().orElse(ButtonType.CANCEL) !=
 			ButtonType.OK)
 		{
@@ -2541,6 +2608,7 @@ public class ImportPreviewPanel implements AppPanel
 		confirmation.setTitle("Confirm Atomic Bank Review Import");
 		confirmation.setHeaderText("Commit the exact previewed bank statement");
 		
+		ownDialog(confirmation);
 		if (confirmation.showAndWait().orElse(ButtonType.CANCEL) !=
 			ButtonType.OK)
 		{
@@ -2609,6 +2677,7 @@ public class ImportPreviewPanel implements AppPanel
 		confirmation
 			.setHeaderText("Commit the exact previewed normalized bank CSV");
 		
+		ownDialog(confirmation);
 		if (confirmation.showAndWait().orElse(ButtonType.CANCEL) !=
 			ButtonType.OK)
 		{
@@ -2683,6 +2752,7 @@ public class ImportPreviewPanel implements AppPanel
 	private void returnToReconciliationAfterBankCommit()
 	{
 		Long sessionId = returnReconciliationSessionId;
+		if (sessionId != null || reconciliationImportBankAccountId != null) onPanelClosed();
 		
         if (sessionId == null)
         {
@@ -2744,7 +2814,7 @@ public class ImportPreviewPanel implements AppPanel
 		FileChooser chooser = new FileChooser();
 		chooser.setTitle(title);
 		chooser.getExtensionFilters().add(filter);
-		File selected = fileSelection.apply(chooser, root.getScene().getWindow());
+		File selected = fileSelection.apply(chooser, dialogOwner());
 		
 		if (selected == null)
 		{
