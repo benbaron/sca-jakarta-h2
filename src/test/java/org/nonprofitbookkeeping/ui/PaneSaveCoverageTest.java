@@ -169,7 +169,7 @@ class PaneSaveCoverageTest
         {
             AtomicInteger notifications = new AtomicInteger();
             panel.setCommandCapabilitiesChangedListener(notifications::incrementAndGet);
-            TabPane results = (TabPane) FxTestSupport.findById(panel.root(), "importPreviewResultTabs");
+            TabPane results = (TabPane) FxTestSupport.findImportControl(panel, "importPreviewResultTabs");
             results.getSelectionModel().select(1);
             assertFalse(panel.supportsCommand(AppCommand.SAVE_ACTIVE), "An SCLX tab must not save the previous COA preview.");
             assertFalse(panel.executeCommand(AppCommand.SAVE_ACTIVE).handled());
@@ -178,7 +178,7 @@ class PaneSaveCoverageTest
             assertTrue(panel.supportsCommand(AppCommand.SAVE_ACTIVE));
             // Close only the newly opened confirmation, exercising the existing cancellation boundary.
             javafx.application.Platform.runLater(() -> Window.getWindows().stream()
-                    .filter(Window::isShowing).filter(value -> value != stage).toList()
+                    .filter(Window::isShowing).filter(value -> value.getScene().getRoot() instanceof javafx.scene.control.DialogPane).toList()
                     .forEach(value -> ((Stage) value).close()));
             assertTrue(panel.executeCommand(AppCommand.SAVE_ACTIVE).handled());
             assertTrue(panel.commandResultMessage(AppCommand.SAVE_ACTIVE).contains("cancelled"));
@@ -186,7 +186,7 @@ class PaneSaveCoverageTest
             assertEquals(0, UiServiceRegistry.accountLookup().listActivePostingAccounts().stream()
                     .filter(account -> "9910".equals(account.getCode())).count());
             javafx.application.Platform.runLater(() -> Window.getWindows().stream()
-                    .filter(Window::isShowing).filter(value -> value != stage).toList()
+                    .filter(Window::isShowing).filter(value -> value.getScene().getRoot() instanceof javafx.scene.control.DialogPane).toList()
                     .forEach(value ->
                     {
                         DialogPane dialog = (DialogPane) value.getScene().getRoot();
@@ -219,10 +219,10 @@ class PaneSaveCoverageTest
             stage.getScene().setRoot((javafx.scene.Parent) imported.root());
             imported.root().applyCss();
             imported.applySclxPreview(source, preview);
-            ((CheckBox) FxTestSupport.findById(imported.root(), "confirmExistingCompanySclxImport")).setSelected(true);
-            ((CheckBox) FxTestSupport.findById(imported.root(), "confirmSclxMappings")).setSelected(true);
+            ((CheckBox) FxTestSupport.findImportControl(imported, "confirmExistingCompanySclxImport")).setSelected(true);
+            ((CheckBox) FxTestSupport.findImportControl(imported, "confirmSclxMappings")).setSelected(true);
             assertTrue(imported.supportsCommand(AppCommand.SAVE_ACTIVE));
-            var counts = (ListView<?>) FxTestSupport.findById(imported.root(), "sclxPreviewCounts");
+            var counts = (ListView<?>) FxTestSupport.findImportControl(imported, "sclxPreviewCounts");
             assertTrue(counts.getItems().stream().anyMatch(value -> value.toString().contains("nmrPolicyVersions")));
             var session = MainWindow.sharedSessionState();
             var admin = session.authenticatedUser().orElseThrow();
@@ -230,17 +230,17 @@ class PaneSaveCoverageTest
                     admin.companyCode(), java.util.Set.of(ReservedSecurityRole.ACCOUNTANT), admin.authenticatedAt(), admin.lastActivityAt());
             session.setAuthenticatedUser(accountant);
             assertFalse(imported.supportsCommand(AppCommand.SAVE_ACTIVE));
-            assertTrue(((Button) FxTestSupport.findById(imported.root(), "commitPreviewedSclxButton")).getTooltip().getText().contains("Company Administration"));
+            assertTrue(((Button) FxTestSupport.findImportControl(imported, "commitPreviewedSclxButton")).getTooltip().getText().contains("Company Administration"));
             session.setAuthenticatedUser(new AuthenticatedUserSession(admin.userId(), admin.username(), admin.displayName(),
                     admin.companyCode(), java.util.Set.of(ReservedSecurityRole.VIEWER), admin.authenticatedAt(), admin.lastActivityAt()));
             assertFalse(imported.supportsCommand(AppCommand.SAVE_ACTIVE));
             session.setAuthenticatedUser(accountant);
             assertFalse(imported.supportsCommand(AppCommand.SAVE_ACTIVE));
-            assertTrue(((Button) FxTestSupport.findById(imported.root(), "commitPreviewedSclxButton")).getTooltip().getText().contains("Company Administration"));
+            assertTrue(((Button) FxTestSupport.findImportControl(imported, "commitPreviewedSclxButton")).getTooltip().getText().contains("Company Administration"));
             session.setAuthenticatedUser(admin);
             assertTrue(imported.supportsCommand(AppCommand.SAVE_ACTIVE));
             javafx.application.Platform.runLater(() -> Window.getWindows().stream()
-                    .filter(Window::isShowing).filter(value -> value != stage).toList()
+                    .filter(Window::isShowing).filter(value -> value.getScene().getRoot() instanceof javafx.scene.control.DialogPane).toList()
                     .forEach(value -> ((Button) ((DialogPane) value.getScene().getRoot()).lookupButton(ButtonType.OK)).fire()));
             assertTrue(imported.executeCommand(AppCommand.SAVE_ACTIVE).handled());
             return imported;
@@ -286,7 +286,7 @@ class PaneSaveCoverageTest
             session.setAuthenticatedUser(accountant);
             assertTrue(imported.supportsCommand(AppCommand.SAVE_ACTIVE));
             javafx.application.Platform.runLater(() -> Window.getWindows().stream()
-                    .filter(Window::isShowing).filter(value -> value != stage).toList()
+                    .filter(Window::isShowing).filter(value -> value.getScene().getRoot() instanceof javafx.scene.control.DialogPane).toList()
                     .forEach(value -> ((Button) ((DialogPane) value.getScene().getRoot()).lookupButton(ButtonType.OK)).fire()));
             assertTrue(imported.executeCommand(AppCommand.SAVE_ACTIVE).handled());
             return imported;
@@ -304,7 +304,7 @@ class PaneSaveCoverageTest
     }
 
     @Test
-    void inventoryAndReadOnlyViewsNeverAdvertiseAnInactiveSave()
+    void inventoryAndReadOnlyViewsNeverAdvertiseAnInactiveSave() throws Exception
     {
         FxTestSupport.onFx(() ->
         {
@@ -313,7 +313,12 @@ class PaneSaveCoverageTest
             assertTrue(saveButton().getTooltip().getText().contains("Open New Item"));
             window.executeCommand(AppCommand.NEW_ACTIVE);
             assertFalse(saveMenu().isDisable());
-            ((Button) window.panelHost().activeRoot().lookup("#inventoryItemCancelButton")).fire();
+            return null;
+        });
+        await(() -> FxTestSupport.findOwnedControl(stage, "inventoryItemCancelButton") != null);
+        FxTestSupport.onFx(() ->
+        {
+            ((Button) FxTestSupport.findOwnedControl(stage, "inventoryItemCancelButton")).fire();
             assertTrue(saveMenu().isDisable());
             window.openPanel(AppPanelId.HELP);
             assertTrue(saveMenu().isDisable());
@@ -351,7 +356,7 @@ class PaneSaveCoverageTest
             window.applyCss();
             return null;
         });
-        await(() -> !window.lookup("#bankingWorkspaceAccount").isDisabled());
+        await(() -> FxTestSupport.findOwnedControl(stage, "bankingWorkspaceAccount") instanceof ComboBox<?> account && !account.isDisabled());
         FxTestSupport.onFx(() ->
         {
             javafx.application.Platform.runLater(() ->
@@ -384,7 +389,7 @@ class PaneSaveCoverageTest
                     }
                 }
             });
-            ((Button)window.lookup("#bankingWorkspaceChecks")).fire();
+            ((Button) FxTestSupport.findOwnedControl(stage, "bankingWorkspaceChecks")).fire();
             return null;
         });
         await(() -> UiServiceRegistry.checkExceptions().report(null, java.time.LocalDate.of(2026, 12, 31), null)

@@ -6,7 +6,6 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
-import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -15,7 +14,6 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Separator;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -46,6 +44,7 @@ import org.nonprofitbookkeeping.model.AccountClassification;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 
@@ -54,7 +53,8 @@ public class AssetsRegisterPanel implements AppPanel
 {
     private void offerConfigurationRepair(Throwable failure)
     {
-        ErrorAction.mark(status, true);
+        markStatus(true);
+        if (failure instanceof org.nonprofitbookkeeping.service.ConfigurationFailure) editorWindow.showWhenMounted();
         ErrorAction.configuration(chooseConfiguration, openConfiguration, failure, field -> switch (field)
         {
             case "Asset account" -> assetAccount;
@@ -65,7 +65,8 @@ public class AssetsRegisterPanel implements AppPanel
         });
     }
 
-    private final SplitWorkspace assetViews;
+    private final DetachedMaintenanceWindow editorWindow;
+    private final DetachedMaintenanceWindow historyWindow;
     private final BorderPane root = new BorderPane();
     private final TableView<FixedAssetView> table = new TableView<>();
     private final TableView<FixedAssetLifecycleEventView> lifecycleTable = new TableView<>();
@@ -88,6 +89,8 @@ public class AssetsRegisterPanel implements AppPanel
     private final ErrorAction chooseConfiguration = new ErrorAction("fixedAssetChooseConfiguration");
     private final ErrorAction openConfiguration = new ErrorAction("fixedAssetOpenConfiguration");
     private final Label status = new Label();
+    private final Label editorStatus = new Label();
+    private final Label historyStatus = new Label();
     private final BooleanProperty busy = new SimpleBooleanProperty(false);
     private final CompanyUiFormat companyFormat = CompanyUiFormat.activeCompany();
     private final ComboBox<AssetAcquisitionSource> acquisitionSource = new ComboBox<>();
@@ -117,9 +120,14 @@ public class AssetsRegisterPanel implements AppPanel
         status.textProperty().addListener((observable, previous, current) -> {
             chooseConfiguration.clear();
             openConfiguration.clear();
-            ErrorAction.mark(status, false);
+            markStatus(false);
         });
         status.setWrapText(true);
+        for (Label windowStatus : List.of(editorStatus, historyStatus))
+        {
+            windowStatus.setWrapText(true);
+            windowStatus.textProperty().bind(status.textProperty());
+        }
         name.setId("assetName"); assetAccount.setId("assetAccount");
         accumulatedDepreciationAccount.setId("assetAccumulatedAccount");
         depreciationExpenseAccount.setId("assetExpenseAccount"); fund.setId("assetFund");
@@ -186,9 +194,8 @@ public class AssetsRegisterPanel implements AppPanel
         UiPermissionGate.gate(unlinkAcquisition, ApplicationPermission.BOOKKEEPING_WRITE, "Remove acquisition link");
         drillAcquisition.setId("assetAcquisitionJournal");
         drillAcquisition.setOnAction(event -> openAcquisition());
-        FlowPane actions = new FlowPane(
-                8, 6, refresh, newAsset, save, deactivateAsset, reactivateAsset,
-                lifecycle, reverse, drill, unlinkAcquisition, drillAcquisition);
+        FlowPane actions = new FlowPane(8, 6, newAsset, save, deactivateAsset, reactivateAsset,
+                unlinkAcquisition, drillAcquisition);
 
         ScrollPane actionScroll = new ScrollPane(actions);
         actionScroll.setId("assetRegisterActionsScroll");
@@ -197,7 +204,6 @@ public class AssetsRegisterPanel implements AppPanel
         actionScroll.setMaxHeight(104);
         actionScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         actionScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        root.setTop(new VBox(6, title, actionScroll, status, new javafx.scene.layout.FlowPane(8, 4, chooseConfiguration, openConfiguration), new Separator()));
         configureTable();
         configureLifecycleTable();
         configureChoices();
@@ -209,8 +215,15 @@ public class AssetsRegisterPanel implements AppPanel
         VBox.setVgrow(table, Priority.ALWAYS);
         var lifecycleActions = RowActions.install(lifecycleTable, event -> RowActions.journal(
                 event.reversalTransactionId() == null ? event.transactionId() : event.reversalTransactionId()));
-        VBox lifecycleRegion = new VBox(6,
-                new FlowPane(8, 6, new Label("Lifecycle History"), lifecycleActions), lifecycleTable);
+        Label historyAsset = new Label();
+        historyAsset.setWrapText(true);
+        var selected = table.getSelectionModel().selectedItemProperty();
+        historyAsset.textProperty().bind(javafx.beans.binding.Bindings.createStringBinding(
+                () -> selected.get() == null ? "Select an asset in Asset Register." : selected.get().name(), selected));
+        VBox lifecycleRegion = new VBox(6, historyAsset,
+                new FlowPane(8, 6, lifecycle, reverse, drill, lifecycleActions), historyStatus, lifecycleTable);
+        lifecycleRegion.setId("assetLifecycleWindow");
+        lifecycleRegion.setPadding(new Insets(8));
         lifecycleRegion.setMinHeight(0.0);
         VBox.setVgrow(lifecycleTable, Priority.ALWAYS);
         ScrollPane editorScroll = new ScrollPane(buildForm());
@@ -218,15 +231,21 @@ public class AssetsRegisterPanel implements AppPanel
         editorScroll.setFitToWidth(true);
         editorScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         editorScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        SplitPane split = new SplitPane();
-        assetViews = new SplitWorkspace("assetRegisterWorkPanes", split, tableRegion)
-                .addContext("Asset editor", editorScroll)
-                .addContext("Lifecycle History", lifecycleRegion);
+        var editorView = new BorderPane(editorScroll);
+        editorView.setId("assetEditorWindow");
+        editorView.setPadding(new Insets(8));
+        editorView.setTop(new VBox(6, actionScroll, editorStatus, new FlowPane(8, 4, chooseConfiguration, openConfiguration)));
+        ResizablePanelHeader.keepCompact(editorView);
+        editorWindow = new DetachedMaintenanceWindow(root, editorView, "Asset Editor", AppPanelId.ASSETS_REGISTER, newAsset, save);
+        historyWindow = new DetachedMaintenanceWindow(root, lifecycleRegion, "Lifecycle History", AppPanelId.ASSETS_REGISTER,
+                Map.of());
+        var launcherActions = new FlowPane(8, 6,
+                editorWindow.launcherButton("Open Asset Editor", "assetOpenEditor"),
+                historyWindow.launcherButton("Open Lifecycle History", "assetOpenLifecycle"), refresh);
+        SplitPane split = ResizablePanelHeader.split(new VBox(6, title, launcherActions, status), tableRegion,
+                "asset-register", 0.28);
         split.setId("assetRegisterWorkspaceSplit");
-        split.setOrientation(Orientation.VERTICAL);
-        split.setMinSize(0, 0);
-        CompanySplitPaneStateBinder.bind(split, "asset-register-workspace-v2", 0.5);
-        root.setCenter(assetViews);
+        root.setCenter(split);
         companyFormat.install(acquisitionDate);
         clearForm();
         reload();
@@ -503,7 +522,7 @@ public class AssetsRegisterPanel implements AppPanel
             return;
         }
         selectedAssetId = id;
-        assetViews.select(0);
+        editorWindow.showWhenMounted();
         reload();
     }
 
@@ -604,10 +623,7 @@ public class AssetsRegisterPanel implements AppPanel
                         confirmation.setTitle("Save Asset Acquisition");
                         confirmation.setHeaderText(preview.command().source().label() + ": " + command.name());
                         confirmation.setContentText(acquisitionPreviewText(preview));
-                        if (root.getScene() != null && root.getScene().getWindow() != null)
-                        {
-                            confirmation.initOwner(root.getScene().getWindow());
-                        }
+                        ownDialog(confirmation, editorWindow);
                         CompanyDialogUiCompliance.install(confirmation.getDialogPane(), AppPanelId.ASSETS_REGISTER);
                         if (confirmation.showAndWait().filter(ButtonType.OK::equals).isEmpty())
                         {
@@ -1230,6 +1246,27 @@ public class AssetsRegisterPanel implements AppPanel
 
     @Override public String title() { return "Asset Register"; }
     @Override public Node root() { return root; }
+    javafx.scene.Parent editorView() { return editorWindow.view(); }
+    javafx.scene.Parent historyView() { return historyWindow.view(); }
+
+    @Override public void onPanelClosed()
+    {
+        editorWindow.close();
+        historyWindow.close();
+    }
+
+    private void markStatus(boolean error)
+    {
+        ErrorAction.mark(status, error);
+        ErrorAction.mark(editorStatus, error);
+        ErrorAction.mark(historyStatus, error);
+    }
+
+    private void ownDialog(javafx.scene.control.Dialog<?> dialog, DetachedMaintenanceWindow window)
+    {
+        var scene = window.view().getScene() == null ? root.getScene() : window.view().getScene();
+        if (scene != null) dialog.initOwner(scene.getWindow());
+    }
     @Override
     public java.util.Optional<ApplicationPermission> requiredPermission(AppCommand command)
     {
@@ -1253,10 +1290,10 @@ public class AssetsRegisterPanel implements AppPanel
             status.setText("Asset operation is in progress; draft retained.");
             return;
         }
+        editorWindow.showWhenMounted();
         if (!dirtyState.isDirty() || confirmDiscard())
         {
             clearForm();
-            assetViews.select(0);
         }
         else
         {

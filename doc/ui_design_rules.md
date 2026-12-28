@@ -51,6 +51,22 @@ in two center sections. Report Library keeps its list and parameters in the
 workspace. **Preview Report** opens a separate top-level window that closes
 when its original workspace closes or changes company or database.
 
+Accounts and Editor, Payees and Counterparties, and Merchants and Editor
+open in owned, resizable windows. Each keeps a draggable divider between the
+record list and its editor. Chart selection and chart-level commands remain
+in Chart of Accounts. Closing a maintenance window retains its draft for
+reopening from the workspace. The contextual Return action closes the
+maintenance window and returns to the originating workspace. A promoted view
+uses the center of its own window. Related views share the owning panel's
+selected record and draft. Keep the owner in the main workspace when the user
+needs its filters or records to set the scope for a secondary window.
+
+Banking uses one window with Accounts, Bank Journal, and Reconcile tabs and a
+shared bank account selector. Import opens Choose File, Bank Statements,
+Results, Messages, and Approvals and Import independently from the Import
+workspace. In Funds, put the SCLX file actions with the Fund commands and keep
+one divider between the fund list and editor.
+
 For paired record, editor and history work areas, place the context tab strip
 above the divider. Changing context keeps the shared area, selection and draft.
 Errors use red text and warnings use a contrasting yellow shade on the current

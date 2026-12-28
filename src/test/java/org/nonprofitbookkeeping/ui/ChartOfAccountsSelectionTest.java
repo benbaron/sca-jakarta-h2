@@ -5,7 +5,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
-import javafx.scene.layout.Pane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,6 +62,38 @@ class ChartOfAccountsSelectionTest
                 return null;
             });
         }
+    }
+
+    @Test
+    void reopeningAccountsWindowKeepsTheSameDraftAndChartSelection() throws Exception
+    {
+        Actions actions = new Actions();
+        ChartOfAccountsPanel panel = open(actions, new AtomicBoolean(true));
+        await(() -> !selector(panel).isDisabled());
+        FxTestSupport.onFx(() ->
+        {
+            var button = (Button) panel.root().lookup("#openChartAccountsWindow");
+            var view = panel.accountsView();
+            var first = (Stage) view.getScene().getWindow();
+            assertSame(stage, first.getOwner());
+            assertTrue(first.isResizable());
+            assertNull(panel.root().lookup("#chartOfAccountsWorkspaceSplit"));
+            button.fire();
+            assertSame(first, view.getScene().getWindow(), "Opening again brings the existing window forward");
+            table(panel).getSelectionModel().select(actions.oldAccount);
+            var name = (javafx.scene.control.TextField) view.lookup("#chartOfAccountsName");
+            name.setText("Retained account draft");
+            first.close();
+            assertTrue(panel.hasUnsavedChanges());
+            button.fire();
+            assertTrue(view.getScene().getWindow().isShowing());
+            assertEquals("Retained account draft", name.getText());
+            assertSame(actions.oldAccount, table(panel).getSelectionModel().getSelectedItem());
+            assertEquals(1L, selector(panel).getValue().id());
+            panel.onPanelClosed();
+            assertNull(view.getScene());
+            return null;
+        });
     }
 
     @Test
@@ -138,9 +169,8 @@ class ChartOfAccountsSelectionTest
             panel.setFormStateForTests(new ChartOfAccountsPanel.FormState(current.accountId(), "1000", "unsaved",
                     current.accountType(), current.accountFunction(), current.normalBalance(), current.subtype(), "", true));
             // Change an actual field and require cancellation to preserve both the draft and selected row.
-            var field = (javafx.scene.control.TextField) ((Pane) panel.root()).lookupAll(".text-field").stream()
-                    .filter(node -> node instanceof javafx.scene.control.TextField text && text.getText().equals("unsaved"))
-                    .findFirst().orElseThrow();
+            var field = (javafx.scene.control.TextField) panel.accountsView().lookup("#chartOfAccountsName");
+            assertEquals("unsaved", field.getText());
             field.setText("keep this edit");
             panel.setDiscardConfirmationForTests(() -> false);
             selector(panel).getSelectionModel().select(1);
@@ -217,6 +247,9 @@ class ChartOfAccountsSelectionTest
             stage = new Stage();
             stage.setScene(new Scene((javafx.scene.Parent) panel.root(), 760, 650));
             stage.show();
+            ((Button) panel.root().lookup("#openChartAccountsWindow")).fire();
+            panel.accountsView().applyCss();
+            panel.accountsView().layout();
             panel.root().applyCss();
             panel.root().autosize();
             return panel;
@@ -237,7 +270,7 @@ class ChartOfAccountsSelectionTest
     @SuppressWarnings("unchecked")
     private static TableView<Account> table(ChartOfAccountsPanel panel)
     {
-        return (TableView<Account>) panel.root().lookup(".table-view");
+        return (TableView<Account>) panel.accountsView().lookup(".table-view");
     }
 
     private static void await(BooleanSupplier condition) throws Exception

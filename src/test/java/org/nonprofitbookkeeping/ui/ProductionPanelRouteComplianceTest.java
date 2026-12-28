@@ -116,8 +116,7 @@ class ProductionPanelRouteComplianceTest
                     var headerPaths = new java.util.ArrayList<String>();
                     collectHeaderPaths(root, headerPaths);
                     System.out.println("HEADER_RESIZE_AUDIT " + panelId + " " + headerPaths);
-                    if (java.util.Set.of(AppPanelId.MERCHANTS, AppPanelId.ACTIVITIES, AppPanelId.BUDGET_CATEGORIES,
-                            AppPanelId.COUNTERPARTIES, AppPanelId.FUND_TRANSFERS, AppPanelId.OPENING_CONVERSION,
+                    if (java.util.Set.of(AppPanelId.ACTIVITIES, AppPanelId.OPENING_CONVERSION,
                             AppPanelId.IMPORT_PREVIEW, AppPanelId.ASSETS_REGISTER, AppPanelId.PERIOD_CLOSE_RUNS,
                             AppPanelId.MERCHANT_SETTLEMENT_ASSISTANT).contains(panelId))
                     {
@@ -128,6 +127,34 @@ class ProductionPanelRouteComplianceTest
                     int rows = maximumStackedTables(root);
                     assertTrue(rows <= 2, panelId + " stacks " + rows + " table or list regions");
                     verifySplitContext(panelId, root);
+                    String launcher = switch (panelId)
+                    {
+                        case CHART_OF_ACCOUNTS -> "#openChartAccountsWindow";
+                        case COUNTERPARTIES -> "#counterpartiesOpenWindow";
+                        case MERCHANTS -> "#merchantsOpenWindow";
+                        case BANKING -> "#bankingOpenWindow";
+                        case BUDGET_CATEGORIES -> "#budgetCategoriesOpenWindow";
+                        case APPROVAL_AUDIT -> "#auditOpenEvents";
+                        case FUND_TRANSFERS -> "#fundTransfersOpenWindow";
+                        default -> null;
+                    };
+                    if (launcher != null)
+                    {
+                        assertNotNull(root.lookup(launcher), panelId + " must expose its maintenance window launcher");
+                        assertTrue(tables.isEmpty(), panelId + " keeps its record table in the maintenance window");
+                    }
+                    String[] windowLaunchers = switch (panelId)
+                    {
+                        case MERCHANT_SETTLEMENT_ASSISTANT -> new String[]{"merchantSettlementOpenDraft", "merchantSettlementOpenNmr"};
+                        case RECOGNITION_ASSISTANT -> new String[]{"recognitionOpenDraft", "recognitionOpenProposals"};
+                        case ASSETS_REGISTER -> new String[]{"assetOpenEditor", "assetOpenLifecycle"};
+                        case DEPRECIATION_RUNS -> new String[]{"depreciationOpenCompleted", "depreciationOpenFailures"};
+                        case INVENTORY -> new String[]{"inventoryOpenItems", "inventoryOpenHistory"};
+                        case PROPERTY_CUSTODY -> new String[]{"propertyCustodyOpenDraft", "propertyCustodyOpenHistory"};
+                        case IMPORT_PREVIEW -> new String[]{"importOpenFiles", "importOpenBank", "importOpenResults", "importOpenMessages", "importOpenApprovals"};
+                        default -> new String[0];
+                    };
+                    for (String id : windowLaunchers) assertNotNull(root.lookup("#" + id), panelId + " launcher " + id);
                     assertTrue(window.panelHost().getSelectionModel().getSelectedItem().getContent() instanceof PanelViewport,
                             panelId + " must have a two-axis overflow viewport");
                     if (panelId == AppPanelId.REPORT_LIBRARY)
@@ -276,19 +303,8 @@ class ProductionPanelRouteComplianceTest
     {
         String[] controls = switch (id)
         {
-            case BUDGET_CATEGORIES -> new String[] {"budgetCategoriesWorkPanes", "budgetCategoriesWorkspaceSplit"};
             case BUDGET_EDITOR -> new String[] {"budgetEditorWorkPanes", "budgetEditorSplitPane"};
-            case COUNTERPARTIES -> new String[] {"counterpartiesWorkPanes", "counterpartiesWorkspaceSplit"};
-            case MERCHANTS -> new String[] {"merchantsWorkPanes", "merchantsWorkspaceSplit"};
-            case RECOGNITION_ASSISTANT -> new String[] {"recognitionWorkPanes", "recognitionWorkspaceSplit"};
-            case ASSETS_REGISTER -> new String[] {"assetRegisterWorkPanes", "assetRegisterWorkspaceSplit"};
-            case DEPRECIATION_RUNS -> new String[] {"depreciationResults", "depreciationRunsSplit"};
-            case INVENTORY -> new String[] {"inventoryWorkPanes", "inventoryMovementWorkspaceSplit"};
-            case PROPERTY_CUSTODY -> new String[] {"propertyCustodyWorkPanes", "propertyCustodyWorkspaceSplit"};
-            case APPROVAL_AUDIT -> new String[] {"auditHistoryWorkPanes", "auditHistoryTableDetailsSplit"};
-            case CHART_OF_ACCOUNTS -> new String[] {"chartOfAccountsWorkPanes", "chartOfAccountsWorkspaceSplit"};
             case FUNDS -> new String[] {"fundsWorkPanes", "fundsWorkspaceSplit"};
-            case FUND_TRANSFERS -> new String[] {"fundTransfersWorkPanes", "fundTransfersWorkspaceSplit"};
             default -> null;
         };
         if (controls == null) return;

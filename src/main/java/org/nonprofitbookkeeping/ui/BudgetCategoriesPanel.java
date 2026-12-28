@@ -36,9 +36,16 @@ import java.util.function.BooleanSupplier;
 /** Company-owned, stable-ID Budget Category maintenance. */
 public final class BudgetCategoriesPanel implements AppPanel
 {
-    @Override public void openRepairRecord(long id) { search.clear(); reload(id); }
+    @Override public void openRepairRecord(long id)
+    {
+        search.clear();
+        reload(id);
+        maintenanceWindow.showWhenMounted();
+    }
 
     private final VBox root = new VBox(8);
+    private final VBox maintenanceView = new VBox(8);
+    private final DetachedMaintenanceWindow maintenanceWindow;
     private final TableView<BudgetCategoryView> table = new TableView<>();
     private final ObservableList<BudgetCategoryView> categories = FXCollections.observableArrayList();
     private final FilteredList<BudgetCategoryView> filtered = new FilteredList<>(categories);
@@ -53,6 +60,7 @@ public final class BudgetCategoriesPanel implements AppPanel
     private final Label status = new Label("Ready.");
     private final ImportAddPrefill importPrefill = new ImportAddPrefill("budgetCategories");
     private final Label lifecycle = new Label();
+    private final Button newCategory = new Button("New Category");
     private final Button save = new Button("Save");
     private final Button refresh = new Button("Refresh");
     private final Button returnToCaller = new Button("Return to Journal");
@@ -68,15 +76,22 @@ public final class BudgetCategoriesPanel implements AppPanel
 
     public BudgetCategoriesPanel()
     {
-        this(BudgetCategoriesPanel::showDiscardConfirmation);
+        this(null);
     }
 
     BudgetCategoriesPanel(BooleanSupplier discardConfirmation)
     {
-        this.discardConfirmation = Objects.requireNonNull(discardConfirmation, "discardConfirmation");
+        this.discardConfirmation = discardConfirmation == null ? this::showDiscardConfirmation : discardConfirmation;
         root.setPadding(new Insets(8));
         root.setMinSize(0, 0);
         build();
+        maintenanceView.setId("budgetCategoriesWindow");
+        maintenanceWindow = new DetachedMaintenanceWindow(root, maintenanceView, "Budget Categories and Editor",
+                AppPanelId.BUDGET_CATEGORIES, newCategory, save);
+        var heading = new Label("Budget Categories");
+        heading.getStyleClass().add("panel-title");
+        root.getChildren().setAll(heading,
+                maintenanceWindow.launcherButton("Open Budget Categories and Editor", "budgetCategoriesOpenWindow"));
         reload(null);
         clearForm(false);
     }
@@ -86,7 +101,6 @@ public final class BudgetCategoriesPanel implements AppPanel
         Label title = new Label("Budget Categories");
         title.getStyleClass().add("panel-title");
 
-        Button newCategory = new Button("New Category");
         newCategory.setId("budgetCategoriesNew");
         newCategory.setOnAction(event -> onNew());
         save.setId("budgetCategoriesSave");
@@ -96,7 +110,7 @@ public final class BudgetCategoriesPanel implements AppPanel
         // Retain the existing control ID for automation and table/workspace compatibility.
         returnToCaller.setId("budgetCategoriesJournal");
         returnToCaller.setTooltip(new Tooltip("Return to Journal without saving or discarding category edits."));
-        returnToCaller.setOnAction(event -> DrillThroughCoordinator.openPanelWithContext(returnDestination, ""));
+        returnToCaller.setOnAction(event -> returnToCaller());
         Button showAll = new Button("Show All");
         showAll.setId("budgetCategoriesShowAll");
         showAll.setTooltip(new Tooltip("Clear search and reload every category for the selected company, including inactive categories. Unsaved editor fields are retained."));
@@ -138,10 +152,17 @@ public final class BudgetCategoriesPanel implements AppPanel
         workspace.setOrientation(Orientation.VERTICAL);
         workspace.setDividerPositions(0.58);
         workspace.setMinSize(0, 0);
-        WorkPaneTabs context = SplitWorkspace.fixed("budgetCategoriesWorkPanes", "Categories and editor", workspace);
-        VBox.setVgrow(context, Priority.ALWAYS);
-        root.getChildren().setAll(headerScroll, context);
+        maintenanceView.setPadding(new Insets(8));
+        maintenanceView.setMinSize(0, 0);
+        VBox.setVgrow(workspace, Priority.ALWAYS);
+        maintenanceView.getChildren().setAll(headerScroll, workspace);
         installDirtyListeners();
+    }
+
+    private void returnToCaller()
+    {
+        maintenanceWindow.close();
+        DrillThroughCoordinator.openPanelWithContext(returnDestination, "");
     }
 
     private void configureTable()
@@ -369,12 +390,14 @@ public final class BudgetCategoriesPanel implements AppPanel
         return discardConfirmation.getAsBoolean();
     }
 
-    private static boolean showDiscardConfirmation()
+    private boolean showDiscardConfirmation()
     {
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
         confirmation.setTitle("Discard Budget Category edits");
         confirmation.setHeaderText("Discard unsaved Budget Category changes?");
         confirmation.setContentText("Choose Cancel to remain in the current editor.");
+        var scene = maintenanceView.getScene() == null ? root.getScene() : maintenanceView.getScene();
+        if (scene != null) confirmation.initOwner(scene.getWindow());
         return confirmation.showAndWait().filter(ButtonType.OK::equals).isPresent();
     }
 
@@ -389,6 +412,8 @@ public final class BudgetCategoriesPanel implements AppPanel
 
     @Override public String title() { return "Budget Categories"; }
     @Override public Node root() { return root; }
+    VBox maintenanceView() { return maintenanceView; }
+    @Override public void onPanelClosed() { maintenanceWindow.close(); }
     @Override public java.util.Optional<ApplicationPermission> requiredPermission(AppCommand command)
     {
         return switch (command) { case NEW_ACTIVE, SAVE_ACTIVE -> java.util.Optional.of(ApplicationPermission.BOOKKEEPING_WRITE); default -> java.util.Optional.empty(); };
@@ -396,6 +421,7 @@ public final class BudgetCategoriesPanel implements AppPanel
     @Override public java.util.Set<AppCommand> commandCapabilities() { return AppPanel.capabilities(AppCommand.NEW_ACTIVE, AppCommand.SAVE_ACTIVE); }
     @Override public void onNew()
     {
+        maintenanceWindow.showWhenMounted();
         if (!dirty || confirmDiscard())
         {
             clearForm(true);
@@ -424,6 +450,7 @@ public final class BudgetCategoriesPanel implements AppPanel
     @Override
     public void onImportAddSuggestion(ImportAddSuggestion suggestion)
     {
+        maintenanceWindow.showWhenMounted();
         importPrefill.offer(suggestion, dirty, true, this::startImportDraft);
     }
 

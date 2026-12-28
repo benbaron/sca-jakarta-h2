@@ -3,6 +3,7 @@ package org.nonprofitbookkeeping.ui;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.stage.Stage;
@@ -304,13 +305,23 @@ class WorkflowPeriodDefaultsTest
 
     private static DatePicker date(AppPanel panel, String id)
     {
-        DatePicker date = (DatePicker) panel.root().lookup("#" + id);
+        Node view = panel.root();
+        if (panel instanceof AssetsRegisterPanel assets) view = assets.editorView();
+        if (panel instanceof MerchantSettlementAssistantPanel settlement) view = settlement.draftView();
+        if (panel instanceof RecognitionAssistantPanel recognition) view = recognition.draftView();
+        if (panel instanceof PropertyCustodyPanel custody) view = custody.draftView();
+        if (panel instanceof InventoryPanel inventory && id.equals("inventoryAcquisitionDate")) view = inventory.itemsView();
+        DatePicker date = (DatePicker) FxTestSupport.findById(view, id);
         assertNotNull(date, id);
         return date;
     }
 
     @SuppressWarnings("unchecked")
-    private static <T> ComboBox<T> combo(AppPanel panel, String id) { return (ComboBox<T>) panel.root().lookup("#" + id); }
+    private static <T> ComboBox<T> combo(AppPanel panel, String id)
+    {
+        Node view = panel instanceof AssetsRegisterPanel assets ? assets.editorView() : panel.root();
+        return (ComboBox<T>) FxTestSupport.findById(view, id);
+    }
 
     private void awaitReady(AssetsRegisterPanel panel) throws Exception
     {

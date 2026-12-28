@@ -54,14 +54,14 @@ class ImportPreviewPanelSclxTest
 
             panel.applySclxPreview(preview());
 
-            Label status = (Label) FxTestSupport.findById(panel.root(), "importPreviewStatus");
-            ListView<?> counts = (ListView<?>) FxTestSupport.findById(panel.root(), "sclxPreviewCounts");
-            TableView<?> entities = (TableView<?>) FxTestSupport.findById(panel.root(), "sclxPreviewEntities");
-            TableView<?> mappings = (TableView<?>) FxTestSupport.findById(panel.root(), "sclxPreviewMappings");
-            TableView<?> transactions = (TableView<?>) FxTestSupport.findById(panel.root(), "sclxPreviewTransactions");
-            Button commitCoa = (Button) FxTestSupport.findById(panel.root(), "commitAcceptedCoaRowsButton");
-            Button commitSclx = (Button) FxTestSupport.findById(panel.root(), "commitPreviewedSclxButton");
-            Button applyMappings = (Button) FxTestSupport.findById(panel.root(), "applySclxMappingsButton");
+            Label status = (Label) FxTestSupport.findImportControl(panel, "importPreviewStatus");
+            ListView<?> counts = (ListView<?>) FxTestSupport.findImportControl(panel, "sclxPreviewCounts");
+            TableView<?> entities = (TableView<?>) FxTestSupport.findImportControl(panel, "sclxPreviewEntities");
+            TableView<?> mappings = (TableView<?>) FxTestSupport.findImportControl(panel, "sclxPreviewMappings");
+            TableView<?> transactions = (TableView<?>) FxTestSupport.findImportControl(panel, "sclxPreviewTransactions");
+            Button commitCoa = (Button) FxTestSupport.findImportControl(panel, "commitAcceptedCoaRowsButton");
+            Button commitSclx = (Button) FxTestSupport.findImportControl(panel, "commitPreviewedSclxButton");
+            Button applyMappings = (Button) FxTestSupport.findImportControl(panel, "applySclxMappingsButton");
 
             assertTrue(status.getText().contains("READY TO IMPORT"));
             assertTrue(status.getText().contains("No data was changed"));
@@ -97,11 +97,11 @@ class ImportPreviewPanelSclxTest
 
             panel.applySclxPreview(mappedPreview());
 
-            Label status = (Label) FxTestSupport.findById(panel.root(), "importPreviewStatus");
-            CheckBox approval = (CheckBox) FxTestSupport.findById(panel.root(), "confirmSclxMappings");
+            Label status = (Label) FxTestSupport.findImportControl(panel, "importPreviewStatus");
+            CheckBox approval = (CheckBox) FxTestSupport.findImportControl(panel, "confirmSclxMappings");
             CheckBox existingCompany =
-                    (CheckBox) FxTestSupport.findById(panel.root(), "confirmExistingCompanySclxImport");
-            Button commit = (Button) FxTestSupport.findById(panel.root(), "commitPreviewedSclxButton");
+                    (CheckBox) FxTestSupport.findImportControl(panel, "confirmExistingCompanySclxImport");
+            Button commit = (Button) FxTestSupport.findImportControl(panel, "commitPreviewedSclxButton");
             assertTrue(status.getText().contains("APPROVE EXISTING-COMPANY IMPORT"));
             assertTrue(approval.isVisible());
             assertTrue(approval.isManaged());
@@ -125,9 +125,9 @@ class ImportPreviewPanelSclxTest
 
             panel.applySclxPreview(blocked);
 
-            Label status = (Label) FxTestSupport.findById(panel.root(), "importPreviewStatus");
-            TableView<?> messages = (TableView<?>) FxTestSupport.findById(panel.root(), "importPreviewMessages");
-            TextArea resolution = (TextArea) FxTestSupport.findById(panel.root(), "importPreviewMessageResolution");
+            Label status = (Label) FxTestSupport.findImportControl(panel, "importPreviewStatus");
+            TableView<?> messages = (TableView<?>) FxTestSupport.findImportControl(panel, "importPreviewMessages");
+            TextArea resolution = (TextArea) FxTestSupport.findImportControl(panel, "importPreviewMessageResolution");
             assertTrue(status.getText().contains("BLOCKED"));
             assertEquals(0, messages.getSelectionModel().getSelectedIndex());
             assertEquals(List.of("Preview message", "Disposition"), messages.getColumns().stream()
@@ -151,7 +151,7 @@ class ImportPreviewPanelSclxTest
 
             panel.applySclxPreview(Path.of("owner-selected.sclx"), blocked);
 
-            Button repreview = (Button) FxTestSupport.findById(panel.root(), "repreviewSameSclxButton");
+            Button repreview = (Button) FxTestSupport.findImportControl(panel, "repreviewSameSclxButton");
             assertTrue(!repreview.isDisabled());
             return null;
         });

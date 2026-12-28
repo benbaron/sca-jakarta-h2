@@ -31,15 +31,22 @@ import javafx.util.Duration;
 import java.util.Map;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.function.BooleanSupplier;
 
 /** Company-owned, stable-ID Merchant maintenance. */
 public final class MerchantsPanel implements AppPanel
 {
-    @Override public void openRepairRecord(long id) { search.clear(); reload(id); }
+    @Override
+    public void openRepairRecord(long id)
+    {
+        search.clear();
+        reload(id);
+        maintenanceWindow.showWhenMounted();
+    }
 
     private final VBox root = new VBox(8);
+    private final VBox maintenanceView = new VBox(8);
+    private final DetachedMaintenanceWindow maintenanceWindow;
     private final TableView<MerchantView> table = new TableView<>();
     private final ObservableList<MerchantView> merchants = FXCollections.observableArrayList();
     private final FilteredList<MerchantView> filtered = new FilteredList<>(merchants);
@@ -51,6 +58,7 @@ public final class MerchantsPanel implements AppPanel
     private final PanelStatus status = new PanelStatus("Ready.");
     private final ImportAddPrefill importPrefill = new ImportAddPrefill("merchants");
     private final Label lifecycle = new Label();
+    private final Button newMerchant = new Button("New Merchant");
     private final Button save = new Button("Save");
     private final Button refresh = new Button("Refresh");
     private final MaintenanceReturn returnAction = new MaintenanceReturn(AppPanelId.MERCHANTS, "merchantsJournal");
@@ -66,15 +74,23 @@ public final class MerchantsPanel implements AppPanel
 
     public MerchantsPanel()
     {
-        this(MerchantsPanel::showDiscardConfirmation);
+        this(null);
     }
 
     MerchantsPanel(BooleanSupplier discardConfirmation)
     {
-        this.discardConfirmation = Objects.requireNonNull(discardConfirmation, "discardConfirmation");
+        this.discardConfirmation = discardConfirmation == null ? this::showDiscardConfirmation : discardConfirmation;
         root.setPadding(new Insets(8));
         root.setMinSize(0, 0);
         build();
+        maintenanceWindow = new DetachedMaintenanceWindow(root, maintenanceView, "Merchants and Editor",
+                AppPanelId.MERCHANTS, newMerchant, save);
+        maintenanceView.setId("merchantsWindow");
+        var heading = new Label("Merchants");
+        heading.getStyleClass().add("panel-title");
+        root.getChildren().setAll(heading,
+                maintenanceWindow.launcherButton("Open Merchants and Editor", "merchantsOpenWindow"));
+        returnAction.button().addEventFilter(javafx.event.ActionEvent.ACTION, event -> maintenanceWindow.close());
         reload(null);
         clearForm(false);
     }
@@ -84,7 +100,6 @@ public final class MerchantsPanel implements AppPanel
         Label title = new Label("Merchants");
         title.getStyleClass().add("panel-title");
 
-        Button newMerchant = new Button("New Merchant");
         newMerchant.setId("merchantsNew");
         newMerchant.setOnAction(event -> onNew());
         save.setId("merchantsSave");
@@ -138,9 +153,10 @@ public final class MerchantsPanel implements AppPanel
         workspace.setOrientation(Orientation.VERTICAL);
         workspace.setDividerPositions(0.58);
         workspace.setMinSize(0, 0);
-        WorkPaneTabs context = SplitWorkspace.fixed("merchantsWorkPanes", "Merchants and editor", workspace);
-        VBox.setVgrow(context, Priority.ALWAYS);
-        root.getChildren().setAll(headerScroll, context);
+        maintenanceView.setPadding(new Insets(8));
+        maintenanceView.setMinSize(0, 0);
+        VBox.setVgrow(workspace, Priority.ALWAYS);
+        maintenanceView.getChildren().setAll(headerScroll, workspace);
         String company = MainWindow.sharedSessionState().multiCompany().activeCompanyCode();
         if (company == null || company.isBlank())
         {
@@ -164,7 +180,6 @@ public final class MerchantsPanel implements AppPanel
         });
         workspace.getDividers().get(0).positionProperty().addListener((obs, oldValue, value) -> layoutDelay.playFromStart());
         installDirtyListeners();
-        FullTextTooltipInstaller.install(root);
     }
 
     private void configureTable()
@@ -378,12 +393,14 @@ public final class MerchantsPanel implements AppPanel
         return discardConfirmation.getAsBoolean();
     }
 
-    private static boolean showDiscardConfirmation()
+    private boolean showDiscardConfirmation()
     {
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
         confirmation.setTitle("Discard Merchant edits");
         confirmation.setHeaderText("Discard unsaved Merchant changes?");
         confirmation.setContentText("Choose Cancel to remain in the current editor.");
+        var scene = maintenanceView.getScene() == null ? root.getScene() : maintenanceView.getScene();
+        if (scene != null) confirmation.initOwner(scene.getWindow());
         return confirmation.showAndWait().filter(ButtonType.OK::equals).isPresent();
     }
 
@@ -456,6 +473,7 @@ public final class MerchantsPanel implements AppPanel
     @Override
     public void onNew()
     {
+        maintenanceWindow.showWhenMounted();
         if (!dirty || confirmDiscard())
         {
             clearForm(true);
@@ -491,6 +509,7 @@ public final class MerchantsPanel implements AppPanel
     @Override
     public void onImportAddSuggestion(ImportAddSuggestion suggestion)
     {
+        maintenanceWindow.showWhenMounted();
         importPrefill.offer(suggestion, dirty, true, this::startImportDraft);
     }
 
@@ -499,6 +518,17 @@ public final class MerchantsPanel implements AppPanel
         clearForm(false);
         name.setText(literalName);
         status.setText("New record: Name copied literally from Import. Enter remaining required details and choose Save.");
+    }
+
+    javafx.scene.Parent maintenanceView()
+    {
+        return maintenanceWindow.view();
+    }
+
+    @Override
+    public void onPanelClosed()
+    {
+        maintenanceWindow.close();
     }
 
     @Override

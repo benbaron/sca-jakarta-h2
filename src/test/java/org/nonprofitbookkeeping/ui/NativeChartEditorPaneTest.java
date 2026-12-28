@@ -5,7 +5,6 @@ import javafx.geometry.Orientation;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.stage.Stage;
-import javafx.stage.Window;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -128,7 +127,9 @@ class NativeChartEditorPaneTest
         assertFalse(FxTestSupport.onFx(() -> accounts.selectedChart().activeForCompany()));
         FxTestSupport.onFx(() ->
         {
-            assertEquals(1,Window.getWindows().stream().filter(Window::isShowing).count());
+            assertNull(accounts.accountsView().getScene(), "Saving the chart does not open the account window");
+            button("openChartAccountsWindow").fire();
+            assertSame(stage, ((Stage) accounts.accountsView().getScene().getWindow()).getOwner());
             accounts.setFormStateForTests(new ChartOfAccountsPanel.FormState(null,"1000","Native group",AccountType.ASSET,null,NormalBalance.DEBIT,null,"",true));
             check("chartOfAccountsPosting").setSelected(false);
             @SuppressWarnings("unchecked") ComboBox<AccountSubtype> subtype = (ComboBox<AccountSubtype>) node("chartOfAccountsSubtype");
@@ -448,7 +449,7 @@ class NativeChartEditorPaneTest
     }
 
     @Test
-    void nativeChartAndAccountFormsHaveIndependentOverflowAndMovableDividers() throws Exception
+    void nativeChartFormHasIndependentOverflowAndMovableDivider() throws Exception
     {
         openClone();
         FxTestSupport.onFx(() ->
@@ -714,6 +715,10 @@ class NativeChartEditorPaneTest
             stage.setWidth(550);
             stage.setHeight(650);
             stage.getScene().getRoot().setStyle("-fx-font-size: 18px;");
+            var accountsWindow = accounts.accountsView().getScene().getWindow();
+            accountsWindow.setWidth(550);
+            accountsWindow.setHeight(650);
+            accounts.accountsView().setStyle("-fx-font-size: 18px;");
             return null;
         });
         await(() -> stage.getScene().getWidth()<=550 && stage.getScene().getHeight()<=650);
@@ -783,8 +788,8 @@ class NativeChartEditorPaneTest
             {
                 var control=button(id);
                 var bounds=control.localToScene(control.getBoundsInLocal());
-                assertTrue(bounds.getMinX()>=0 && bounds.getMaxX()<=stage.getScene().getWidth(),id+" clipped horizontally");
-                assertTrue(bounds.getMinY()>=0 && bounds.getMaxY()<=stage.getScene().getHeight(),id+" clipped vertically");
+                assertTrue(bounds.getMinX()>=0 && bounds.getMaxX()<=control.getScene().getWidth(),id+" clipped horizontally");
+                assertTrue(bounds.getMinY()>=0 && bounds.getMaxY()<=control.getScene().getHeight(),id+" clipped vertically");
             }
             ScrollPane editor=(ScrollPane)node("chartOfAccountsEditorScroll");
             editor.layout();
@@ -1170,7 +1175,7 @@ class NativeChartEditorPaneTest
             return condition.getAsBoolean();
         }))
         {
-            assertTrue(System.nanoTime() < until,"Native chart operation did not finish: " + FxTestSupport.onFx(this::status));
+            assertTrue(System.nanoTime() < until, () -> "Native chart operation did not finish: " + FxTestSupport.onFx(this::status));
             Thread.sleep(25);
         }
     }
@@ -1179,11 +1184,29 @@ class NativeChartEditorPaneTest
     {
         stage.getScene().getRoot().applyCss();
         stage.getScene().getRoot().layout();
+        if (accounts.accountsView().getScene() != null)
+        {
+            accounts.accountsView().applyCss();
+            accounts.accountsView().layout();
+        }
     }
 
     private javafx.scene.Node node(String id)
     {
-        return panel.root().lookup("#" + id);
+        var inline = panel.root().lookup("#" + id);
+        if (inline != null || !id.startsWith("chartOfAccounts")) return inline;
+        ensureAccountsWindow();
+        return accounts.accountsView().lookup("#" + id);
+    }
+
+    private void ensureAccountsWindow()
+    {
+        if (accounts.accountsView().getScene() == null
+                && panel.root().lookup("#openChartAccountsWindow") instanceof Button open)
+        {
+            open.fire();
+            layout();
+        }
     }
 
     private Button button(String id)
@@ -1203,13 +1226,14 @@ class NativeChartEditorPaneTest
 
     private TableView<?> accountTable()
     {
-        return (TableView<?>) accounts.root().lookup(".table-view");
+        ensureAccountsWindow();
+        return (TableView<?>) accounts.accountsView().lookup(".table-view");
     }
 
     private String status()
     {
         return node("nativeChartStatus") instanceof Label label ? label.getText()
-        : node("chartOfAccountsStatus") instanceof Label label ? label.getText()+" / "+(node("coaInterchangeStatus") instanceof Label global ? global.getText() : "Chart toolbar missing") : "Review page";
+        : accounts.accountsView().lookup("#chartOfAccountsStatus") instanceof Label label ? label.getText()+" / "+(node("coaInterchangeStatus") instanceof Label global ? global.getText() : "Chart toolbar missing") : "Review page";
     }
 
     private void screenshot(String suffix) throws Exception

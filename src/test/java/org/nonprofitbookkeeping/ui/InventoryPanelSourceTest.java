@@ -20,8 +20,8 @@ class InventoryPanelSourceTest
         assertTrue(source.contains("Edit Selected"));
         assertTrue(source.contains("openNewItemEditor"));
         assertTrue(source.contains("openEditItemEditor"));
-        assertTrue(source.contains("root.setCenter(itemEditorPanel)"));
-        assertTrue(source.contains("root.setCenter(listPanel)"));
+        assertTrue(source.contains("itemsView.setCenter(itemEditorPanel)"));
+        assertTrue(source.contains("itemsView.setCenter(listPanel)"));
     }
 
     @Test

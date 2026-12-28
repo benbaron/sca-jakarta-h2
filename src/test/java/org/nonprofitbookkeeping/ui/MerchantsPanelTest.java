@@ -96,10 +96,11 @@ class MerchantsPanelTest
             var scene = new Scene(PanelViewport.wrap(panel.root()), 900, 650);
             scene.getStylesheets().add(getClass().getResource("/ui/styles.css").toExternalForm());
             stage.setScene(scene); stage.show();
-            panel.root().applyCss(); ((javafx.scene.Parent) panel.root()).layout();
-            ((TextField) panel.root().lookup("#merchantsName")).setText("Retain this unsaved Merchant");
-            SplitPane outer = headerSplit(panel.root());
-            SplitPane body = (SplitPane) panel.root().lookup("#merchantsWorkspaceSplit");
+            ((Button) panel.root().lookup("#merchantsOpenWindow")).fire();
+            panel.maintenanceView().applyCss(); ((javafx.scene.Parent) panel.maintenanceView()).layout();
+            ((TextField) panel.maintenanceView().lookup("#merchantsName")).setText("Retain this unsaved Merchant");
+            SplitPane outer = headerSplit(panel.maintenanceView());
+            SplitPane body = (SplitPane) panel.maintenanceView().lookup("#merchantsWorkspaceSplit");
             body.setDividerPositions(.62);
             var divider = outer.lookupAll(".split-pane-divider").stream()
                     .filter(node -> node.getParent() == outer).findFirst().orElseThrow();
@@ -120,15 +121,15 @@ class MerchantsPanelTest
         FxTestSupport.onFx(() -> { new javafx.scene.robot.Robot().mouseMove(handle[0].getX(), handle[0].getY() + 110); return null; });
         Thread.sleep(60);
         FxTestSupport.onFx(() -> { new javafx.scene.robot.Robot().mouseRelease(javafx.scene.input.MouseButton.PRIMARY); return null; });
-        await(() -> headerSplit(panel.root()).getItems().get(0).getLayoutBounds().getHeight() > heights[0] + 50);
+        await(() -> headerSplit(panel.maintenanceView()).getItems().get(0).getLayoutBounds().getHeight() > heights[0] + 50);
         FxTestSupport.onFx(() ->
         {
-            SplitPane outer = headerSplit(panel.root());
-            assertTrue(((SplitPane) panel.root().lookup("#merchantsWorkspaceSplit")).getHeight() < heights[1] - 50);
+            SplitPane outer = headerSplit(panel.maintenanceView());
+            assertTrue(((SplitPane) panel.maintenanceView().lookup("#merchantsWorkspaceSplit")).getHeight() < heights[1] - 50);
             assertTrue(panel.hasUnsavedChanges());
-            assertEquals("Retain this unsaved Merchant", ((TextField) panel.root().lookup("#merchantsName")).getText());
+            assertEquals("Retain this unsaved Merchant", ((TextField) panel.maintenanceView().lookup("#merchantsName")).getText());
             savedPosition[0] = outer.getDividerPositions()[0];
-            savedBody[0] = ((SplitPane) panel.root().lookup("#merchantsWorkspaceSplit")).getDividerPositions()[0];
+            savedBody[0] = ((SplitPane) panel.maintenanceView().lookup("#merchantsWorkspaceSplit")).getDividerPositions()[0];
             snapshot("merchants-expanded");
             return null;
         });
@@ -141,11 +142,13 @@ class MerchantsPanelTest
         });
         FxTestSupport.onFx(() ->
         {
-            var reopened = new PanelFactory().create(AppPanelId.MERCHANTS);
+            var reopened = (MerchantsPanel) new PanelFactory().create(AppPanelId.MERCHANTS);
             stage.setScene(new Scene(PanelViewport.wrap(reopened.root()), 900, 650));
-            stage.getScene().getRoot().applyCss(); stage.getScene().getRoot().layout();
-            assertEquals(savedPosition[0], headerSplit(reopened.root()).getDividerPositions()[0], .03);
-            assertEquals(savedBody[0], ((SplitPane) reopened.root().lookup("#merchantsWorkspaceSplit")).getDividerPositions()[0], .03,
+            ((Button) reopened.root().lookup("#merchantsOpenWindow")).fire();
+            reopened.maintenanceView().applyCss();
+            reopened.maintenanceView().layout();
+            assertEquals(savedPosition[0], headerSplit(reopened.maintenanceView()).getDividerPositions()[0], .03);
+            assertEquals(savedBody[0], ((SplitPane) reopened.maintenanceView().lookup("#merchantsWorkspaceSplit")).getDividerPositions()[0], .03,
                     "The existing body divider keeps its independent saved position");
             return null;
         });
@@ -293,23 +296,23 @@ class MerchantsPanelTest
         FxTestSupport.onFx(() ->
         {
             panel = new MerchantsPanel(() -> false);
-            CompanyTableStateBinder.applyProductionPanel(panel.root(), AppPanelId.MERCHANTS);
             stage = new Stage();
-            stage.setScene(new Scene((VBox) panel.root(), 900, 650));
+            stage.setScene(new Scene((javafx.scene.Parent) panel.root(), 900, 650));
             stage.show();
+            ((Button) panel.root().lookup("#merchantsOpenWindow")).fire();
             return null;
         });
         FxTestSupport.onFx(() ->
         {
-            TableView<?> table = (TableView<?>) panel.root().lookup("#merchantsTable");
+            TableView<?> table = (TableView<?>) panel.maintenanceView().lookup("#merchantsTable");
             assertEquals(1, table.getItems().size());
             table.getSelectionModel().select(0);
-            TextField name = (TextField) panel.root().lookup("#merchantsName");
+            TextField name = (TextField) panel.maintenanceView().lookup("#merchantsName");
             name.setText("Retired Operations");
-            CheckBox active = (CheckBox) panel.root().lookup("#merchantsActive");
+            CheckBox active = (CheckBox) panel.maintenanceView().lookup("#merchantsActive");
             active.setSelected(false);
             assertTrue(panel.hasUnsavedChanges());
-            ((Button) panel.root().lookup("#merchantsSave")).fire();
+            ((Button) panel.maintenanceView().lookup("#merchantsSave")).fire();
             return null;
         });
         FxTestSupport.onFx(() ->
@@ -318,40 +321,47 @@ class MerchantsPanelTest
                     .filter(row -> row.id().equals(initial.id())).findFirst().orElseThrow();
             assertEquals("Retired Operations", saved.name());
             assertFalse(saved.active());
-            ((Button) panel.root().lookup("#merchantsNew")).fire();
-            ((TextField) panel.root().lookup("#merchantsName")).setText("New Merchant");
+            ((Button) panel.maintenanceView().lookup("#merchantsNew")).fire();
+            ((TextField) panel.maintenanceView().lookup("#merchantsName")).setText("New Merchant");
             assertTrue(panel.hasUnsavedChanges());
-            ((TextField) panel.root().lookup("#merchantsSearch")).setText("new");
+            var window = (Stage) panel.maintenanceView().getScene().getWindow();
+            assertSame(stage, window.getOwner());
+            assertTrue(window.isResizable());
+            window.close();
+            assertTrue(panel.hasUnsavedChanges());
+            ((Button) panel.root().lookup("#merchantsOpenWindow")).fire();
+            assertEquals("New Merchant", ((TextField) panel.maintenanceView().lookup("#merchantsName")).getText());
+            ((TextField) panel.maintenanceView().lookup("#merchantsSearch")).setText("new");
             assertTrue(panel.hasUnsavedChanges(), "Search must not discard a draft");
-            ((TextField) panel.root().lookup("#merchantsSearch")).clear();
-            ((TableView<?>) panel.root().lookup("#merchantsTable")).getSelectionModel().select(0);
-            assertEquals("New Merchant", ((TextField) panel.root().lookup("#merchantsName")).getText(), "Rejected discard retains new draft");
-            ((Button) panel.root().lookup("#merchantsRefresh")).fire();
+            ((TextField) panel.maintenanceView().lookup("#merchantsSearch")).clear();
+            ((TableView<?>) panel.maintenanceView().lookup("#merchantsTable")).getSelectionModel().select(0);
+            assertEquals("New Merchant", ((TextField) panel.maintenanceView().lookup("#merchantsName")).getText(), "Rejected discard retains new draft");
+            ((Button) panel.maintenanceView().lookup("#merchantsRefresh")).fire();
             assertTrue(panel.hasUnsavedChanges());
-            ((Button) panel.root().lookup("#merchantsNew")).fire();
-            assertEquals("New Merchant", ((TextField) panel.root().lookup("#merchantsName")).getText());
-            SplitPane split = (SplitPane) panel.root().lookup("#merchantsWorkspaceSplit");
-            ScrollPane editor = (ScrollPane) panel.root().lookup("#merchantsEditorScroll");
+            ((Button) panel.maintenanceView().lookup("#merchantsNew")).fire();
+            assertEquals("New Merchant", ((TextField) panel.maintenanceView().lookup("#merchantsName")).getText());
+            SplitPane split = (SplitPane) panel.maintenanceView().lookup("#merchantsWorkspaceSplit");
+            ScrollPane editor = (ScrollPane) panel.maintenanceView().lookup("#merchantsEditorScroll");
             assertEquals(ScrollPane.ScrollBarPolicy.AS_NEEDED, editor.getVbarPolicy());
             split.setDividerPositions(0.25);
-            panel.root().applyCss();
-            ((javafx.scene.Parent) panel.root()).layout();
+            panel.maintenanceView().applyCss();
+            ((javafx.scene.Parent) panel.maintenanceView()).layout();
             assertTrue(editor.getViewportBounds().getHeight() > 0);
             assertEquals(ScrollPane.ScrollBarPolicy.AS_NEEDED, editor.getHbarPolicy());
-            stage.setWidth(600);
-            panel.root().setStyle("-fx-font-size: 17px;");
-            panel.root().applyCss();
-            ((javafx.scene.Parent) panel.root()).layout();
+            panel.maintenanceView().getScene().getWindow().setWidth(600);
+            panel.maintenanceView().setStyle("-fx-font-size: 17px;");
+            panel.maintenanceView().applyCss();
+            ((javafx.scene.Parent) panel.maintenanceView()).layout();
             assertTrue(editor.getViewportBounds().getWidth() > 0);
             split.setDividerPositions(0.90);
             ((javafx.scene.layout.Region) editor.getContent()).setMinWidth(editor.getViewportBounds().getWidth() + 300);
-            panel.root().applyCss();
-            ((javafx.scene.Parent) panel.root()).layout();
+            panel.maintenanceView().applyCss();
+            ((javafx.scene.Parent) panel.maintenanceView()).layout();
             return null;
         });
         await(() ->
         {
-            ScrollPane editor = (ScrollPane) panel.root().lookup("#merchantsEditorScroll");
+            ScrollPane editor = (ScrollPane) panel.maintenanceView().lookup("#merchantsEditorScroll");
             return editor.getContent().getLayoutBounds().getHeight() > editor.getViewportBounds().getHeight()
                     && editor.getContent().getLayoutBounds().getWidth() > editor.getViewportBounds().getWidth()
                     && editor.lookupAll(".scroll-bar").stream().filter(node ->
@@ -359,7 +369,7 @@ class MerchantsPanelTest
         });
         FxTestSupport.onFx(() ->
         {
-            ScrollPane editor = (ScrollPane) panel.root().lookup("#merchantsEditorScroll");
+            ScrollPane editor = (ScrollPane) panel.maintenanceView().lookup("#merchantsEditorScroll");
             assertTrue(editor.getContent().getLayoutBounds().getHeight() > editor.getViewportBounds().getHeight(),
                     "Shrinking the editor must expose vertical overflow");
             assertTrue(editor.getContent().getLayoutBounds().getWidth() > editor.getViewportBounds().getWidth(),
@@ -370,10 +380,10 @@ class MerchantsPanelTest
             assertTrue(editor.lookupAll(".scroll-bar").stream().anyMatch(node ->
                     node instanceof javafx.scene.control.ScrollBar bar && bar.isVisible()
                             && bar.getOrientation() == javafx.geometry.Orientation.HORIZONTAL));
-            TableView<?> maintainedTable = (TableView<?>) panel.root().lookup("#merchantsTable");
+            TableView<?> maintainedTable = (TableView<?>) panel.maintenanceView().lookup("#merchantsTable");
             maintainedTable.getColumns().get(0).setPrefWidth(1100);
-            panel.root().applyCss();
-            ((javafx.scene.Parent) panel.root()).layout();
+            panel.maintenanceView().applyCss();
+            ((javafx.scene.Parent) panel.maintenanceView()).layout();
             assertTrue(CompanyTableStateBinder.isCompanyStateOwned(maintainedTable));
             assertTrue(maintainedTable.lookupAll(".scroll-bar").stream().anyMatch(node ->
                     node instanceof javafx.scene.control.ScrollBar bar && bar.isVisible()
@@ -381,8 +391,8 @@ class MerchantsPanelTest
             CompanyTableStateBinder.saveNow(maintainedTable);
             assertFalse(UiServiceRegistry.companyUiPreferences().loadState("DEFAULT", "ui.table.merchants.").isEmpty());
             MainWindow.sharedSessionState().setAuthenticatedUser(UiPermissionTestSessions.viewer());
-            assertTrue(((Button) panel.root().lookup("#merchantsSave")).isDisabled());
-            assertTrue(((TextField) panel.root().lookup("#merchantsName")).isDisabled());
+            assertTrue(((Button) panel.maintenanceView().lookup("#merchantsSave")).isDisabled());
+            assertTrue(((TextField) panel.maintenanceView().lookup("#merchantsName")).isDisabled());
             return null;
         });
     }

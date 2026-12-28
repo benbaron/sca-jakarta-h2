@@ -7,7 +7,6 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
-import javafx.scene.control.Separator;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -21,6 +20,8 @@ import javafx.scene.layout.VBox;
 import org.nonprofitbookkeeping.service.AuditHistoryService.AuditEventView;
 import org.nonprofitbookkeeping.service.AuditHistoryService.AuditHistoryFilter;
 
+import java.util.Map;
+
 /**
  * Stable compatibility panel class for the production factual Audit History destination.
  * The {@link AppPanelId#APPROVAL_AUDIT} identifier is retained only for saved navigation compatibility.
@@ -31,6 +32,7 @@ public class ApprovalAuditPanel implements AppPanel
 
     private final CompanyUiFormat companyFormat = CompanyUiFormat.activeCompany();
     private final BorderPane root = new BorderPane();
+    private final DetachedMaintenanceWindow eventsWindow;
     private final TableView<AuditEventView> table = new TableView<>();
     private final Label status = new Label("Load factual audit history for the active company.");
     private final TextField actionFilter = new TextField();
@@ -91,7 +93,6 @@ public class ApprovalAuditPanel implements AppPanel
         HBox actions = new HBox(8, apply, reset, refresh);
         actions.getStyleClass().add("panel-action-row");
         status.setWrapText(true);
-        root.setTop(new VBox(6, title, filters, actions, status, new Separator()));
 
         buildTable();
         table.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, selected) -> showDetails(selected));
@@ -126,7 +127,12 @@ public class ApprovalAuditPanel implements AppPanel
         split.setMinSize(0, 0);
         split.setId("auditHistoryTableDetailsSplit");
         CompanySplitPaneStateBinder.bind(split, "audit-history-table-details", 0.62);
-        root.setCenter(SplitWorkspace.fixed("auditHistoryWorkPanes", "Events and details", split));
+        var view = new BorderPane(split);
+        view.setId("auditEventsWindow");
+        view.setPadding(new Insets(8));
+        view.setTop(new VBox(6, filters, actions, status));
+        eventsWindow = new DetachedMaintenanceWindow(root, view, "Events and Details", AppPanelId.APPROVAL_AUDIT, Map.of());
+        root.setTop(new VBox(8, title, eventsWindow.launcherButton("Open Events and Details", "auditOpenEvents")));
 
         reload();
     }
@@ -141,6 +147,11 @@ public class ApprovalAuditPanel implements AppPanel
     public Node root()
     {
         return root;
+    }
+
+    @Override public void onPanelClosed()
+    {
+        eventsWindow.close();
     }
 
     private void buildTable()

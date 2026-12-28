@@ -12,7 +12,10 @@ class CoreEditorComplianceSourceTest
     @Test
     void coreEditorsUseTopBottomSplitsScrollableFormsAndDirtyState() throws Exception
     {
-        assertEditor("AssetsRegisterPanel.java", "assetRegisterWorkspaceSplit", "assetRegisterEditorScroll");
+        String assets = source("AssetsRegisterPanel.java");
+        assertTrue(assets.contains("assetRegisterEditorScroll"));
+        assertTrue(assets.contains("new DetachedMaintenanceWindow(root, editorView"));
+        assertTrue(assets.contains("boolean hasUnsavedChanges()"));
         assertEditor("ChartOfAccountsPanel.java", "chartOfAccountsWorkspaceSplit", "chartOfAccountsEditorScroll");
         assertEditor("BudgetEditorPanel.java", "budgetEditorSplitPane", "budgetEditorScroll");
 

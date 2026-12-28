@@ -2,19 +2,18 @@ package org.nonprofitbookkeeping.ui;
 
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
-import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Separator;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
@@ -30,6 +29,7 @@ import org.nonprofitbookkeeping.service.MerchantSettlementAssistantService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -55,7 +55,10 @@ public final class MerchantSettlementAssistantPanel implements AppPanel
     private final ErrorAction chooseConfiguration = new ErrorAction("merchantSettlementChooseConfiguration");
     private final ErrorAction openConfiguration = new ErrorAction("merchantSettlementOpenConfiguration");
     private final Label status = new Label();
+    private final Label draftStatus = new Label();
     private final Button save = new Button("Save Settlement");
+    private DetachedMaintenanceWindow draftWindow;
+    private DetachedMaintenanceWindow nmrWindow;
     private final Supplier<MerchantSettlementAssistantService> services;
     private final Supplier<List<Account>> accounts;
     private final CompanyUiFormat companyFormat = CompanyUiFormat.activeCompany();
@@ -98,10 +101,11 @@ public final class MerchantSettlementAssistantPanel implements AppPanel
         status.textProperty().addListener((observable, previous, current) -> {
             chooseConfiguration.clear();
             openConfiguration.clear();
-            ErrorAction.mark(status, false);
+            markStatus(false);
         });
         status.setWrapText(true);
-        root.getChildren().add(new VBox(6, title, new FlowPane(8, 6, refresh, correction), status, new javafx.scene.layout.FlowPane(8, 4, chooseConfiguration, openConfiguration), new Separator()));
+        draftStatus.setWrapText(true);
+        draftStatus.textProperty().bind(status.textProperty());
 
         configureReceivables();
         configureNmrItems();
@@ -137,18 +141,29 @@ public final class MerchantSettlementAssistantPanel implements AppPanel
         clearNmr.setId("merchantSettlementClearNmr");
         clearNmr.setOnAction(event -> nmrItems.getSelectionModel().clearSelection());
 
-        form.addRow(0, new Label("Settlement date"), date);
-        form.addRow(1, new Label("Bank payout"), payout, new Label("Bank account"), bankAccount);
-        form.addRow(2, new Label("Processor fee"), fee, new Label("Fee account"), feeAccount);
-        form.addRow(3, new Label("Fee function"), feeFunction);
-        form.addRow(4, new Label("NMR discharge"), nmrDischarge, clearNmr);
-        form.addRow(5, new Label("Observed withholding"), withheld);
-        form.addRow(6, new Label("Evidence reference"), evidence);
-        form.addRow(7, new Label("Memo"), memo);
-        form.addRow(8, previewButton, save);
+        var selectedReceivable = selectionLabel("merchantSettlementSelectedReceivable",
+                receivables, value -> "Receivable: " + value.merchantName() + " — " + value.description(),
+                "Select an open merchant receivable in Merchant Settlement Assistant.");
+        var selectedNmr = selectionLabel("merchantSettlementSelectedNmr", nmrItems,
+                value -> "NMR item: " + value.recipientName() + " — " + value.description(), "No NMR item selected.");
+        int row = 0;
+        form.add(selectedReceivable, 0, row++, 4, 1);
+        form.addRow(row++, new Label("Settlement date"), date);
+        form.addRow(row++, new Label("Bank payout"), payout, new Label("Bank account"), bankAccount);
+        form.addRow(row++, new Label("Processor fee"), fee, new Label("Fee account"), feeAccount);
+        form.addRow(row++, new Label("Fee function"), feeFunction);
+        form.add(selectedNmr, 0, row++, 4, 1);
+        int nmrActionsRow = row++;
+        form.addRow(row++, new Label("NMR discharge"), nmrDischarge);
+        form.addRow(row++, new Label("Observed withholding"), withheld);
+        form.addRow(row++, new Label("Evidence reference"), evidence);
+        form.addRow(row++, new Label("Memo"), memo);
+        form.add(new FlowPane(8, 6, previewButton, save), 0, row++, 4, 1);
         previewSummary.setId("merchantSettlementPreviewSummary");
         previewSummary.setWrapText(true);
-        form.add(previewSummary, 0, 9, 4, 1);
+        form.add(previewSummary, 0, row++, 4, 1);
+        form.add(draftStatus, 0, row++, 4, 1);
+        form.add(new FlowPane(8, 4, chooseConfiguration, openConfiguration), 0, row, 4, 1);
         GridPane.setHgrow(bankAccount, Priority.ALWAYS);
         GridPane.setHgrow(feeAccount, Priority.ALWAYS);
         GridPane.setHgrow(evidence, Priority.ALWAYS);
@@ -161,13 +176,26 @@ public final class MerchantSettlementAssistantPanel implements AppPanel
         formScroll.setFitToWidth(true);
         formScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         formScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        WorkPaneTabs settlementViews = new WorkPaneTabs("merchantSettlementWorkPanes")
-                .addPane("Settlement draft", formScroll)
-                .addPane("NMR items", nmrItems);
-        SplitPane workspace = new SplitPane(receivables, settlementViews);
+        AppPanelId panelId = AppPanelId.MERCHANT_SETTLEMENT_ASSISTANT;
+        var draftView = new BorderPane(formScroll);
+        draftView.setId("merchantSettlementDraftWindow");
+        draftWindow = new DetachedMaintenanceWindow(root, draftView, "Settlement Draft", panelId,
+                Map.of(AppCommand.SAVE_ACTIVE, save::fire));
+        var nmrView = new BorderPane(nmrItems);
+        nmrView.setId("merchantSettlementNmrWindow");
+        nmrView.setPadding(new Insets(8));
+        nmrView.setTop(new FlowPane(8, 6,
+                draftWindow.launcherButton("Open Settlement Draft", "merchantSettlementBackToDraft")));
+        ResizablePanelHeader.keepCompact(nmrView);
+        nmrWindow = new DetachedMaintenanceWindow(root, nmrView, "NMR Items", panelId, Map.of());
+        form.add(new FlowPane(8, 6, nmrWindow.launcherButton("Open NMR Items", "merchantSettlementChooseNmr"), clearNmr),
+                0, nmrActionsRow, 4, 1);
+        var actions = new FlowPane(8, 6,
+                draftWindow.launcherButton("Open Settlement Draft", "merchantSettlementOpenDraft"),
+                nmrWindow.launcherButton("Open NMR Items", "merchantSettlementOpenNmr"), refresh, correction);
+        SplitPane workspace = ResizablePanelHeader.split(new VBox(6, title, actions, status), receivables,
+                "merchant-settlement-assistant", 0.28);
         workspace.setId("merchantSettlementWorkspaceSplit");
-        workspace.setOrientation(Orientation.VERTICAL);
-        CompanySplitPaneStateBinder.bind(workspace, "merchant-settlement-workspace-v2", 0.42);
         VBox.setVgrow(workspace, Priority.ALWAYS);
         root.getChildren().add(workspace);
 
@@ -185,6 +213,18 @@ public final class MerchantSettlementAssistantPanel implements AppPanel
         memo.textProperty().addListener((obs, oldValue, newValue) -> invalidate());
         companyFormat.install(date);
         updateSaveState();
+    }
+
+    private static <T> Label selectionLabel(String id, TableView<T> table,
+                                            java.util.function.Function<T, String> describe, String empty)
+    {
+        var label = new Label();
+        label.setId(id);
+        label.setWrapText(true);
+        var selected = table.getSelectionModel().selectedItemProperty();
+        label.textProperty().bind(javafx.beans.binding.Bindings.createStringBinding(
+                () -> selected.get() == null ? empty : describe.apply(selected.get()), selected));
+        return label;
     }
 
     private void configureReceivables()
@@ -234,6 +274,7 @@ public final class MerchantSettlementAssistantPanel implements AppPanel
         catch (RuntimeException ex)
         {
             status.setText("Could not load merchant settlement facts: " + UiErrors.safeMessage(ex));
+            markStatus(true);
         }
     }
 
@@ -243,6 +284,7 @@ public final class MerchantSettlementAssistantPanel implements AppPanel
         if (selected == null)
         {
             status.setText("Select an open merchant receivable before previewing.");
+            markStatus(true);
             return;
         }
         try
@@ -272,6 +314,11 @@ public final class MerchantSettlementAssistantPanel implements AppPanel
 
     private void invalidate()
     {
+        if (preview != null)
+        {
+            previewSummary.setText("Preview the revised settlement to review its totals.");
+            status.setText("Settlement changed. Preview it again before saving.");
+        }
         preview = null;
         updateSaveState();
     }
@@ -284,13 +331,19 @@ public final class MerchantSettlementAssistantPanel implements AppPanel
 
     private void offerConfigurationRepair(Throwable failure)
     {
-        ErrorAction.mark(status, true);
+        markStatus(true);
         ErrorAction.configuration(chooseConfiguration, openConfiguration, failure, field -> switch (field)
         {
             case "Payout bank account" -> bankAccount;
             case "Fee expense account" -> feeAccount;
             default -> null;
         });
+    }
+
+    private void markStatus(boolean error)
+    {
+        ErrorAction.mark(status, error);
+        ErrorAction.mark(draftStatus, error);
     }
 
     @Override public void onSave()
@@ -318,6 +371,14 @@ public final class MerchantSettlementAssistantPanel implements AppPanel
 
     @Override public String title() { return "Merchant Settlement Assistant"; }
     @Override public Node root() { return root; }
+    javafx.scene.Parent draftView() { return draftWindow.view(); }
+    javafx.scene.Parent nmrView() { return nmrWindow.view(); }
+
+    @Override public void onPanelClosed()
+    {
+        draftWindow.close();
+        nmrWindow.close();
+    }
     @Override public Set<AppCommand> commandCapabilities()
     {
         return preview != null && UiPermissionGate.allows(ApplicationPermission.BOOKKEEPING_WRITE)

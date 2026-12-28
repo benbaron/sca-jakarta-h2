@@ -1,6 +1,5 @@
 package org.nonprofitbookkeeping.ui;
 
-import javafx.animation.PauseTransition;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
@@ -16,12 +15,12 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import javafx.util.Duration;
 
 /** Physical custody, confirmation, loan, return, transfer, and removal history. */
 public final class PropertyCustodyPanel implements AppPanel
 {
-    private final SplitWorkspace custodyViews;
+    private DetachedMaintenanceWindow draftWindow;
+    private DetachedMaintenanceWindow historyWindow;
     private final BorderPane root = new BorderPane();
     private final TableView<PropertyCustodyService.SubjectView> subjects = new TableView<>();
     private final TableView<PropertyCustodyService.EventView> history = new TableView<>();
@@ -51,11 +50,11 @@ public final class PropertyCustodyPanel implements AppPanel
     public PropertyCustodyPanel()
     {
         root.setPadding(new Insets(8));
-        custodyViews = build();
+        build();
         reloadSubjects();
     }
 
-    private SplitWorkspace build()
+    private void build()
     {
         Label title = new Label("Property Custody"); title.getStyleClass().add("panel-title");
         title.setTooltip(new javafx.scene.control.Tooltip("Record custody history; removal must reference its existing accounting record."));
@@ -64,8 +63,7 @@ public final class PropertyCustodyPanel implements AppPanel
         Button correct = button("Correct Selected Event", "propertyCustodyCorrect", this::correctSelected);
         Button refresh = button("Refresh", "propertyCustodyRefresh", this::reloadSubjects);
         for (Button b : List.of(add, save, correct)) UiPermissionGate.gate(b, ApplicationPermission.BOOKKEEPING_WRITE, b.getText());
-        VBox header = new VBox(6, title, new FlowPane(8, 6, add, save, correct, refresh), status);
-        root.setTop(header);
+        status.setWrapText(true);
 
         subjectColumn("Subject", PropertyCustodyService.SubjectView::name, 220);
         subjectColumn("Register", v -> v.subjectType().name(), 120);
@@ -108,19 +106,44 @@ public final class PropertyCustodyPanel implements AppPanel
         row = row(form, row, "Asset lifecycle event #", lifecycleSource); row = row(form, row, "Inventory movement #", movementSource);
         row(form, row, "Notes", notes);
         notes.setPrefRowCount(3);
-        VBox editor = new VBox(6, new Label("Custody event draft"), form);
+        VBox editor = new VBox(6, subjectLabel(), new FlowPane(8, 6, add, save), form, windowStatus());
+        editor.setPadding(new Insets(8));
         ScrollPane editorScroll = new ScrollPane(editor); editorScroll.setFitToWidth(true); editorScroll.setId("propertyCustodyEditorScroll");
-        SplitPane workspace = new SplitPane();
-        SplitWorkspace views = new SplitWorkspace("propertyCustodyWorkPanes", workspace, subjects)
-                .addContext("Custody event draft", editorScroll)
-                .addContext("Custody history", history);
+        AppPanelId panelId = AppPanelId.PROPERTY_CUSTODY;
+        var draft = new BorderPane(editorScroll);
+        draft.setId("propertyCustodyDraftWindow");
+        draftWindow = new DetachedMaintenanceWindow(root, draft, "Custody Event Draft", panelId, add, save);
+        var historyView = new VBox(6, subjectLabel(), correct, windowStatus(), history);
+        historyView.setId("propertyCustodyHistoryWindow");
+        historyView.setPadding(new Insets(8));
+        VBox.setVgrow(history, Priority.ALWAYS);
+        historyWindow = new DetachedMaintenanceWindow(root, historyView, "Custody History", panelId, Map.of());
+        VBox header = new VBox(6, title, new FlowPane(8, 6,
+                draftWindow.launcherButton("Open Custody Event Draft", "propertyCustodyOpenDraft"),
+                historyWindow.launcherButton("Open Custody History", "propertyCustodyOpenHistory"), refresh), status);
+        SplitPane workspace = ResizablePanelHeader.split(header, subjects, "property-custody", 0.28);
         workspace.setId("propertyCustodyWorkspaceSplit");
-        workspace.setOrientation(javafx.geometry.Orientation.VERTICAL);
-        persistDivider(workspace, "workspace-v2", 0.42);
-        root.setCenter(views);
+        root.setCenter(workspace);
         installDirtyTracking();
         FullTextTooltipInstaller.install(root);
-        return views;
+    }
+
+    private Label subjectLabel()
+    {
+        var selected = subjects.getSelectionModel().selectedItemProperty();
+        Label label = new Label();
+        label.setWrapText(true);
+        label.textProperty().bind(javafx.beans.binding.Bindings.createStringBinding(
+                () -> selected.get() == null ? "Select a property subject in Property Custody." : selected.get().name(), selected));
+        return label;
+    }
+
+    private Label windowStatus()
+    {
+        var label = new Label();
+        label.setWrapText(true);
+        label.textProperty().bind(status.textProperty());
+        return label;
     }
 
     private Button button(String text, String id, Runnable action) { Button b = new Button(text); b.setId(id); b.setOnAction(e -> action.run()); return b; }
@@ -161,12 +184,13 @@ public final class PropertyCustodyPanel implements AppPanel
         PropertyCustodyService.SubjectView subject = subjects.getSelectionModel().getSelectedItem();
         if (event == null || subject == null) { status.setText("Select the latest effective custody event to correct."); return; }
         if (event.corrected()) { status.setText("Select the latest effective event; corrected history is retained read-only."); return; }
+        if (dirty && !confirmDiscard()) return;
         populating = true; correctionId = event.id(); type.setValue(event.eventType()); date.setValue(event.eventDate()); quantity.setText(event.quantity().toPlainString());
         guardian.setText(event.guardianName()); email.setText(event.guardianEmail()); phone.setText(event.guardianPhone()); location.setText(event.location()); condition.setValue(event.condition());
         confirmation.setValue(event.confirmationStatus()); confirmationDue.setValue(event.confirmationDueDate()); confirmationDate.setValue(event.confirmationDate()); expectedReturn.setValue(event.expectedReturnDate());
         removalReason.setText(event.removalReason()); authorizationReference.setText(event.externalAuthorizationReference()); lifecycleSource.setText(text(event.fixedAssetLifecycleEventId())); movementSource.setText(text(event.inventoryMovementId())); notes.setText(event.notes());
         dirty = true; populating = false;
-        custodyViews.select(0);
+        draftWindow.showWhenMounted();
         status.setText("Editing a replacement for custody event #" + event.id() + ". Save appends history.");
     }
 
@@ -174,8 +198,9 @@ public final class PropertyCustodyPanel implements AppPanel
     {
         PropertyCustodyService.SubjectView subject = subjects.getSelectionModel().getSelectedItem();
         if (subject == null) throw new IllegalStateException("Select a property subject");
+        draftWindow.showWhenMounted();
+        if (dirty && !confirmDiscard()) return;
         resetEditor(subject);
-        custodyViews.select(0);
         status.setText("New custody event draft.");
     }
     @Override public void onSave()
@@ -192,25 +217,24 @@ public final class PropertyCustodyPanel implements AppPanel
 
     private void installDirtyTracking() { for (TextInputControl c : List.of(quantity, guardian, email, phone, location, removalReason, authorizationReference, lifecycleSource, movementSource, notes)) c.textProperty().addListener((o,a,b) -> markDirty()); for (ComboBox<?> c : List.of(type, condition, confirmation)) c.valueProperty().addListener((o,a,b) -> markDirty()); for (DatePicker p : List.of(date, confirmationDue, confirmationDate, expectedReturn)) p.valueProperty().addListener((o,a,b) -> markDirty()); }
     private void markDirty() { if (!populating) dirty = true; }
-    private boolean confirmDiscard() { return new Alert(Alert.AlertType.CONFIRMATION, "Discard the unsaved custody event draft?", ButtonType.OK, ButtonType.CANCEL).showAndWait().filter(ButtonType.OK::equals).isPresent(); }
-    private void persistDivider(SplitPane split, String name, double fallback)
+    private boolean confirmDiscard()
     {
-        String company = MainWindow.sharedSessionState().multiCompany().activeCompanyCode();
-        String code = company == null || company.isBlank() ? "DEFAULT" : company;
-        String key = "ui.property-custody.divider." + name;
-        var preferences = UiServiceRegistry.companyUiPreferences();
-        double position = fallback;
-        try { String saved = preferences.loadState(code, "ui.property-custody.divider.").get(key); if (saved != null) position = Double.parseDouble(saved); }
-        catch (RuntimeException ignored) { position = fallback; }
-        split.setDividerPositions(Math.max(0.1, Math.min(0.9, position)));
-        PauseTransition delay = new PauseTransition(Duration.millis(250));
-        delay.setOnFinished(e -> { try { preferences.saveState(code, Map.of(key, Double.toString(split.getDividerPositions()[0]))); } catch (RuntimeException ex) { status.setText("Could not save layout: " + UiErrors.safeMessage(ex)); } });
-        split.getDividers().get(0).positionProperty().addListener((o,a,b) -> delay.playFromStart());
+        var dialog = new Alert(Alert.AlertType.CONFIRMATION, "Discard the unsaved custody event draft?", ButtonType.OK, ButtonType.CANCEL);
+        var scene = draftView().getScene() == null ? root.getScene() : draftView().getScene();
+        if (scene != null) dialog.initOwner(scene.getWindow());
+        return dialog.showAndWait().filter(ButtonType.OK::equals).isPresent();
     }
     private static Long id(String value) { return value == null || value.isBlank() ? null : Long.valueOf(value.trim()); }
     private static String text(Long value) { return value == null ? "" : value.toString(); }
     @Override public String title() { return "Property Custody"; }
     @Override public Node root() { return root; }
+    javafx.scene.Parent draftView() { return draftWindow.view(); }
+    javafx.scene.Parent historyView() { return historyWindow.view(); }
+    @Override public void onPanelClosed()
+    {
+        draftWindow.close();
+        historyWindow.close();
+    }
     @Override public java.util.Set<AppCommand> commandCapabilities() { return AppPanel.capabilities(AppCommand.NEW_ACTIVE, AppCommand.SAVE_ACTIVE); }
     @Override public java.util.Optional<ApplicationPermission> requiredPermission(AppCommand c) { return java.util.Optional.of(ApplicationPermission.BOOKKEEPING_WRITE); }
     @Override public String commandLabel(AppCommand c) { return c == AppCommand.SAVE_ACTIVE ? "Save Custody Event" : AppPanel.super.commandLabel(c); }

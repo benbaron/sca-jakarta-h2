@@ -58,6 +58,7 @@ class FundTransfersPanelTest
             stage = new Stage();
             stage.setScene(new Scene((VBox) panel.root(), 900, 700));
             stage.show();
+            ((Button) panel.root().lookup("#fundTransfersOpenWindow")).fire();
             return null;
         });
     }
@@ -91,13 +92,13 @@ class FundTransfersPanelTest
     {
         FxTestSupport.onFx(() ->
         {
-            ((DatePicker) panel.root().lookup("#fundTransfersDate")).setValue(FundTransferTestFixture.DATE);
+            ((DatePicker) panel.transferView().lookup("#fundTransfersDate")).setValue(FundTransferTestFixture.DATE);
             select("From", fixture.source());
             select("To", fixture.destination());
             select("Allocation", fixture.allocation());
             select("Equity", fixture.equity());
             text("Amount").setText("$75.00");
-            ((TextArea) panel.root().lookup("#fundTransfersExplanation")).setText("Designated allocation");
+            ((TextArea) panel.transferView().lookup("#fundTransfersExplanation")).setText("Designated allocation");
             assertTrue(panel.hasUnsavedChanges());
             button("Save").fire();
             assertEquals(1, UiServiceRegistry.fundTransfers().list().size(), panel.commandResultMessage(AppCommand.SAVE_ACTIVE));
@@ -112,15 +113,15 @@ class FundTransfersPanelTest
             button("Refresh").fire();
             button("New").fire();
             assertEquals("20", text("Amount").getText(), "Refresh and declined discard preserve draft");
-            TableView<?> table = (TableView<?>) panel.root().lookup("#fundTransfersTable");
+            TableView<?> table = (TableView<?>) panel.transferView().lookup("#fundTransfersTable");
             table.getSelectionModel().select(0);
-            ((DatePicker) panel.root().lookup("#fundTransfersReversalDate")).setValue(FundTransferTestFixture.DATE.plusDays(5));
+            ((DatePicker) panel.transferView().lookup("#fundTransfersReversalDate")).setValue(FundTransferTestFixture.DATE.plusDays(5));
             text("Reason").setText("Correction");
             button("Reverse").fire();
             assertEquals(2, UiServiceRegistry.fundTransfers().list().size(), panel.commandResultMessage(AppCommand.SAVE_ACTIVE));
             assertEquals("20", text("Amount").getText());
             assertTrue(panel.hasUnsavedChanges());
-            assertTrue(((Label) panel.root().lookup("#fundTransfersRetention")).getText().contains("cannot be edited or deleted"));
+            assertTrue(((Label) panel.transferView().lookup("#fundTransfersRetention")).getText().contains("cannot be edited or deleted"));
             MainWindow.sharedSessionState().setAuthenticatedUser(UiPermissionTestSessions.viewer());
             assertTrue(button("Save").isDisabled());
             assertTrue(button("Reverse").isDisabled());
@@ -134,37 +135,38 @@ class FundTransfersPanelTest
     {
         FxTestSupport.onFx(() ->
         {
-            ((DatePicker) panel.root().lookup("#fundTransfersDate")).setValue(FundTransferTestFixture.DATE);
+            ((DatePicker) panel.transferView().lookup("#fundTransfersDate")).setValue(FundTransferTestFixture.DATE);
             select("From", fixture.source());
             select("To", fixture.destination());
             select("Allocation", fixture.allocation());
             select("Equity", fixture.equity());
             text("Amount").setText("75");
-            ((TextArea) panel.root().lookup("#fundTransfersExplanation")).setText("Layout history fixture");
+            ((TextArea) panel.transferView().lookup("#fundTransfersExplanation")).setText("Layout history fixture");
             button("Save").fire();
             assertEquals(1, UiServiceRegistry.fundTransfers().list().size(), panel.commandResultMessage(AppCommand.SAVE_ACTIVE));
-            stage.setWidth(520);
-            stage.setHeight(550);
-            panel.root().setStyle("-fx-font-size: 17px;");
-            ((SplitPane) panel.root().lookup("#fundTransfersWorkspaceSplit")).setDividerPositions(0.85);
-            panel.root().applyCss();
-            ((VBox) panel.root()).layout();
+            var window = panel.transferView().getScene().getWindow();
+            window.setWidth(520);
+            window.setHeight(550);
+            panel.transferView().setStyle("-fx-font-size: 17px;");
+            ((SplitPane) panel.transferView().lookup("#fundTransfersWorkspaceSplit")).setDividerPositions(0.85);
+            panel.transferView().applyCss();
+            panel.transferView().layout();
             return null;
         });
         await(() ->
         {
-            ScrollPane editor = (ScrollPane) panel.root().lookup("#fundTransfersEditorScroll");
+            ScrollPane editor = (ScrollPane) panel.transferView().lookup("#fundTransfersEditorScroll");
             return editor.getContent().getLayoutBounds().getWidth() > editor.getViewportBounds().getWidth()
                     && editor.getContent().getLayoutBounds().getHeight() > editor.getViewportBounds().getHeight()
                     && editor.lookupAll(".scroll-bar").stream().filter(node -> node instanceof ScrollBar bar && bar.isVisible()).count() == 2;
         });
         FxTestSupport.onFx(() ->
         {
-            TableView<?> table = (TableView<?>) panel.root().lookup("#fundTransfersTable");
+            TableView<?> table = (TableView<?>) panel.transferView().lookup("#fundTransfersTable");
             assertTrue(CompanyTableStateBinder.isCompanyStateOwned(table));
             CompanyTableStateBinder.saveNow(table);
             assertFalse(UiServiceRegistry.companyUiPreferences().loadState("DEFAULT", "ui.table.fund_transfers.").isEmpty());
-            assertEquals(2, ((SplitPane) panel.root().lookup("#fundTransfersWorkspaceSplit")).getItems().size());
+            assertEquals(2, ((SplitPane) panel.transferView().lookup("#fundTransfersWorkspaceSplit")).getItems().size());
             assertTrue(table.lookupAll(".scroll-bar").stream().anyMatch(node -> node instanceof ScrollBar bar && bar.isVisible()
                     && bar.getOrientation() == javafx.geometry.Orientation.HORIZONTAL));
             return null;
@@ -184,7 +186,7 @@ class FundTransfersPanelTest
         }
         String geometry = FxTestSupport.onFx(() ->
         {
-            ScrollPane editor = (ScrollPane) panel.root().lookup("#fundTransfersEditorScroll");
+            ScrollPane editor = (ScrollPane) panel.transferView().lookup("#fundTransfersEditorScroll");
             var content = (javafx.scene.layout.Region) editor.getContent();
             return "content=" + content.getLayoutBounds() + ", viewport=" + editor.getViewportBounds()
                     + ", minWidth=" + content.minWidth(-1) + ", prefWidth=" + content.prefWidth(-1)
@@ -197,18 +199,18 @@ class FundTransfersPanelTest
 
     private Button button(String suffix)
     {
-        return (Button) panel.root().lookup("#fundTransfers" + suffix);
+        return (Button) panel.transferView().lookup("#fundTransfers" + suffix);
     }
 
     private TextField text(String suffix)
     {
-        return (TextField) panel.root().lookup("#fundTransfers" + suffix);
+        return (TextField) panel.transferView().lookup("#fundTransfers" + suffix);
     }
 
     @SuppressWarnings("unchecked")
     private void select(String suffix, long id)
     {
-        ComboBox<Choice> combo = (ComboBox<Choice>) panel.root().lookup("#fundTransfers" + suffix);
+        ComboBox<Choice> combo = (ComboBox<Choice>) panel.transferView().lookup("#fundTransfers" + suffix);
         combo.setValue(combo.getItems().stream().filter(c -> c.id() == id).findFirst().orElseThrow());
     }
 }

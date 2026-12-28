@@ -5,18 +5,17 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
-import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
-import javafx.scene.control.Separator;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -26,6 +25,7 @@ import org.nonprofitbookkeeping.service.FiscalPeriodRange;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 /** Accounting-period fixed-asset depreciation preview, execution, and history workspace. */
 public class DepreciationRunsPanel implements AppPanel
@@ -33,7 +33,8 @@ public class DepreciationRunsPanel implements AppPanel
     private final BorderPane root = new BorderPane();
     private final TableView<DepreciationPeriodBatchService.Item> previewTable = new TableView<>();
     private final TableView<DepreciationPeriodBatchService.ExecutionItem> failures = new TableView<>();
-    private final SplitWorkspace results;
+    private final DetachedMaintenanceWindow completedWindow;
+    private final DetachedMaintenanceWindow failedWindow;
     private final ErrorAction openFailedAsset = new ErrorAction("depreciationOpenFailedAsset");
     private final javafx.scene.control.Hyperlink reviewFailedPeriod = PeriodCloseNavigation.failureLink("depreciationFailurePeriod");
     private CoaJsonReviewPane.Scope failureScope;
@@ -92,25 +93,27 @@ public class DepreciationRunsPanel implements AppPanel
         actions.getStyleClass().add("panel-action-row");
         HBox.setHgrow(notes, Priority.ALWAYS);
 
-        root.setTop(new VBox(6, title, period, actions, status, new Separator()));
         configurePreviewTable();
         configureRunTable();
         VBox previewRegion = tableRegion("Accounting-Period Preview", previewTable);
-        VBox runRegion = tableRegion("Completed Depreciation Runs", runs);
+        var runRegion = new BorderPane(runs);
+        runRegion.setId("depreciationCompletedWindow");
+        runRegion.setPadding(new Insets(8));
         configureFailedTable();
         VBox failedRegion = new VBox(6,
-                new javafx.scene.layout.FlowPane(8, 4, openFailedAsset, reviewFailedPeriod), failures);
+                new FlowPane(8, 4, openFailedAsset, reviewFailedPeriod), failures);
+        failedRegion.setId("depreciationFailedWindow");
+        failedRegion.setPadding(new Insets(8));
         VBox.setVgrow(failures, Priority.ALWAYS);
-        SplitPane split = new SplitPane();
-        results = new SplitWorkspace("depreciationResults", split, previewRegion)
-                .addContext("Completed Runs", runRegion)
-                .addContext("Failed Assets", failedRegion);
+        AppPanelId panelId = AppPanelId.DEPRECIATION_RUNS;
+        completedWindow = new DetachedMaintenanceWindow(root, runRegion, "Completed Depreciation Runs", panelId, Map.of());
+        failedWindow = new DetachedMaintenanceWindow(root, failedRegion, "Failed Assets", panelId, Map.of());
+        var windows = new FlowPane(8, 6, completedWindow.launcherButton("Open Completed Runs", "depreciationOpenCompleted"),
+                failedWindow.launcherButton("Open Failed Assets", "depreciationOpenFailures"));
+        SplitPane split = ResizablePanelHeader.split(new VBox(6, title, period, actions, windows, status),
+                previewRegion, "depreciation-runs", 0.30);
         split.setId("depreciationRunsSplit");
-        split.setOrientation(Orientation.VERTICAL);
-        split.setDividerPositions(0.55);
-        split.setMinSize(0.0, 0.0);
-        CompanySplitPaneStateBinder.bind(split, "depreciation-runs", 0.55);
-        root.setCenter(results);
+        root.setCenter(split);
         reload(null);
     }
 
@@ -121,6 +124,12 @@ public class DepreciationRunsPanel implements AppPanel
         {
             reload(null);
         }
+    }
+
+    @Override public void onPanelClosed()
+    {
+        completedWindow.close();
+        failedWindow.close();
     }
 
     private void configureFailedTable()
@@ -139,8 +148,11 @@ public class DepreciationRunsPanel implements AppPanel
             openFailedAsset.clear();
             PeriodCloseNavigation.clearFailure(reviewFailedPeriod);
             if (item == null || failureScope == null || !failureScope.currentScope()) return;
-            openFailedAsset.offer("Open asset", () -> DrillThroughCoordinator.openPanelWithContext(
-                    AppPanelId.ASSETS_REGISTER, "asset:record=" + item.assetId()));
+            openFailedAsset.offer("Open asset", () ->
+            {
+                failedWindow.close();
+                DrillThroughCoordinator.openPanelWithContext(AppPanelId.ASSETS_REGISTER, "asset:record=" + item.assetId());
+            });
             if (item.closedPeriod() != null)
                 PeriodCloseNavigation.showFailure(reviewFailedPeriod, item.closedPeriod(), failureScope.database());
         });
@@ -221,7 +233,7 @@ public class DepreciationRunsPanel implements AppPanel
         {
             failures.getItems().clear();
             failureScope = null;
-            results.select(0);
+            failedWindow.close();
         }
         run.setDisable(true);
         openReport.setDisable(true);
@@ -292,8 +304,8 @@ public class DepreciationRunsPanel implements AppPanel
                                 .filter(item -> item.outcome() == DepreciationPeriodBatchService.Outcome.FAILED).toList());
                         if (!failures.getItems().isEmpty())
                         {
-                            results.select(1);
                             failures.getSelectionModel().selectFirst();
+                            failedWindow.showWhenMounted();
                         }
                     }
                     String outcome = "Period depreciation finished: "

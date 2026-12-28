@@ -26,6 +26,7 @@ class PanelOverflowTest
 {
     @TempDir Path directory;
     private Stage stage;
+    private Stage auxiliary;
     private UiSessionState session;
     private DatabaseSelectionState oldDatabase;
     private MultiCompanyState oldCompany;
@@ -104,11 +105,15 @@ class PanelOverflowTest
     {
         FxTestSupport.onFx(() ->
         {
-            var panel = new PanelFactory().create(AppPanelId.MERCHANT_SETTLEMENT_ASSISTANT);
-            show(panel.root(), 480, 420); panel.root().setStyle("-fx-font-size: 18px;"); layout();
-            TabPane tabs = (TabPane) panel.root().lookup("#merchantSettlementWorkPanes");
-            ScrollPane form = (ScrollPane) panel.root().lookup("#merchantSettlementFormScroll");
-            assertSame(form, tabs.getTabs().get(0).getContent(), "Reuse the existing form rather than adding another ScrollPane");
+            var panel = (MerchantSettlementAssistantPanel) new PanelFactory().create(AppPanelId.MERCHANT_SETTLEMENT_ASSISTANT);
+            show(panel.root(), 480, 420);
+            panel.root().setStyle("-fx-font-size: 18px;");
+            layout();
+            assertHorizontalAccess((TableView<?>) panel.root().lookup("#merchantSettlementReceivables"));
+            ((Button) panel.root().lookup("#merchantSettlementOpenDraft")).fire();
+            narrowAuxiliary(panel.draftView(), 480, 420);
+            ScrollPane form = (ScrollPane) panel.draftView().lookup("#merchantSettlementFormScroll");
+            assertSame(form, ((BorderPane) panel.draftView()).getCenter(), "One form viewport");
             assertEquals(1, ownBars(form, Orientation.VERTICAL).size());
             assertEquals(1, ownBars(form, Orientation.HORIZONTAL).size());
             form.setHvalue(form.getHmax()); form.setVvalue(form.getVmax()); layout();
@@ -116,10 +121,10 @@ class PanelOverflowTest
             var content = form.getContent().localToScene(form.getContent().getBoundsInLocal());
             assertTrue(content.getMaxX() <= clip.getMaxX() + 1 && content.getMaxY() <= clip.getMaxY() + 1,
                     "Last form fields must be reachable on both axes");
-            assertHorizontalAccess((TableView<?>) panel.root().lookup("#merchantSettlementReceivables"));
             snapshot("settlement-draft");
-            tabs.getSelectionModel().select(1); layout();
-            assertHorizontalAccess((TableView<?>) panel.root().lookup("#merchantSettlementNmrItems"));
+            ((Button) panel.root().lookup("#merchantSettlementOpenNmr")).fire();
+            narrowAuxiliary(panel.nmrView(), 480, 420);
+            assertHorizontalAccess((TableView<?>) panel.nmrView().lookup("#merchantSettlementNmrItems"));
             snapshot("settlement-nmr");
             return null;
         });
@@ -156,21 +161,23 @@ class PanelOverflowTest
             snapshot("banking-editor");
             Label status = (Label) banking.root().lookup("#bankingStatus");
             assertTrue(status.isWrapText());
-            var workspace = new PanelFactory().create(AppPanelId.BANKING);
-            show(workspace.root(), 480, 560); workspace.root().setStyle("-fx-font-size: 18px;"); layout();
-            TabPane pages = (TabPane)workspace.root().lookup("#bankingWorkspacePages");
+            var workspace = (BankingWorkspacePanel) new PanelFactory().create(AppPanelId.BANKING);
+            show(workspace.root(), 480, 560);
+            ((Button) workspace.root().lookup("#bankingOpenWindow")).fire();
+            narrowAuxiliary(workspace.workspaceView(), 480, 560);
+            TabPane pages = (TabPane)workspace.workspaceView().lookup("#bankingWorkspacePages");
             for (int index=0;index<2;index++)
             {
                 pages.getSelectionModel().select(index); layout();
-                if (index==1) assertTrue(workspace.root().lookup("#bankingWorkspaceOpenJournal").isDisabled(),"No journal drill command without a selected entry");
-                var tables=workspace.root().lookupAll(".table-view").stream().filter(TableView.class::isInstance)
+                if (index==1) assertTrue(workspace.workspaceView().lookup("#bankingWorkspaceOpenJournal").isDisabled(),"No journal drill command without a selected entry");
+                var tables=workspace.workspaceView().lookupAll(".table-view").stream().filter(TableView.class::isInstance)
                         .map(node->(TableView<?>)node).filter(PanelOverflowTest::shown).toList();
                 assertFalse(tables.isEmpty(),"Each Banking work pane exposes its own table");
                 tables.forEach(this::assertHorizontalAccess);
                 String splitId=index==0?"banking-workspace-accounts":"banking-workspace-journal";
-                SplitPane split=(SplitPane)workspace.root().lookup("#"+splitId);
+                SplitPane split=(SplitPane)workspace.workspaceView().lookup("#"+splitId);
                 ScrollPane editor=(ScrollPane)split.getItems().get(1);
-                TextField field=(TextField)workspace.root().lookup(index==0?"#bankingWorkspaceNickname":"#bankingWorkspaceReference");
+                TextField field=(TextField)workspace.workspaceView().lookup(index==0?"#bankingWorkspaceNickname":"#bankingWorkspaceReference");
                 field.setMinWidth(700); field.setPrefWidth(700); layout();
                 assertEquals(1,ownBars(editor,Orientation.HORIZONTAL).size(),"One local horizontal owner for Banking pane "+index);
                 assertTrue(ownBars(editor,Orientation.VERTICAL).size()<=1,"No duplicated vertical form scrollbar");
@@ -180,10 +187,10 @@ class PanelOverflowTest
                 assertTrue(content.getMaxX()<=clip.getMaxX()+2,"The last form column must remain reachable");
             }
             pages.getSelectionModel().select(2); layout();
-            TabPane reconciliation=(TabPane)workspace.root().lookup("#bankingWorkspaceReconciliationPages");
+            TabPane reconciliation=(TabPane)workspace.workspaceView().lookup("#bankingWorkspaceReconciliationPages");
             reconciliation.getSelectionModel().select(0); layout();
             ScrollPane setup=(ScrollPane)reconciliation.getSelectionModel().getSelectedItem().getContent();
-            TextField ending=(TextField)workspace.root().lookup("#bankingWorkspaceStatementEnding");
+            TextField ending=(TextField)workspace.workspaceView().lookup("#bankingWorkspaceStatementEnding");
             ending.setMinWidth(700); ending.setPrefWidth(700); layout();
             assertEquals(1,ownBars(setup,Orientation.HORIZONTAL).size(),"Statement setup has local horizontal overflow");
             assertTrue(ownBars(setup,Orientation.VERTICAL).size()<=1,"No duplicated setup vertical scrollbar");
@@ -192,7 +199,7 @@ class PanelOverflowTest
             var setupContent=setup.getContent().localToScene(setup.getContent().getBoundsInLocal());
             assertTrue(setupContent.getMaxX()<=setupClip.getMaxX()+2,"Setup's final field column remains reachable");
             reconciliation.getSelectionModel().select(1); layout();
-            SplitPane matching=(SplitPane)workspace.root().lookup("#bankingWorkspaceMatchingSplit");
+            SplitPane matching=(SplitPane)workspace.workspaceView().lookup("#bankingWorkspaceMatchingSplit");
             assertEquals(2,matching.getItems().size());
             assertEquals(Orientation.HORIZONTAL,matching.getOrientation());
             for (double position : new double[]{.5, .05, .95})
@@ -204,7 +211,7 @@ class PanelOverflowTest
                     assertHorizontalAccess((TableView<?>) item.lookup(".table-view"));
                 }
             }
-            assertTrue(((Label)workspace.root().lookup("#bankingWorkspaceStatus")).isWrapText());
+            assertTrue(((Label)workspace.workspaceView().lookup("#bankingWorkspaceStatus")).isWrapText());
             assertEquals("Banking",new PanelFactory().create(AppPanelId.RECONCILIATION_RUNS).title());
             snapshot("banking-reconciliation");
             return null;
@@ -239,9 +246,12 @@ class PanelOverflowTest
             for (int i = 0; i < facts.size(); i++) assertTrue(((Label) content.getChildren().get(i)).getText().contains(facts.get(i).detail()));
             details.setExpanded(true); layout();
             assertTrue(details.isExpanded());
-            TabPane views = (TabPane) panel.root().lookup("#eventAccountingWorkPanes");
-            views.getSelectionModel().select(0); layout();
-            assertHorizontalAccess((TableView<?>) panel.root().lookup("#eventAccountingLinkedSplitsTable"));
+            ((Button) panel.root().lookup("#eventAccountingOpenLinked")).fire();
+            narrowAuxiliary(panel.linkedView(), 480, 560);
+            assertHorizontalAccess((TableView<?>) panel.linkedView().lookup("#eventAccountingLinkedSplitsTable"));
+            ((Button) panel.root().lookup("#eventAccountingOpenBank")).fire();
+            narrowAuxiliary(panel.bankView(), 480, 560);
+            assertHorizontalAccess((TableView<?>) panel.bankView().lookup(".table-view"));
             return null;
         });
     }
@@ -316,6 +326,7 @@ class PanelOverflowTest
 
     private void show(Node root, double width, double height)
     {
+        auxiliary = null;
         Scene scene = new Scene((Parent) root, width, height);
         scene.getStylesheets().add(getClass().getResource("/ui/styles.css").toExternalForm());
         stage.setScene(scene); stage.sizeToScene(); stage.show();
@@ -327,7 +338,7 @@ class PanelOverflowTest
         try
         {
             java.nio.file.Files.createDirectories(Path.of(output));
-            var pixels = stage.getScene().snapshot(null);
+            var pixels = (auxiliary == null ? stage : auxiliary).getScene().snapshot(null);
             var image = new java.awt.image.BufferedImage((int) pixels.getWidth(), (int) pixels.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
             for (int y = 0; y < image.getHeight(); y++)
             {
@@ -338,7 +349,22 @@ class PanelOverflowTest
         catch (java.io.IOException ex) { throw new java.io.UncheckedIOException(ex); }
     }
 
-    private void layout() { stage.getScene().getRoot().applyCss(); stage.getScene().getRoot().layout(); }
+    private void narrowAuxiliary(Parent view, double width, double height)
+    {
+        auxiliary = (Stage) view.getScene().getWindow();
+        auxiliary.setWidth(width);
+        auxiliary.setHeight(height);
+        view.setStyle("-fx-font-size: 18px;");
+        view.resize(width, height);
+        layout();
+    }
+
+    private void layout()
+    {
+        var view = (auxiliary == null ? stage : auxiliary).getScene().getRoot();
+        view.applyCss();
+        view.layout();
+    }
     private static List<ScrollBar> bars(Node node, Orientation orientation)
     {
         return node.lookupAll(".scroll-bar").stream().filter(ScrollBar.class::isInstance).map(ScrollBar.class::cast)

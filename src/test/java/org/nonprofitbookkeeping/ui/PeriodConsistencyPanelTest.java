@@ -83,7 +83,8 @@ class PeriodConsistencyPanelTest
                 LocalDate expectedEnd = LocalDate.of(2027, 6, 30);
                 assertEquals(selectedStart, picker(close, "periodCloseStartDate").getValue());
                 assertEquals(expectedEnd, picker(close, "periodCloseEndDate").getValue());
-                String period = ((Label) depreciation.root().lookup("#depreciationActivePeriod")).getText();
+                String period = ((Label) FxTestSupport.findById(
+                        depreciation.root(), "depreciationActivePeriod")).getText();
                 CompanyUiFormat format = CompanyUiFormat.activeCompany();
                 assertTrue(period.contains(format.formatDate(selectedStart)), period);
                 assertTrue(period.contains(format.formatDate(expectedEnd)), period);

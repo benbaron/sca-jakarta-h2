@@ -21,6 +21,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
@@ -40,6 +41,7 @@ import java.util.function.Function;
 /** Internal resource allocation, with immutable saved history and canonical reversals. */
 public final class FundTransfersPanel implements AppPanel
 {
+    private DetachedMaintenanceWindow transferWindow;
     private final VBox root = new VBox();
     private final TableView<FundTransferView> table = new TableView<>();
     private final ComboBox<Choice> from = new ComboBox<>();
@@ -95,10 +97,14 @@ public final class FundTransfersPanel implements AppPanel
                 status.warning("Select a transfer to open its transaction.");
                 return;
             }
+            transferWindow.close();
             DrillThroughCoordinator.openPanelWithContext(AppPanelId.JOURNAL_PANE, "Txn #" + row.transactionId());
         }, false);
         Button funds = action("Return to Funds", "fundTransfersFunds", () ->
-                DrillThroughCoordinator.openPanelWithContext(AppPanelId.FUNDS, ""), false);
+        {
+            transferWindow.close();
+            DrillThroughCoordinator.openPanelWithContext(AppPanelId.FUNDS, "");
+        }, false);
         Button reverse = action("Reverse Selected", "fundTransfersReverse", this::reverseSelected, true);
         reversalDate.setId("fundTransfersReversalDate");
         reason.setId("fundTransfersReason");
@@ -110,7 +116,7 @@ public final class FundTransfersPanel implements AppPanel
         UiPermissionGate.gate(reversalDate, ApplicationPermission.BOOKKEEPING_WRITE, "Choose reversal date");
         UiPermissionGate.gate(reason, ApplicationPermission.BOOKKEEPING_WRITE, "Explain reversal");
         FlowPane correction = new FlowPane(8, 6, new Label("Reversal date"), reversalDate, reason, reverse);
-        VBox header = new VBox(6, title, new FlowPane(8, 6, add, save, refresh, journal, funds), correction, status, retention);
+        VBox header = new VBox(6, new FlowPane(8, 6, add, save, refresh, journal, funds), correction, status, retention);
         ScrollPane headerScroll = scroll(header, "fundTransfersHeaderScroll");
         headerScroll.setPrefHeight(200);
 
@@ -159,11 +165,12 @@ public final class FundTransfersPanel implements AppPanel
         workspace.setOrientation(Orientation.VERTICAL);
         workspace.setId("fundTransfersWorkspaceSplit");
         workspace.setMinSize(0, 0);
-        WorkPaneTabs context = SplitWorkspace.fixed("fundTransfersWorkPanes", "History and new transfer", workspace);
-        VBox.setVgrow(context, Priority.ALWAYS);
-        root.getChildren().setAll(headerScroll, context);
         persistDivider(workspace, "workspace", 0.55);
-        FullTextTooltipInstaller.install(root);
+        var window = new BorderPane(ResizablePanelHeader.split(headerScroll, workspace, "fund-transfers", 0.30));
+        window.setId("fundTransfersWindow");
+        window.setPadding(new Insets(8));
+        transferWindow = new DetachedMaintenanceWindow(root, window, "History and New Transfer", AppPanelId.FUND_TRANSFERS, add, save);
+        root.getChildren().setAll(title, transferWindow.launcherButton("Open History and New Transfer", "fundTransfersOpenWindow"));
     }
 
     private void persistDivider(SplitPane split, String name, double fallback)
@@ -381,6 +388,10 @@ public final class FundTransfersPanel implements AppPanel
     {
         return root;
     }
+
+    javafx.scene.Parent transferView() { return transferWindow.view(); }
+
+    @Override public void onPanelClosed() { transferWindow.close(); }
     @Override
     public boolean hasUnsavedChanges()
     {
@@ -405,6 +416,7 @@ public final class FundTransfersPanel implements AppPanel
     @Override
     public void onNew()
     {
+        transferWindow.showWhenMounted();
         if (!dirty || discardConfirmation.getAsBoolean())
         {
             newDraft();

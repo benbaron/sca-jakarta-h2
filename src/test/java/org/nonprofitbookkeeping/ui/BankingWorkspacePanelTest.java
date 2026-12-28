@@ -71,9 +71,10 @@ class BankingWorkspacePanelTest
                                               ()->"SCA", database::toString, ()->new StubPanel(), ()->new StubPanel());
             PanelViewport.prepare(panel.root(), "banking-workspace-production-test");
             stage = new Stage();
-            Scene scene = new Scene((Parent)panel.root(), 1000, 740);
+            Scene scene = new Scene((Parent) panel.root(), 1000, 740);
             scene.getStylesheets().add(getClass().getResource("/ui/styles.css").toExternalForm());
             stage.setScene(scene); stage.show();
+            openBanking();
             panel.onPanelShown();
             return null;
         });
@@ -107,40 +108,40 @@ class BankingWorkspacePanelTest
         FxTestSupport.onFx(()->
         {
             pages().getSelectionModel().select(2);
-            assertTrue(panel.root().lookup("#bankingWorkspaceFirstOpeningPane").isVisible());
+            assertTrue(panel.workspaceView().lookup("#bankingWorkspaceFirstOpeningPane").isVisible());
             assertTrue(button("bankingWorkspaceComplete").isDisabled());
             assertEquals("Confirm the starting balance in Statement setup.", reconciliationResult());
-            var remedy = (javafx.scene.control.Hyperlink) panel.root().lookup("#bankingCompletionRemedy");
+            var remedy = (javafx.scene.control.Hyperlink) panel.workspaceView().lookup("#bankingCompletionRemedy");
             assertEquals("Open Statement setup", remedy.getText());
-            assertTrue(panel.root().lookup("#bankingWorkspaceResult").getPseudoClassStates()
+            assertTrue(panel.workspaceView().lookup("#bankingWorkspaceResult").getPseudoClassStates()
                     .contains(WorkspaceTextContrastEnforcer.ERROR_TEXT));
             remedy.fire();
             assertEquals(0, reconciliationPages().getSelectionModel().getSelectedIndex());
             text("bankingWorkspaceFirstOpening").clear();
-            ((CheckBox)panel.root().lookup("#bankingWorkspaceOpeningReviewed")).setSelected(true);
+            ((CheckBox)panel.workspaceView().lookup("#bankingWorkspaceOpeningReviewed")).setSelected(true);
             button("bankingWorkspaceConfirmOpening").fire();
             assertFalse(account().isDisabled());
-            assertTrue(panel.root().lookup("#bankingWorkspaceFirstOpeningPane").isVisible());
+            assertTrue(panel.workspaceView().lookup("#bankingWorkspaceFirstOpeningPane").isVisible());
             text("bankingWorkspaceFirstOpening").setText("0.00");
             button("bankingWorkspaceConfirmOpening").fire(); return null;
         });
-        await(()->!account().isDisabled() && !panel.root().lookup("#bankingWorkspaceFirstOpeningPane").isVisible());
+        await(()->!account().isDisabled() && !panel.workspaceView().lookup("#bankingWorkspaceFirstOpeningPane").isVisible());
         FxTestSupport.onFx(() ->
         {
             assertFalse(button("bankingWorkspaceCorrectOpening").isDisabled());
             button("bankingWorkspaceCorrectOpening").fire();
             text("bankingWorkspaceFirstOpening").setText("0.00");
-            ((CheckBox)panel.root().lookup("#bankingWorkspaceOpeningReviewed")).setSelected(true);
+            ((CheckBox)panel.workspaceView().lookup("#bankingWorkspaceOpeningReviewed")).setSelected(true);
             assertEquals("Confirm starting balance",panel.commandLabel(AppCommand.SAVE_ACTIVE));
             panel.onSave();
             return null;
         });
-        await(() -> !account().isDisabled() && !panel.root().lookup("#bankingWorkspaceFirstOpeningPane").isVisible());
+        await(() -> !account().isDisabled() && !panel.workspaceView().lookup("#bankingWorkspaceFirstOpeningPane").isVisible());
         FxTestSupport.onFx(()->
         {
             reconciliationPages().getSelectionModel().select(1);
             assertEquals("Match the remaining statement entry in Match entries.", reconciliationResult());
-            var remedy = (javafx.scene.control.Hyperlink) panel.root().lookup("#bankingCompletionRemedy");
+            var remedy = (javafx.scene.control.Hyperlink) panel.workspaceView().lookup("#bankingCompletionRemedy");
             assertEquals("Show next unmatched entry", remedy.getText());
             remedy.fire();
             assertEquals(statements().getItems().get(0), statements().getSelectionModel().getSelectedItem());
@@ -206,7 +207,7 @@ class BankingWorkspacePanelTest
             button("bankingWorkspaceComplete").fire(); return null;
         });
         await(()->!account().isDisabled() &&
-              ((Label)panel.root().lookup("#bankingWorkspaceResult")).getText().contains("Completed"));
+              ((Label)panel.workspaceView().lookup("#bankingWorkspaceResult")).getText().contains("Completed"));
         FxTestSupport.onFx(()-> {assertTrue(button("bankingWorkspaceUnmatch").isDisabled()); assertTrue(button("bankingWorkspaceSaveProgress").isDisabled()); return null;});
     }
 
@@ -226,7 +227,7 @@ class BankingWorkspacePanelTest
             reconciliationPages().getSelectionModel().select(1);
             assertTrue(statements().getItems().isEmpty());
             assertTrue(candidates().getItems().isEmpty());
-            assertEquals(2, visibleSplitLeaves(panel.root()));
+            assertEquals(2, visibleSplitLeaves(panel.workspaceView()));
             assertTrue(reconciliationResult().contains("statement ending date and balance"));
             Button openSetup = button("bankingWorkspaceOpenStatementSetup");
             assertTrue(openSetup.isVisible());
@@ -234,7 +235,7 @@ class BankingWorkspacePanelTest
             assertEquals(0, reconciliationPages().getSelectionModel().getSelectedIndex());
             assertEquals("Start reconciliation", panel.commandLabel(AppCommand.SAVE_ACTIVE));
             assertEquals("Start reconciliation", button("bankingWorkspaceSaveProgress").getText());
-            ((DatePicker)panel.root().lookup("#bankingWorkspaceStatementEnd")).setValue(end);
+            ((DatePicker)panel.workspaceView().lookup("#bankingWorkspaceStatementEnd")).setValue(end);
             text("bankingWorkspaceStatementEnding").setText("123.45");
             panel.onSave();
             return null;
@@ -267,18 +268,25 @@ class BankingWorkspacePanelTest
         }
         FxTestSupport.onFx(() -> {panel.onPanelShown();return null;});
         await(() -> !account().isDisabled());
-        FxTestSupport.onFx(()-> {snapshot("accounts"); text("bankingWorkspaceNickname").setText("Checking draft"); account().getSelectionModel().select(1); return null;});
+        FxTestSupport.onFx(()-> {snapshot("accounts"); text("bankingWorkspaceNickname").setText("Checking draft");
+            var banking = (Stage) panel.workspaceView().getScene().getWindow();
+            assertSame(stage, banking.getOwner());
+            assertTrue(banking.isResizable());
+            banking.close();
+            openBanking();
+            assertEquals("Checking draft", text("bankingWorkspaceNickname").getText());
+            account().getSelectionModel().select(1); return null;});
         await(()->!account().isDisabled() && account().getValue().id() == 3002);
         FxTestSupport.onFx(()->
         {
             pages().getSelectionModel().select(1);
-            ((Parent)panel.root()).applyCss(); ((Parent)panel.root()).layout();
-            assertTrue(((Label)panel.root().lookup("#bankingWorkspaceEntryBank")).getText().contains("Savings"));
-            assertEquals("",((Label)panel.root().lookup("#bankingWorkspaceEntryDate")).getText());
+            ((Parent)panel.workspaceView()).applyCss(); ((Parent)panel.workspaceView()).layout();
+            assertTrue(((Label)panel.workspaceView().lookup("#bankingWorkspaceEntryBank")).getText().contains("Savings"));
+            assertEquals("",((Label)panel.workspaceView().lookup("#bankingWorkspaceEntryDate")).getText());
             assertTrue(button("bankingWorkspaceOpenJournal").isDisabled());
             pages().getSelectionModel().select(2);
-            ((Parent)panel.root()).applyCss(); ((Parent)panel.root()).layout();
-            assertEquals(LocalDate.of(2026,3,10),((DatePicker)panel.root().lookup("#bankingWorkspaceFirstDate")).getValue());
+            ((Parent)panel.workspaceView()).applyCss(); ((Parent)panel.workspaceView()).layout();
+            assertEquals(LocalDate.of(2026,3,10),((DatePicker)panel.workspaceView().lookup("#bankingWorkspaceFirstDate")).getValue());
             assertEquals("",text("bankingWorkspaceFirstOpening").getText());
             pages().getSelectionModel().select(0);
             text("bankingWorkspaceNickname").setText("Savings draft"); account().getSelectionModel().select(0); return null;
@@ -287,33 +295,34 @@ class BankingWorkspacePanelTest
         FxTestSupport.onFx(()->
         {
             assertEquals("Checking draft", text("bankingWorkspaceNickname").getText()); assertTrue(panel.hasUnsavedChanges());
-            pages().getSelectionModel().select(1); ((Parent)panel.root()).applyCss(); ((Parent)panel.root()).layout(); snapshot("bank-journal");
-            pages().getSelectionModel().select(2); ((Parent)panel.root()).applyCss(); ((Parent)panel.root()).layout(); snapshot("first-opening");
-            stage.setWidth(650); stage.setHeight(520); panel.root().setStyle("-fx-font-size: 19px;");
+            pages().getSelectionModel().select(1); ((Parent)panel.workspaceView()).applyCss(); ((Parent)panel.workspaceView()).layout(); snapshot("bank-journal");
+            pages().getSelectionModel().select(2); ((Parent)panel.workspaceView()).applyCss(); ((Parent)panel.workspaceView()).layout(); snapshot("first-opening");
+            var window = panel.workspaceView().getScene().getWindow();
+            window.setWidth(650); window.setHeight(520); panel.workspaceView().setStyle("-fx-font-size: 19px;");
             for (int page = 0; page < 3; page++)
             {
                 pages().getSelectionModel().select(page);
                 if (page == 2) reconciliationPages().getSelectionModel().select(1);
-                ((Parent)panel.root()).applyCss();
-                ((Parent)panel.root()).layout();
-                var split = (SplitPane)panel.root().lookup(page == 0 ? "#banking-workspace-accounts" : page == 1 ?
+                ((Parent)panel.workspaceView()).applyCss();
+                ((Parent)panel.workspaceView()).layout();
+                var split = (SplitPane)panel.workspaceView().lookup(page == 0 ? "#banking-workspace-accounts" : page == 1 ?
                         "#banking-workspace-journal" : "#bankingWorkspaceMatchingSplit");
                 assertNotNull(split);
                 assertEquals(page == 2 ? Orientation.HORIZONTAL : Orientation.VERTICAL, split.getOrientation());
                 split.setDividerPositions(.5);
                 assertFalse(split.lookupAll(".split-pane-divider").isEmpty());
-                assertEquals(2, visibleSplitLeaves(panel.root()), "Count header splits too; never allow a third pane");
-                for (var node : panel.root().lookupAll(".table-view"))
+                assertEquals(2, visibleSplitLeaves(panel.workspaceView()), "Count header splits too; never allow a third pane");
+                for (var node : panel.workspaceView().lookupAll(".table-view"))
                 {
                     assertEquals(TableView.UNCONSTRAINED_RESIZE_POLICY, ((TableView<?>)node).getColumnResizePolicy());
                 }
             }
             reconciliationPages().getSelectionModel().select(0);
-            ((Parent)panel.root()).applyCss();
-            ((Parent)panel.root()).layout();
-            assertEquals(1, visibleSplitLeaves(panel.root()), "Statement setup uses one full-height viewport");
-            assertTrue(panel.root().lookup("#bankingWorkspaceFirstOpeningPane").isVisible());
-            assertFalse(panel.root().lookupAll(".scroll-pane").isEmpty());
+            ((Parent)panel.workspaceView()).applyCss();
+            ((Parent)panel.workspaceView()).layout();
+            assertEquals(1, visibleSplitLeaves(panel.workspaceView()), "Statement setup uses one full-height viewport");
+            assertTrue(panel.workspaceView().lookup("#bankingWorkspaceFirstOpeningPane").isVisible());
+            assertFalse(panel.workspaceView().lookupAll(".scroll-pane").isEmpty());
             MainWindow.sharedSessionState().setAuthenticatedUser(UiPermissionTestSessions.viewer().withCompany("SCA", java.util.Set.of(ReservedSecurityRole.VIEWER), java.time.Instant.now()));
             assertTrue(button("bankingWorkspaceConfirmOpening").isDisabled()); return null;
         });
@@ -336,6 +345,7 @@ class BankingWorkspacePanelTest
             assertFalse(button("bankingWorkspaceImport").isDisabled());
             button("bankingWorkspaceImport").fire();
             assertEquals(AppPanelId.IMPORT_PREVIEW,opened.get());
+            assertNull(panel.workspaceView().getScene());
             var request=BankImportNavigationContext.parseImportRequest(DrillThroughCoordinator.consumeContext(AppPanelId.IMPORT_PREVIEW)).orElseThrow();
             assertEquals(3002,request.bankAccountId()); assertEquals(0,request.reconciliationSessionId());
             return null;
@@ -361,10 +371,10 @@ class BankingWorkspacePanelTest
             assertFalse(account().isDisabled());
             assertTrue(new BankReconciliationWorkspaceService(jpa).listSessionsForAccount("SCA",3002).isEmpty());
             button("bankingWorkspaceUseImported").fire();
-            assertEquals(LocalDate.of(2026,3,31),((DatePicker)panel.root().lookup("#bankingWorkspaceStatementEnd")).getValue());
+            assertEquals(LocalDate.of(2026,3,31),((DatePicker)panel.workspaceView().lookup("#bankingWorkspaceStatementEnd")).getValue());
             button("bankingWorkspaceSaveProgress").fire();return null;
         });
-        await(()->!account().isDisabled() && panel.root().lookup("#bankingWorkspaceFirstOpeningPane").isVisible());
+        await(()->!account().isDisabled() && panel.workspaceView().lookup("#bankingWorkspaceFirstOpeningPane").isVisible());
         var sessions=new BankReconciliationWorkspaceService(jpa).listSessionsForAccount("SCA",3002);
         assertEquals(1,sessions.size());
         assertFalse(new BankReconciliationWorkspaceService(jpa).opening(sessions.get(0).id()).confirmed());
@@ -467,10 +477,10 @@ class BankingWorkspacePanelTest
             text("bankingWorkspaceManualReference").setText("D-000007");
             text("bankingWorkspaceManualAmount").setText("17.501");
             button("bankingWorkspaceSaveManual").fire();
-            assertTrue(((Label)panel.root().lookup("#bankingWorkspaceStatus")).getText().contains("whole-cent"));
+            assertTrue(((Label)panel.workspaceView().lookup("#bankingWorkspaceStatus")).getText().contains("whole-cent"));
             assertEquals("17.501",text("bankingWorkspaceManualAmount").getText());
             assertTrue(panel.hasUnsavedChanges());
-            assertEquals(1,visibleSplitLeaves(panel.root()));
+            assertEquals(1,visibleSplitLeaves(panel.workspaceView()));
             assertEquals(before,new BankReconciliationWorkspaceService(jpa).load(sessionId).statementEntries().size());
             text("bankingWorkspaceManualAmount").setText("17.50");
             reconciliationPages().getSelectionModel().select(1);
@@ -482,12 +492,12 @@ class BankingWorkspacePanelTest
         });
         FxTestSupport.onFx(() ->
         {
-            ((Parent)panel.root()).applyCss(); ((Parent)panel.root()).layout();
+            ((Parent)panel.workspaceView()).applyCss(); ((Parent)panel.workspaceView()).layout();
             snapshot("manual-entry-inline");
             panel.onSave();
             return null;
         });
-        await(() -> !account().isDisabled() && !panel.root().lookup("#bankingWorkspaceManualEditor").isVisible());
+        await(() -> !account().isDisabled() && !panel.workspaceView().lookup("#bankingWorkspaceManualEditor").isVisible());
         var saved = new BankReconciliationWorkspaceService(jpa).load(sessionId);
         assertEquals(before+1,saved.statementEntries().size());
         var row = saved.statementEntries().stream().filter(entry -> "Manual deposit".equals(entry.description())).findFirst().orElseThrow();
@@ -542,7 +552,7 @@ class BankingWorkspacePanelTest
         await(() -> !account().isDisabled() && history().getValue().id()==sessionId);
         FxTestSupport.onFx(() ->
         {
-            assertTrue(panel.root().lookup("#bankingWorkspaceManualEditor").isVisible());
+            assertTrue(panel.workspaceView().lookup("#bankingWorkspaceManualEditor").isVisible());
             assertEquals("March draft",text("bankingWorkspaceManualDescription").getText());
             assertEquals("5.00",text("bankingWorkspaceManualAmount").getText());
             button("bankingWorkspaceCancelManual").fire();
@@ -554,7 +564,7 @@ class BankingWorkspacePanelTest
         await(() -> !account().isDisabled() && history().getValue().id()==april);
         FxTestSupport.onFx(() ->
         {
-            assertTrue(panel.root().lookup("#bankingWorkspaceManualEditor").isVisible());
+            assertTrue(panel.workspaceView().lookup("#bankingWorkspaceManualEditor").isVisible());
             assertEquals("April draft",text("bankingWorkspaceManualDescription").getText());
             assertEquals("8.00",text("bankingWorkspaceManualAmount").getText());
             button("bankingWorkspaceCancelManual").fire();
@@ -573,22 +583,22 @@ class BankingWorkspacePanelTest
             pages().getSelectionModel().select(2);
             text("bankingWorkspaceStatementEnding").setText("123.45");
             text("bankingWorkspaceFirstOpening").setText("99.00");
-            ((DatePicker)panel.root().lookup("#bankingWorkspaceStatementEnd")).setValue(LocalDate.of(2026,3,31));
+            ((DatePicker)panel.workspaceView().lookup("#bankingWorkspaceStatementEnd")).setValue(LocalDate.of(2026,3,31));
             for (int pass = 0; pass < 2; pass++)
             {
                 reconciliationPages().getSelectionModel().select(1);
-                ((Parent)panel.root()).applyCss(); ((Parent)panel.root()).layout();
-                assertEquals(2, visibleSplitLeaves(panel.root()));
+                ((Parent)panel.workspaceView()).applyCss(); ((Parent)panel.workspaceView()).layout();
+                assertEquals(2, visibleSplitLeaves(panel.workspaceView()));
                 assertNotNull(statements()); assertNotNull(candidates());
                 reconciliationPages().getSelectionModel().select(0);
-                ((Parent)panel.root()).applyCss(); ((Parent)panel.root()).layout();
-                assertEquals(1, visibleSplitLeaves(panel.root()));
+                ((Parent)panel.workspaceView()).applyCss(); ((Parent)panel.workspaceView()).layout();
+                assertEquals(1, visibleSplitLeaves(panel.workspaceView()));
                 assertEquals("123.45",text("bankingWorkspaceStatementEnding").getText());
                 assertEquals("99.00",text("bankingWorkspaceFirstOpening").getText());
-                assertEquals(LocalDate.of(2026,3,31),((DatePicker)panel.root().lookup("#bankingWorkspaceStatementEnd")).getValue());
+                assertEquals(LocalDate.of(2026,3,31),((DatePicker)panel.workspaceView().lookup("#bankingWorkspaceStatementEnd")).getValue());
                 assertTrue(panel.hasUnsavedChanges());
             }
-            assertTrue(((javafx.scene.layout.BorderPane)panel.root()).getTop().getBoundsInParent().getHeight() < 140,
+            assertTrue(((javafx.scene.layout.BorderPane)panel.workspaceView()).getTop().getBoundsInParent().getHeight() < 140,
                     "Shared bank selector must stay compact at normal window size");
             return null;
         });
@@ -610,6 +620,7 @@ class BankingWorkspacePanelTest
         FxTestSupport.onFx(() ->
         {
             assertEquals(3001,account().getValue().id());
+            assertSame(stage, ((Stage) panel.workspaceView().getScene().getWindow()).getOwner());
             assertEquals(1,reconciliationPages().getSelectionModel().getSelectedIndex());
             assertFalse(statements().getItems().isEmpty());
             assertFalse(candidates().getItems().isEmpty());
@@ -617,9 +628,14 @@ class BankingWorkspacePanelTest
         });
     }
 
+    private void openBanking()
+    {
+        ((Button) panel.root().lookup("#bankingOpenWindow")).fire();
+    }
+
     private String reconciliationResult()
     {
-        return ((Label)panel.root().lookup("#bankingWorkspaceResult")).getText();
+        return ((Label)panel.workspaceView().lookup("#bankingWorkspaceResult")).getText();
     }
 
     /** Counts actual selected split leaves, deliberately without the old control-header exception. */
@@ -642,7 +658,7 @@ class BankingWorkspacePanelTest
         {
             long windows = javafx.stage.Window.getWindows().stream().filter(javafx.stage.Window::isShowing).count();
             button("bankingWorkspaceManual").fire();
-            Parent editor = (Parent)panel.root().lookup("#bankingWorkspaceManualEditor");
+            Parent editor = (Parent)panel.workspaceView().lookup("#bankingWorkspaceManualEditor");
             assertTrue(editor.isVisible());
             assertTrue(editor.isManaged());
             assertEquals(windows,javafx.stage.Window.getWindows().stream().filter(javafx.stage.Window::isShowing).count(),
@@ -661,7 +677,7 @@ class BankingWorkspacePanelTest
         }
         try
         {
-            var pixels = stage.getScene().snapshot(null);
+            var pixels = panel.workspaceView().getScene().snapshot(null);
             var image = new java.awt.image.BufferedImage((int)pixels.getWidth(), (int)pixels.getHeight(),
                     java.awt.image.BufferedImage.TYPE_INT_ARGB);
             for (int y = 0; y < image.getHeight(); y++)
@@ -679,33 +695,33 @@ class BankingWorkspacePanelTest
 
     @SuppressWarnings("unchecked") ComboBox<BankingWorkspaceQuery.AccountView> account()
     {
-        return (ComboBox<BankingWorkspaceQuery.AccountView>)panel.root().lookup("#bankingWorkspaceAccount");
+        return (ComboBox<BankingWorkspaceQuery.AccountView>)panel.workspaceView().lookup("#bankingWorkspaceAccount");
     }
     @SuppressWarnings("unchecked") TableView<BankingWorkspaceQuery.AccountView> accounts()
     {
-        return (TableView<BankingWorkspaceQuery.AccountView>)panel.root().lookup("#bankingWorkspaceAccounts");
+        return (TableView<BankingWorkspaceQuery.AccountView>)panel.workspaceView().lookup("#bankingWorkspaceAccounts");
     }
     @SuppressWarnings("unchecked") TableView<BankingWorkspaceQuery.BankItem> journal()
     {
-        return (TableView<BankingWorkspaceQuery.BankItem>)panel.root().lookup("#bankingWorkspaceJournal");
+        return (TableView<BankingWorkspaceQuery.BankItem>)panel.workspaceView().lookup("#bankingWorkspaceJournal");
     }
     @SuppressWarnings("unchecked") TableView<BankingWorkspaceQuery.BankItem> candidates()
     {
-        return (TableView<BankingWorkspaceQuery.BankItem>)panel.root().lookup("#bankingWorkspaceCandidates");
+        return (TableView<BankingWorkspaceQuery.BankItem>)panel.workspaceView().lookup("#bankingWorkspaceCandidates");
     }
     @SuppressWarnings("unchecked") TableView<BankReconciliationWorkspaceService.StatementEntryView> statements()
     {
         return (TableView<BankReconciliationWorkspaceService.StatementEntryView>)
-               panel.root().lookup("#bankingWorkspaceStatements");
+               panel.workspaceView().lookup("#bankingWorkspaceStatements");
     }
     TabPane pages()
     {
-        return (TabPane)panel.root().lookup("#bankingWorkspacePages");
+        return (TabPane)panel.workspaceView().lookup("#bankingWorkspacePages");
     }
     @SuppressWarnings("unchecked")
     ComboBox<BankReconciliationWorkspaceService.SessionSummary> history()
     {
-        return (ComboBox<BankReconciliationWorkspaceService.SessionSummary>)panel.root().lookup("#bankingWorkspaceHistory");
+        return (ComboBox<BankReconciliationWorkspaceService.SessionSummary>)panel.workspaceView().lookup("#bankingWorkspaceHistory");
     }
     private void selectSession(long id)
     {
@@ -713,15 +729,15 @@ class BankingWorkspacePanelTest
     }
     TabPane reconciliationPages()
     {
-        return (TabPane)panel.root().lookup("#bankingWorkspaceReconciliationPages");
+        return (TabPane)panel.workspaceView().lookup("#bankingWorkspaceReconciliationPages");
     }
     Button button(String id)
     {
-        return (Button)panel.root().lookup("#" + id);
+        return (Button)panel.workspaceView().lookup("#" + id);
     }
     TextField text(String id)
     {
-        return (TextField)panel.root().lookup("#" + id);
+        return (TextField)panel.workspaceView().lookup("#" + id);
     }
     private static void await(BooleanSupplier condition)
     {

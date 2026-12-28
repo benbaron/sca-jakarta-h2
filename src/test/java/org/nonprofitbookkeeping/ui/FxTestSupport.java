@@ -82,6 +82,23 @@ final class FxTestSupport
         return children.map(child -> findById(child, id)).filter(java.util.Objects::nonNull).findFirst().orElse(null);
     }
 
+    static Node findImportControl(ImportPreviewPanel panel, String id)
+    {
+        Node inline = findById(panel.root(), id);
+        if (inline != null) return inline;
+        return panel.workflowViews().stream().map(view -> findById(view, id))
+                .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+    }
+
+    static Node findOwnedControl(javafx.stage.Window owner, String id)
+    {
+        return javafx.stage.Window.getWindows().stream()
+                .filter(window -> window instanceof javafx.stage.Stage stage && stage.getOwner() == owner)
+                .filter(window -> window.getScene() != null)
+                .map(window -> findById(window.getScene().getRoot(), id))
+                .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+    }
+
     static <T> T onFx(Callable<T> callable)
     {
         initToolkitOrSkip();
