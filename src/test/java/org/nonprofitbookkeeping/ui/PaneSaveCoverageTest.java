@@ -304,7 +304,7 @@ class PaneSaveCoverageTest
     }
 
     @Test
-    void inventoryAndReadOnlyViewsNeverAdvertiseAnInactiveSave()
+    void inventoryAndReadOnlyViewsNeverAdvertiseAnInactiveSave() throws Exception
     {
         FxTestSupport.onFx(() ->
         {
@@ -313,6 +313,11 @@ class PaneSaveCoverageTest
             assertTrue(saveButton().getTooltip().getText().contains("Open New Item"));
             window.executeCommand(AppCommand.NEW_ACTIVE);
             assertFalse(saveMenu().isDisable());
+            return null;
+        });
+        await(() -> FxTestSupport.findOwnedControl(stage, "inventoryItemCancelButton") != null);
+        FxTestSupport.onFx(() ->
+        {
             ((Button) FxTestSupport.findOwnedControl(stage, "inventoryItemCancelButton")).fire();
             assertTrue(saveMenu().isDisable());
             window.openPanel(AppPanelId.HELP);

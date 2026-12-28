@@ -17,6 +17,7 @@ final class DetachedMaintenanceWindow
     private final String title;
     private final Map<AppCommand, Runnable> commands;
     private Stage stage;
+    private boolean waitingForScene;
 
     DetachedMaintenanceWindow(Parent launcher, Parent view, String title, AppPanelId panelId,
                               Button newRecord, Button saveRecord)
@@ -41,6 +42,11 @@ final class DetachedMaintenanceWindow
         launcher.sceneProperty().addListener((observable, before, after) ->
         {
             if (before != null && before != after) close();
+            if (after != null && waitingForScene)
+            {
+                waitingForScene = false;
+                Platform.runLater(this::show);
+            }
         });
     }
 
@@ -56,7 +62,7 @@ final class DetachedMaintenanceWindow
 
     void showWhenMounted()
     {
-        if (launcher.getScene() == null) Platform.runLater(this::show);
+        if (launcher.getScene() == null) waitingForScene = true;
         else show();
     }
 
@@ -106,6 +112,7 @@ final class DetachedMaintenanceWindow
 
     void close()
     {
+        waitingForScene = false;
         if (stage != null) stage.hide();
     }
 

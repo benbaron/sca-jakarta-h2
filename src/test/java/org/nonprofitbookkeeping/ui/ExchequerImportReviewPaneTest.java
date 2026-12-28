@@ -68,6 +68,7 @@ class ExchequerImportReviewPaneTest
             WorkspaceTextContrastEnforcer.install(workspace);
             applyTheme(UiThemePreference.LIGHT);
             stage.show();
+            button("importOpenFiles").fire();
             button("previewExchequerCsvButton").fire();
             return null;
         });
@@ -110,6 +111,7 @@ class ExchequerImportReviewPaneTest
         {
             assertTrue(panel.hasUnsavedChanges());
             button("backFromExchequerReview").fire();
+            button("importOpenFiles").fire();
             assertNotNull(button("previewExchequerCsvButton"));
             button("previewExchequerCsvButton").fire();
             stage.getScene().getRoot().applyCss();
@@ -1405,7 +1407,7 @@ class ExchequerImportReviewPaneTest
 
     private Button button(String id)
     {
-        return (Button) panel.root().lookup("#" + id);
+        return (Button) FxTestSupport.findImportControl(panel, id);
     }
 
     private TableView<?> table(String id)
