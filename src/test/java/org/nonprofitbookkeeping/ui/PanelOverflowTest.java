@@ -195,7 +195,15 @@ class PanelOverflowTest
             SplitPane matching=(SplitPane)workspace.root().lookup("#bankingWorkspaceMatchingSplit");
             assertEquals(2,matching.getItems().size());
             assertEquals(Orientation.HORIZONTAL,matching.getOrientation());
-            matching.getItems().forEach(item->assertHorizontalAccess((TableView<?>)item.lookup(".table-view")));
+            for (double position : new double[]{.5, .05, .95})
+            {
+                matching.setDividerPositions(position);
+                layout();
+                for (Node item : matching.getItems())
+                {
+                    assertHorizontalAccess((TableView<?>) item.lookup(".table-view"));
+                }
+            }
             assertTrue(((Label)workspace.root().lookup("#bankingWorkspaceStatus")).isWrapText());
             assertEquals("Banking",new PanelFactory().create(AppPanelId.RECONCILIATION_RUNS).title());
             snapshot("banking-reconciliation");
@@ -360,6 +368,7 @@ class PanelOverflowTest
         var header = table.lookupAll(".column-header").stream().filter(TableColumnHeader.class::isInstance)
                 .map(TableColumnHeader.class::cast).filter(item -> item.getTableColumn() == last).findFirst().orElseThrow();
         var h = header.localToScene(header.getBoundsInLocal()); var t = table.localToScene(table.getBoundsInLocal());
-        assertTrue(h.getMaxX() <= t.getMaxX() + 2 && h.getMaxX() > t.getMinX(), "The last column must be reachable");
+        assertTrue(h.getMaxX() <= t.getMaxX() + 2 && h.getMaxX() > t.getMinX(),
+                "The last column must be reachable for " + table.getId());
     }
 }
