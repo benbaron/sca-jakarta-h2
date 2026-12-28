@@ -1,12 +1,12 @@
 ---
-plan_version: 615
+plan_version: 616
 active_phase: P29
 active_slice: P29-C19
 active_status: VERIFYING
 active_branch: codex/P29-C19-maintenance-windows
-active_pull_request: null
+active_pull_request: 481
 active_head: 2df142592aeb1cd3e42f876fa3db10059bc69cc0
-next_action: "When publication is requested, open the pull request against current main and verify GitHub checks."
+next_action: "Check the Maven PR Tests workflow for PR #481 and resolve any failures before merge."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -38,7 +38,11 @@ and overflow suite passed 34 tests across both Fluent themes. The Import
 workflow suite passed 24 tests, Banking passed ten, the native chart editor
 passed 20, and the Company Setup wizard passed four. Focused reruns covered
 asset date defaults, the Inventory command, and both Exchequer handoffs.
-Verification used JavaFX under Linux. The implementation is committed locally.
+Verification used JavaFX under Linux. The implementation is published in
+[PR #481](https://github.com/benbaron/sca-jakarta-h2/pull/481). GitHub queued
+Maven PR Tests at publication. Follow the
+[PR checks](https://github.com/benbaron/sca-jakarta-h2/pull/481/checks) for the
+current result.
 
 ### P29-C18 Reconciliation matching overflow — merged in #480
 
