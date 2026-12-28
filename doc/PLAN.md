@@ -1,17 +1,65 @@
 ---
-plan_version: 610
-active_phase: P27
-active_slice: P27-C45
+plan_version: 612
+active_phase: P29
+active_slice: P29-C17
 active_status: VERIFYING
-active_branch: codex/P27-C45-flyway-baseline
-active_pull_request: 478
-active_head: e7504f8cafa8423b1b58f99a8e12b2c72fcbd641
-next_action: "Run gh pr checks 478 and verify the report index in the affected Eclipse installation."
+active_branch: codex/P29-C17-fluent-theme
+active_pull_request: 479
+active_head: 1aaa81be12c9e7c086826fc0e97c32e23d45f33d
+next_action: "Check PR #479 on GitHub and review the Fluent themes on Windows before merge."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P27-C45 Flyway baseline and portable Maven settings
+### P29-C17 Fluent 2 desktop themes
+
+Based on main `30d386e1` after PR #478. Apply Fluent 2 to the existing JavaFX
+screens with shared semantic light and dark colors, rounded controls and
+elevated surfaces, clear keyboard focus and primary actions, and selected
+navigation and tabs. Use Fluent Light for new preferences. Keep existing
+saved themes selectable in Settings.
+
+The shared styles cover sign-in, setup and chart import wizards, company
+management, accounting and administration workspaces, and the detached report
+preview. Keep the approved compact layout and let the operating system render
+native window decorations and file pickers. The wizard heading motion is
+brief and can be disabled with `-Dsca.ui.reduceMotion=true`.
+
+The component review adds persistent table and list selection indicators,
+field interaction and validation states, shared compact and guided form
+metrics, a common popup palette for row actions, and severity treatments
+for inline status messages. Journal, Banking, and Import Review use the
+shared components through their existing routes.
+
+The initial theme Xvfb run passed 32 checks, including all 25 production destinations
+in both Fluent themes, contrast, focus, and live standalone preview updates.
+Linux render checks covered sign-in, a confirmation dialog, Dashboard, Journal
+and Banking. Adjusted the sidebar to wrap labels and use readable icons in
+both themes. Native Windows appearance remains to be checked.
+
+For the initial theme implementation, Java 17 `mvn clean verify` passed in 7:16. The main suite reported 1,470
+tests with no failures or errors and 249 headless skips. Packaged verification
+reported 10 checks with one headless skip. The 58-check JavaFX run included
+chart import, company setup and journal payment references. Updated the
+preference source guard to check the production call into the shared theme
+manager.
+
+The recovered worktree includes the component follow-up. The popup palette
+is installed before a row menu builds its items. The final popup assertions
+passed on JavaFX without the earlier AtlantaFX lookup warnings. At a 480 px
+window width and 18 px type, the Reconcile matching table overflow assertion
+failed locally on both the earlier theme build and this one. Production
+route checks at the normal laptop width passed in both Fluent themes.
+
+Published [PR #479](https://github.com/benbaron/sca-jakarta-h2/pull/479)
+against current main. Java 17 clean verification passed on the published
+production code with 1,471 tests, zero failures or errors, and 250 headless
+skips. The focused JavaFX suite passed 31 tests. The final popup fixture
+checks passed separately. The Windows presentation job passed on the
+implementation commit. Follow the current
+[PR checks](https://github.com/benbaron/sca-jakarta-h2/pull/479/checks).
+
+### P27-C45 Flyway baseline and portable Maven settings — merged in #478
 
 Based on main `0a2324d8` after PR #477. Create a baseline through V92 so a
 fresh database applies six migrations, including V93 through V97. Keep original

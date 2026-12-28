@@ -37,6 +37,7 @@ import org.nonprofitbookkeeping.report.ReportRequest;
 import org.nonprofitbookkeeping.report.ReportResult;
 import org.nonprofitbookkeeping.model.FixedAsset;
 import org.nonprofitbookkeeping.model.InventoryItem;
+import org.nonprofitbookkeeping.model.UiThemePreference;
 import org.nonprofitbookkeeping.service.ApplicationPermission;
 import org.nonprofitbookkeeping.service.FiscalPeriodRange;
 import org.nonprofitbookkeeping.service.CompanyReportingDefaults;
@@ -134,6 +135,7 @@ public class ReportLibraryPanel implements AppPanel
 
         Button run = new Button("Preview Report");
         run.setId("reportLibraryRun");
+        run.getStyleClass().add("primary-action");
         Button export = new Button("Export");
         ControlHelp.tip(run, "Open the report in its own window using the current parameters.");
         ControlHelp.tip(export, "Generate the report with the current filters and save it in the selected file format.");
@@ -691,14 +693,12 @@ public class ReportLibraryPanel implements AppPanel
             var window = new Stage();
             window.initOwner(owner);
             if (owner instanceof Stage stage) window.getIcons().setAll(stage.getIcons());
-            Node workspace = root;
-            while (workspace.getParent() != null && !workspace.getStyleClass().contains("production-workspace"))
-            {
-                workspace = workspace.getParent();
-            }
-            previewHost.getStyleClass().setAll(workspace.getStyleClass());
-            boolean dark = AtlantaFxThemeManager.isDark(MainWindow.sharedSessionState().preferences().themePreference());
-            WorkspaceTextContrastEnforcer.apply(previewHost, dark);
+            if (!previewHost.getStyleClass().contains("production-workspace"))
+                previewHost.getStyleClass().add("production-workspace");
+            var session = MainWindow.sharedSessionState();
+            applyPreviewTheme(session.preferences().themePreference());
+            Runnable stopThemeUpdates = session.onPreferencesChanged(
+                    preferences -> applyPreviewTheme(preferences.themePreference()));
             var scene = new Scene(previewHost, 1100, 750);
             scene.getStylesheets().setAll(owner.getScene().getStylesheets());
             scene.addEventHandler(javafx.scene.input.KeyEvent.KEY_PRESSED, event ->
@@ -708,6 +708,7 @@ public class ReportLibraryPanel implements AppPanel
             window.setScene(scene);
             window.setOnHidden(event ->
             {
+                stopThemeUpdates.run();
                 previewWindow = null;
                 window.setScene(null);
                 previewGeneration++;
@@ -721,6 +722,12 @@ public class ReportLibraryPanel implements AppPanel
         previewWindow.setTitle(request.definition().displayName() + " — Report Preview");
         previewWindow.show();
         previewWindow.toFront();
+    }
+
+    private void applyPreviewTheme(UiThemePreference theme)
+    {
+        AtlantaFxThemeManager.styleWorkspace(previewHost, theme);
+        WorkspaceTextContrastEnforcer.apply(previewHost, AtlantaFxThemeManager.isDark(theme));
     }
 
     @Override

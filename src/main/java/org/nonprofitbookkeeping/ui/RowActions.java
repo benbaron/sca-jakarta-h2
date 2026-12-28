@@ -27,6 +27,7 @@ final class RowActions
     static <T> MenuButton install(TableView<T> table, Function<T, List<Action>> actions)
     {
         var button = new MenuButton("Row actions");
+        WindowsMenuStyler.install(button);
         button.setAccessibleText("Actions for the selected row");
         button.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
         button.setOnShowing(event ->
@@ -65,6 +66,7 @@ final class RowActions
             var entries = items(table, target, actions);
             menu.hide();
             if (entries.isEmpty()) return;
+            WindowsMenuStyler.apply(menu);
             menu.getItems().setAll(entries);
             if (event.isKeyboardTrigger()) menu.show(table, Side.TOP, 0, 0);
             else menu.show(table, event.getScreenX(), event.getScreenY());

@@ -14,6 +14,8 @@ import javafx.stage.Stage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.nonprofitbookkeeping.model.AppPreferencesState;
+import org.nonprofitbookkeeping.model.UiThemePreference;
 import org.nonprofitbookkeeping.report.ReportDefinition;
 import org.nonprofitbookkeeping.service.FinancialReportExportFormat;
 
@@ -113,6 +115,8 @@ class ReportLibraryPeriodSynchronizationIntegrationTest
     @Test
     void reportEditsInvalidateVisibleResultsAndRunUsesCompanyDateFormat() throws Exception
     {
+        var session = MainWindow.sharedSessionState();
+        var savedPreferences = session.preferences();
         var panel = FxTestSupport.onFx(() -> {
             Platform.setImplicitExit(false);
             var report = new ReportLibraryPanel();
@@ -134,6 +138,13 @@ class ReportLibraryPeriodSynchronizationIntegrationTest
                 assertEquals(panel.root().getScene().getWindow(), originalWindow.getOwner());
                 assertNotNull(panel.root().lookup("#reportLibraryParameters"));
                 assertTrue(panel.root().lookup("#reportLibraryPreviewWindow") == null);
+                for (var theme : new UiThemePreference[]{UiThemePreference.FLUENT_LIGHT, UiThemePreference.FLUENT_DARK})
+                {
+                    session.setPreferences(new AppPreferencesState(theme, true, true, savedPreferences.defaultPrivilege()));
+                    assertTrue(previewRoot(panel).getStyleClass().contains("theme-fluent"));
+                    assertEquals(theme == UiThemePreference.FLUENT_DARK,
+                            previewRoot(panel).getStyleClass().contains("theme-dark"));
+                }
                 panel.setReportDatesForTests(end.withDayOfMonth(1), end);
                 String stale = "Report parameters changed. Choose Preview Report to refresh.";
                 assertEquals(stale, status(panel));
@@ -154,7 +165,9 @@ class ReportLibraryPeriodSynchronizationIntegrationTest
         finally
         {
             FxTestSupport.onFx(() -> {
+                panel.onPanelClosed();
                 panel.root().getScene().getWindow().hide();
+                session.setPreferences(savedPreferences);
                 return null;
             });
         }

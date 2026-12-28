@@ -21,9 +21,8 @@ class PreferenceProductionConsumerSourceTest
         assertTrue(workspace.contains("stateStore.loadPreferences()"));
         assertTrue(workspace.contains("onPreferencesChanged(this::applyPreferences)"));
         assertTrue(workspace.contains("AtlantaFxThemeManager.apply(preference)"));
+        assertTrue(workspace.contains("AtlantaFxThemeManager.styleWorkspace(this, preference)"));
         assertTrue(workspace.contains("AtlantaFxThemeManager.isDark(preference)"));
-        assertTrue(workspace.contains("? \"theme-dark\""));
-        assertTrue(workspace.contains(": \"theme-light\""));
         assertTrue(workspace.contains("WorkspaceTextContrastEnforcer.install(this)"));
         assertTrue(workspace.contains("WorkspaceTextContrastEnforcer.apply("));
         assertTrue(mainApp.contains("preferences.rememberWindowState()"));

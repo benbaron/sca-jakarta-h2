@@ -143,8 +143,10 @@ final class AuthenticationPane
 
     private void build()
     {
+        root.getStyleClass().add("sign-in-card");
         root.setPadding(new Insets(24));
         root.setMaxWidth(680);
+        root.setMaxHeight(VBox.USE_PREF_SIZE);
         Label title = new Label("Sign in");
         title.getStyleClass().add("panel-title");
         account.setTooltip(new javafx.scene.control.Tooltip("Choose an account for this company; leave Password blank if none is set."));
@@ -166,6 +168,7 @@ final class AuthenticationPane
         password.setPromptText("Password");
         password.setMaxWidth(Double.MAX_VALUE);
         login.setId("authenticationLoginButton");
+        login.getStyleClass().add("primary-action");
         login.setOnAction(event -> login(Destination.WORKSPACE));
         companySetup.setId("authenticationCompanySetupButton");
         companySetup.setOnAction(event -> login(Destination.SETUP));

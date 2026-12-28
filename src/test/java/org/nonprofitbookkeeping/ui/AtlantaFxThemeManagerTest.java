@@ -32,9 +32,11 @@ class AtlantaFxThemeManagerTest
                 UiThemePreference.NORD_DARK, NordDark.class,
                 UiThemePreference.CUPERTINO_LIGHT, CupertinoLight.class,
                 UiThemePreference.CUPERTINO_DARK, CupertinoDark.class,
-                UiThemePreference.DRACULA, Dracula.class);
+                UiThemePreference.DRACULA, Dracula.class,
+                UiThemePreference.FLUENT_LIGHT, PrimerLight.class,
+                UiThemePreference.FLUENT_DARK, PrimerDark.class);
 
-        assertEquals(8, UiThemePreference.values().length);
+        assertEquals(10, UiThemePreference.values().length);
         expected.forEach((preference, type) ->
         {
             assertInstanceOf(type, AtlantaFxThemeManager.themeFor(preference));
@@ -53,6 +55,8 @@ class AtlantaFxThemeManagerTest
         assertTrue(AtlantaFxThemeManager.isDark(UiThemePreference.NORD_DARK));
         assertTrue(AtlantaFxThemeManager.isDark(UiThemePreference.CUPERTINO_DARK));
         assertTrue(AtlantaFxThemeManager.isDark(UiThemePreference.DRACULA));
+        assertTrue(AtlantaFxThemeManager.isDark(UiThemePreference.FLUENT_DARK));
+        assertFalse(AtlantaFxThemeManager.isDark(UiThemePreference.FLUENT_LIGHT));
         assertFalse(AtlantaFxThemeManager.isDark(UiThemePreference.LIGHT));
         assertFalse(AtlantaFxThemeManager.isDark(UiThemePreference.NORD_LIGHT));
         assertFalse(AtlantaFxThemeManager.isDark(UiThemePreference.CUPERTINO_LIGHT));

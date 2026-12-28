@@ -1,0 +1,501 @@
+/* JavaFX shares size lookups for single numeric properties. Compound
+   geometry and font sizes use grouped rules with literal values below. */
+.theme-fluent
+{
+    -fluent-size-compact: 32px;
+    -fluent-size-standard: 40px;
+    -fluent-row-size: 27px;
+    -fluent-space-medium: 8px;
+    -fluent-space-large: 12px;
+}
+
+/* Semantic colors adapt to the theme independently of size and layout. */
+.theme-fluent.theme-light
+{
+    -fluent-brand: #0f6cbd;
+    -fluent-brand-hover: #115ea3;
+    -fluent-brand-pressed: #0c3b5e;
+    -fluent-brand-text: #0f548c;
+    -fluent-brand-subtle: #ebf3fc;
+    -fluent-selection-hover: #d4e7fa;
+    -fluent-input-border: #858585;
+    -fluent-input-hover: #616161;
+    -fluent-input-disabled: #f0f0f0;
+    -fluent-input-disabled-stroke: #bdbdbd;
+    -fluent-prompt: #616161;
+    -fluent-error-surface: #fdf3f4;
+    -fluent-error-stroke: #b42318;
+    -fluent-warning-surface: #fff7e6;
+    -fluent-warning-stroke: #775700;
+    -fluent-on-brand: #ffffff;
+    -fluent-focus: #0f6cbd;
+    -fluent-focus-gap: #ffffff;
+    -fluent-neutral-text: #242424;
+    -fluent-neutral-secondary: #424242;
+    -fluent-surface-base: #f5f5f5;
+    -fluent-surface-layer: #ffffff;
+    -fluent-neutral-hover: #f0f0f0;
+    -fluent-neutral-pressed: #e0e0e0;
+    -fluent-border: #e0e0e0;
+    -fluent-divider: #bdbdbd;
+    -fluent-shadow: rgba(0, 0, 0, 0.14);
+}
+
+.theme-fluent.theme-dark
+{
+    -fluent-brand: #115ea3;
+    -fluent-brand-hover: #0f6cbd;
+    -fluent-brand-pressed: #0c3b5e;
+    -fluent-brand-text: #9ccfff;
+    -fluent-brand-subtle: #233e53;
+    -fluent-selection-hover: #2d4e69;
+    -fluent-input-border: #808080;
+    -fluent-input-hover: #adadad;
+    -fluent-input-disabled: #303030;
+    -fluent-input-disabled-stroke: #666666;
+    -fluent-prompt: #b8b8b8;
+    -fluent-error-surface: #3b2325;
+    -fluent-error-stroke: #ff8c85;
+    -fluent-warning-surface: #3b3020;
+    -fluent-warning-stroke: #ffd659;
+    -fluent-on-brand: #ffffff;
+    -fluent-focus: #9ccfff;
+    -fluent-focus-gap: #242424;
+    -fluent-neutral-text: #f5f5f5;
+    -fluent-neutral-secondary: #d6d6d6;
+    -fluent-surface-base: #1b1a19;
+    -fluent-surface-layer: #242424;
+    -fluent-neutral-hover: #333333;
+    -fluent-neutral-pressed: #404040;
+    -fluent-border: #454545;
+    -fluent-divider: #737373;
+    -fluent-shadow: rgba(0, 0, 0, 0.35);
+}
+
+/* Adapt the same palette to the AtlantaFX skins used by the production routes. */
+.theme-fluent.theme-atlantafx,
+.dialog-pane.theme-fluent
+{
+    -color-bg-default: -fluent-surface-layer;
+    -color-bg-subtle: -fluent-surface-base;
+    -color-fg-default: -fluent-neutral-text;
+    -color-fg-muted: -fluent-neutral-secondary;
+    -color-border-default: -fluent-border;
+    -color-neutral-subtle: -fluent-neutral-hover;
+    -color-accent-emphasis: -fluent-brand;
+    -color-accent-fg: -fluent-brand-text;
+    -color-accent-muted: -fluent-focus;
+    -color-accent-subtle: -fluent-brand-subtle;
+    -fx-font-size: 12px;
+    -fx-font-weight: normal;
+    -fx-focus-color: -fluent-focus;
+    -fx-faint-focus-color: -fluent-brand-subtle;
+}
+
+.production-workspace.theme-fluent.theme-atlantafx
+{
+    -fx-background-color: -fluent-surface-base;
+}
+
+.theme-fluent.fluent-system-font,
+.theme-fluent.fluent-system-font .menu-bar,
+.theme-fluent.fluent-system-font .context-menu
+{
+    -fx-font-family: "System";
+}
+
+/* Four-pixel control corners and eight-pixel elevated surfaces. */
+.production-workspace.theme-atlantafx.theme-fluent .button,
+.production-workspace.theme-atlantafx.theme-fluent .toggle-button,
+.production-workspace.theme-atlantafx.theme-fluent .menu-button,
+.production-workspace.theme-atlantafx.theme-fluent .combo-box-base,
+.production-workspace.theme-atlantafx.theme-fluent .text-input,
+.production-workspace.theme-atlantafx.theme-fluent .choice-box,
+.production-workspace.theme-atlantafx.theme-fluent .spinner,
+.dialog-pane.theme-fluent .button,
+.dialog-pane.theme-fluent .text-input
+{
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-background-color: -fluent-surface-layer;
+    -fx-border-color: -fluent-border;
+    -fx-border-width: 1;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .text-input,
+.production-workspace.theme-atlantafx.theme-fluent .combo-box-base,
+.production-workspace.theme-atlantafx.theme-fluent .choice-box,
+.production-workspace.theme-atlantafx.theme-fluent .spinner,
+.dialog-pane.theme-fluent .text-input
+{
+    -fx-border-color: -fluent-input-border;
+}
+
+.theme-fluent .text-input
+{
+    -fx-prompt-text-fill: -fluent-prompt;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .text-input:hover,
+.production-workspace.theme-atlantafx.theme-fluent .combo-box-base:hover,
+.production-workspace.theme-atlantafx.theme-fluent .choice-box:hover,
+.production-workspace.theme-atlantafx.theme-fluent .spinner:hover,
+.dialog-pane.theme-fluent .text-input:hover
+{
+    -fx-border-color: -fluent-input-hover;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .text-input:disabled,
+.production-workspace.theme-atlantafx.theme-fluent .combo-box-base:disabled,
+.production-workspace.theme-atlantafx.theme-fluent .choice-box:disabled,
+.production-workspace.theme-atlantafx.theme-fluent .spinner:disabled,
+.dialog-pane.theme-fluent .text-input:disabled
+{
+    -fx-background-color: -fluent-input-disabled;
+    -fx-border-color: -fluent-input-disabled-stroke;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .text-area > .scroll-pane .content
+{
+    -fx-background-color: transparent;
+}
+
+/* The outer control owns the field surface and focus treatment. */
+.production-workspace.theme-atlantafx.theme-fluent .combo-box-base > .text-field,
+.production-workspace.theme-atlantafx.theme-fluent .spinner > .text-field
+{
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .button:hover,
+.production-workspace.theme-atlantafx.theme-fluent .toggle-button:hover,
+.production-workspace.theme-atlantafx.theme-fluent .menu-button:hover,
+.dialog-pane.theme-fluent .button:hover
+{
+    -fx-background-color: -fluent-neutral-hover;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .button:pressed,
+.production-workspace.theme-atlantafx.theme-fluent .toggle-button:pressed,
+.production-workspace.theme-atlantafx.theme-fluent .menu-button:pressed,
+.dialog-pane.theme-fluent .button:pressed
+{
+    -fx-background-color: -fluent-neutral-pressed;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .button.primary-action,
+.dialog-pane.theme-fluent .button:default
+{
+    -fx-background-color: -fluent-brand;
+    -fx-border-color: -fluent-brand;
+    -fx-text-fill: -fluent-on-brand;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .button.primary-action:hover,
+.dialog-pane.theme-fluent .button:default:hover
+{
+    -fx-background-color: -fluent-brand-hover;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .button.primary-action:pressed,
+.dialog-pane.theme-fluent .button:default:pressed
+{
+    -fx-background-color: -fluent-brand-pressed;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .button.primary-action:disabled,
+.dialog-pane.theme-fluent .button:default:disabled
+{
+    -fx-background-color: -fluent-neutral-pressed;
+    -fx-border-color: -fluent-border;
+    -fx-text-fill: -fluent-neutral-secondary;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .button:focused,
+.production-workspace.theme-atlantafx.theme-fluent .button.primary-action:focused,
+.production-workspace.theme-atlantafx.theme-fluent .toggle-button:focused,
+.production-workspace.theme-atlantafx.theme-fluent .menu-button:focused,
+.production-workspace.theme-atlantafx.theme-fluent .combo-box-base:focus-within,
+.production-workspace.theme-atlantafx.theme-fluent .choice-box:focused,
+.production-workspace.theme-atlantafx.theme-fluent .spinner:focus-within,
+.production-workspace.theme-atlantafx.theme-fluent .text-input:focused,
+.dialog-pane.theme-fluent .button:focused,
+.dialog-pane.theme-fluent .button:default:focused,
+.dialog-pane.theme-fluent .text-input:focused
+{
+    -fx-border-color: -fluent-focus, -fluent-focus-gap;
+    -fx-border-width: 2, 1;
+    -fx-border-insets: 0, 2;
+    -fx-border-radius: 4, 2;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .navigation-item
+{
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-wrap-text: true;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .navigation-content
+{
+    -fx-min-width: 0;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .navigation-item .ui-icon-shape
+{
+    -fx-fill: -fluent-neutral-secondary;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .navigation-item-selected .ui-icon-shape
+{
+    -fx-fill: -fluent-brand-text;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .navigation-item:focused
+{
+    -fx-border-color: -fluent-focus, -fluent-focus-gap;
+    -fx-border-radius: 6, 4;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .navigation-item:hover
+{
+    -fx-background-color: -fluent-neutral-hover;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .navigation-item-selected,
+.production-workspace.theme-atlantafx.theme-fluent .navigation-item-selected:hover
+{
+    -fx-background-color: -fluent-focus, -fluent-brand-subtle;
+    -fx-background-insets: 5 0 5 0, 0 0 0 3;
+    -fx-background-radius: 3, 0 6 6 0;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .workspace-tabs .tab:selected,
+.production-workspace.theme-atlantafx.theme-fluent .work-pane-tabs .tab:selected
+{
+    -fx-background-color: -fluent-surface-layer;
+    -fx-border-color: transparent transparent -fluent-focus transparent;
+    -fx-border-width: 0 0 2 0;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .split-pane > .split-pane-divider
+{
+    -fx-background-color: -fluent-divider;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .dashboard-card,
+.production-workspace.theme-atlantafx.theme-fluent .sign-in-card
+{
+    -fx-background-color: -fluent-surface-layer;
+    -fx-border-color: -fluent-border;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-effect: dropshadow(gaussian, -fluent-shadow, 4, 0, 0, 1);
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .panel-title
+{
+    -fx-font-size: 16px;
+    -fx-font-weight: 600;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .sign-in-card .panel-title
+{
+    -fx-font-size: 20px;
+}
+
+.dialog-pane.theme-fluent
+{
+    -fx-background-color: -fluent-surface-layer;
+}
+
+.theme-fluent.theme-atlantafx.context-menu,
+.theme-fluent.theme-atlantafx .context-menu
+{
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-background-color: -fluent-surface-layer;
+    -fx-border-color: -fluent-border;
+    -fx-effect: dropshadow(gaussian, -fluent-shadow, 8, 0, 0, 4);
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .menu-bar .menu-button
+{
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .menu-bar .menu-button:focused
+{
+    -fx-border-color: -fluent-focus, -fluent-focus-gap;
+}
+
+.theme-fluent.theme-atlantafx .menu-item:focused,
+.production-workspace.theme-atlantafx.theme-fluent .menu-bar .menu-button:hover,
+.production-workspace.theme-atlantafx.theme-fluent .menu-bar .menu-button:showing
+{
+    -fx-background-color: -fluent-neutral-hover;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .tooltip
+{
+    -fx-background-color: -fluent-surface-layer;
+    -fx-border-color: -fluent-border;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-effect: dropshadow(gaussian, -fluent-shadow, 8, 0, 0, 4);
+}
+
+
+/* Compact commands and data grids share metrics across workspaces. */
+.production-workspace.theme-atlantafx.theme-fluent .button,
+.production-workspace.theme-atlantafx.theme-fluent .menu-button,
+.production-workspace.theme-atlantafx.theme-fluent .choice-box,
+.production-workspace.theme-atlantafx.theme-fluent .spinner,
+.production-workspace.theme-atlantafx.theme-fluent .combo-box-base,
+.production-workspace.theme-atlantafx.theme-fluent .text-input
+{
+    -fx-min-height: -fluent-size-compact;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .menu-bar .menu-button,
+.production-workspace.theme-atlantafx.theme-fluent .table-cell .text-input,
+.production-workspace.theme-atlantafx.theme-fluent .table-cell .combo-box-base
+{
+    -fx-min-height: -1;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .sign-in-card
+{
+    -fx-padding: 24;
+    -fx-spacing: -fluent-space-large;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .wizard-content
+{
+    -fx-padding: 16;
+    -fx-spacing: -fluent-space-large;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .wizard-navigation
+{
+    -fx-hgap: -fluent-space-medium;
+    -fx-vgap: -fluent-space-medium;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .sign-in-card .button,
+.production-workspace.theme-atlantafx.theme-fluent .sign-in-card .combo-box-base,
+.production-workspace.theme-atlantafx.theme-fluent .sign-in-card .text-field,
+.production-workspace.theme-atlantafx.theme-fluent .guided-form .combo-box-base,
+.production-workspace.theme-atlantafx.theme-fluent .guided-form .text-field,
+.production-workspace.theme-atlantafx.theme-fluent .guided-form .check-box,
+.production-workspace.theme-atlantafx.theme-fluent .wizard-navigation .button
+{
+    -fx-min-height: -fluent-size-standard;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .check-box:focused > .box,
+.production-workspace.theme-atlantafx.theme-fluent .radio-button:focused > .radio
+{
+    -fx-border-color: -fluent-focus;
+    -fx-border-width: 2;
+    -fx-border-insets: -2;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .check-box:focused > .box
+{
+    -fx-border-radius: 4;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .radio-button:focused > .radio
+{
+    -fx-border-radius: 20;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .table-row-cell
+{
+    -fx-cell-size: -fluent-row-size;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .table-view:row-selection .table-row-cell:filled:selected,
+.production-workspace.theme-atlantafx.theme-fluent .list-view .list-cell:filled:selected
+{
+    -fx-background-color: -fluent-focus, -fluent-brand-subtle;
+    -fx-background-insets: 0, 0 0 0 3;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .table-view:row-selection .table-row-cell:filled:selected:hover,
+.production-workspace.theme-atlantafx.theme-fluent .list-view .list-cell:filled:selected:hover
+{
+    -fx-background-color: -fluent-focus, -fluent-selection-hover;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .table-view:cell-selection .table-cell:filled:selected
+{
+    -fx-background-color: -fluent-brand-subtle;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .table-view:cell-selection .table-cell:filled:selected:hover
+{
+    -fx-background-color: -fluent-selection-hover;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .table-view:row-selection:focus-within .table-row-cell:filled:focused,
+.production-workspace.theme-atlantafx.theme-fluent .table-view:cell-selection:focus-within .table-cell:filled:focused,
+.production-workspace.theme-atlantafx.theme-fluent .list-view:focus-within .list-cell:filled:focused
+{
+    -fx-border-color: -fluent-focus;
+    -fx-border-width: 1;
+    -fx-border-insets: 0;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .text-input:workspace-invalid,
+.production-workspace.theme-atlantafx.theme-fluent .combo-box-base:workspace-invalid,
+.production-workspace.theme-atlantafx.theme-fluent .choice-box:workspace-invalid,
+.production-workspace.theme-atlantafx.theme-fluent .spinner:workspace-invalid
+{
+    -fx-border-color: -fluent-error-stroke;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .text-input:workspace-invalid:focused,
+.production-workspace.theme-atlantafx.theme-fluent .combo-box-base:workspace-invalid:focus-within,
+.production-workspace.theme-atlantafx.theme-fluent .choice-box:workspace-invalid:focused,
+.production-workspace.theme-atlantafx.theme-fluent .spinner:workspace-invalid:focus-within
+{
+    -fx-border-color: -fluent-focus, -fluent-error-stroke;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .workspace-message:workspace-error,
+.production-workspace.theme-atlantafx.theme-fluent .workspace-message:workspace-warning
+{
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-border-width: 1;
+    -fx-padding: 4 8;
+    -fx-graphic-text-gap: -fluent-space-medium;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .workspace-message:workspace-error
+{
+    -fx-background-color: -fluent-error-surface;
+    -fx-border-color: -fluent-error-stroke;
+}
+
+.production-workspace.theme-atlantafx.theme-fluent .workspace-message:workspace-warning
+{
+    -fx-background-color: -fluent-warning-surface;
+    -fx-border-color: -fluent-warning-stroke;
+}
+
+.theme-fluent .workspace-message:workspace-error .status-icon.ui-icon-shape
+{
+    -fx-fill: -fluent-error-stroke;
+}
+
+.theme-fluent .workspace-message:workspace-warning .status-icon.ui-icon-shape
+{
+    -fx-fill: -fluent-warning-stroke;
+}

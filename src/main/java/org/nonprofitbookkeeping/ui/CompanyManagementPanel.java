@@ -240,7 +240,7 @@ final class CompanyManagementPanel
     private void setFeedback(String message, boolean error)
     {
         deletionRemedy.clear();
-        status.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, error);
         status.setText(message);
+        ErrorAction.mark(status, error);
     }
 }

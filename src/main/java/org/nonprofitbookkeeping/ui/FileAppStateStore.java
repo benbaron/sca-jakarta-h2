@@ -73,7 +73,7 @@ public class FileAppStateStore implements AppStateStore
             return Optional.empty();
         }
 
-        UiThemePreference theme = enumValue(p, K_THEME, UiThemePreference.SYSTEM_DEFAULT);
+        UiThemePreference theme = enumValue(p, K_THEME, UiThemePreference.FLUENT_LIGHT);
         boolean nativeDecorations = Boolean.parseBoolean(p.getProperty(K_NATIVE, "false"));
         boolean remember = Boolean.parseBoolean(p.getProperty(K_REMEMBER, "true"));
         UserPrivilegeLevel privilege = enumValue(p, K_PRIV, UserPrivilegeLevel.ACCOUNTANT);

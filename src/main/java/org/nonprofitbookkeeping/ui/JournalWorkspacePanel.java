@@ -200,6 +200,7 @@ public final class JournalWorkspacePanel implements AppPanel
         newButton.setId("journalWorkspaceNewButton");
         editButton.setId("journalWorkspaceEditButton");
         saveButton.setId("journalWorkspaceSaveButton");
+        saveButton.getStyleClass().add("primary-action");
         deleteButton.setId("journalWorkspaceDeleteButton");
         refreshButton.setId("journalWorkspaceRefreshButton");
         status.setId("journalWorkspaceStatusLabel");
@@ -909,7 +910,11 @@ public final class JournalWorkspacePanel implements AppPanel
 
     private void configureEditorListeners()
     {
-        entryDate.valueProperty().addListener((obs, oldValue, newValue) -> markDirty());
+        entryDate.valueProperty().addListener((obs, oldValue, newValue) ->
+        {
+            entryDate.pseudoClassStateChanged(ErrorAction.INVALID_FIELD, false);
+            markDirty();
+        });
         transferOrCheckReference.textProperty().addListener((obs, oldValue, newValue) -> markDirty());
         informationStatementDate.valueProperty().addListener((obs, oldValue, newValue) -> markDirty());
         informationStatementDate.getEditor().textProperty().addListener((obs, oldValue, newValue) -> markDirty());
@@ -1312,6 +1317,7 @@ public final class JournalWorkspacePanel implements AppPanel
     private void showEntryError(IllegalArgumentException failure)
     {
         validationMessage.setText(failure.getMessage());
+        ErrorAction.mark(validationMessage, true);
         if (failure instanceof EntryLineException line)
         {
             invalidLine = lineTable.getItems().get(line.row);
@@ -1334,6 +1340,7 @@ public final class JournalWorkspacePanel implements AppPanel
     {
         if (entryDate.getValue() == null)
         {
+            entryDate.pseudoClassStateChanged(ErrorAction.INVALID_FIELD, true);
             throw new IllegalArgumentException("Transaction date is required.");
         }
         List<TransactionLineCommand> lineCommands = new ArrayList<>();

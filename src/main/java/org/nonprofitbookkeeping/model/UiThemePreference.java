@@ -14,7 +14,9 @@ public enum UiThemePreference
     NORD_DARK("Nord Dark"),
     CUPERTINO_LIGHT("Cupertino Light"),
     CUPERTINO_DARK("Cupertino Dark"),
-    DRACULA("Dracula");
+    DRACULA("Dracula"),
+    FLUENT_LIGHT("Fluent Light"),
+    FLUENT_DARK("Fluent Dark");
 
     private final String displayName;
 

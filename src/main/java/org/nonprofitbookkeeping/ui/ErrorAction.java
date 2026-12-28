@@ -1,6 +1,7 @@
 package org.nonprofitbookkeeping.ui;
 
 import javafx.application.Platform;
+import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -9,6 +10,8 @@ import org.nonprofitbookkeeping.service.ConfigurationFailure;
 /** A route from feedback to a correction in the current database and company. */
 final class ErrorAction extends Hyperlink
 {
+    static final PseudoClass INVALID_FIELD = PseudoClass.getPseudoClass("workspace-invalid");
+
     ErrorAction(String id)
     {
         setId(id);
@@ -39,7 +42,7 @@ final class ErrorAction extends Hyperlink
 
     static void mark(Label label, boolean error)
     {
-        label.pseudoClassStateChanged(WorkspaceTextContrastEnforcer.ERROR_TEXT, error);
+        PanelStatus.mark(label, error, false);
     }
 
     static void configuration(ErrorAction choose, ErrorAction open, Throwable failure,

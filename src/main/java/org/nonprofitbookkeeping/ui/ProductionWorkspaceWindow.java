@@ -884,20 +884,9 @@ public class ProductionWorkspaceWindow extends BorderPane
 
     private void applyPreferences(org.nonprofitbookkeeping.model.AppPreferencesState preferences)
     {
-        getStyleClass().removeAll("theme-light", "theme-dark", "theme-system", "theme-atlantafx");
         org.nonprofitbookkeeping.model.UiThemePreference preference = preferences.themePreference();
         AtlantaFxThemeManager.apply(preference);
-        getStyleClass().add(AtlantaFxThemeManager.isDark(preference)
-                ? "theme-dark"
-                : "theme-light");
-        if (preference == org.nonprofitbookkeeping.model.UiThemePreference.SYSTEM_DEFAULT)
-        {
-            getStyleClass().add("theme-system");
-        }
-        else
-        {
-            getStyleClass().add("theme-atlantafx");
-        }
+        AtlantaFxThemeManager.styleWorkspace(this, preference);
         WorkspaceTextContrastEnforcer.apply(
                 this,
                 AtlantaFxThemeManager.isDark(preference));
