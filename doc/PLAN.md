@@ -1,17 +1,38 @@
 ---
-plan_version: 612
+plan_version: 613
 active_phase: P29
-active_slice: P29-C17
+active_slice: P29-C18
 active_status: VERIFYING
-active_branch: codex/P29-C17-fluent-theme
-active_pull_request: 479
-active_head: 1aaa81be12c9e7c086826fc0e97c32e23d45f33d
-next_action: "Check PR #479 on GitHub and review the Fluent themes on Windows before merge."
+active_branch: codex/P29-C18-reconciliation-overflow
+active_pull_request: null
+active_head: 4a1ba08e8e13594d6984081a3f9f5b3f52f1310f
+next_action: "Publish the local Banking correction when authorized and run its GitHub checks."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P29-C17 Fluent 2 desktop themes
+### P29-C18 Reconciliation matching overflow
+
+Start from main `a942d888` after [PR #479](https://github.com/benbaron/sca-jakarta-h2/pull/479).
+Address the recorded narrow-window overflow failure in Banking → Reconcile →
+Match entries. At 480 px with 18 px text, a matching table could collapse to
+36 px as the split relaid out, leaving its last column unreachable. Give both
+matching panes a minimum width and height. The existing work-pane viewport
+can scroll when space is tight. Each table keeps its own column scrollbar,
+and the divider still uses company-owned state.
+
+The focused JavaFX gate passed 21 checks with no failures or skips.
+It covers all production routes in both Fluent themes, the Banking
+workflow, divider persistence and local overflow. At 480 px with 18 px text,
+the regression reaches the last column in each matching table at the
+center and after moving the divider to either edge.
+
+Java 17 `mvn clean verify` passed in 9:59. The main suite reported 1,471
+tests with zero failures or errors and 250 headless skips. Packaged checks
+reported 10 tests with one headless skip. Implementation commit
+`4a1ba08e` is local on the recorded branch.
+
+### P29-C17 Fluent 2 desktop themes — merged in #479
 
 Based on main `30d386e1` after PR #478. Apply Fluent 2 to the existing JavaFX
 screens with shared semantic light and dark colors, rounded controls and
@@ -58,6 +79,11 @@ skips. The focused JavaFX suite passed 31 tests. The final popup fixture
 checks passed separately. The Windows presentation job passed on the
 implementation commit. Follow the current
 [PR checks](https://github.com/benbaron/sca-jakarta-h2/pull/479/checks).
+
+GitHub merged #479 at `a942d888`. The
+[main workflow](https://github.com/benbaron/sca-jakarta-h2/actions/runs/52193395384)
+passed Windows presentation, Linux rendered theme checks and Linux clean
+verification. The remaining Linux steps were still running at the rescan.
 
 ### P27-C45 Flyway baseline and portable Maven settings — merged in #478
 
