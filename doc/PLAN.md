@@ -1,17 +1,46 @@
 ---
-plan_version: 613
+plan_version: 615
 active_phase: P29
-active_slice: P29-C18
+active_slice: P29-C19
 active_status: VERIFYING
-active_branch: codex/P29-C18-reconciliation-overflow
-active_pull_request: 480
-active_head: 0cb497a5
-next_action: "Review the exact-head GitHub checks for PR #480 before merge."
+active_branch: codex/P29-C19-maintenance-windows
+active_pull_request: null
+active_head: 2df142592aeb1cd3e42f876fa3db10059bc69cc0
+next_action: "When publication is requested, open the pull request against current main and verify GitHub checks."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P29-C18 Reconciliation matching overflow
+### P29-C19 Resizable windows for detailed workspaces
+
+Start from main `f5e92cea` after [PR #480](https://github.com/benbaron/sca-jakarta-h2/pull/480).
+Give Accounts and Editor, Payees and Counterparties, and Merchants and Editor
+owned, resizable desktop windows. Each uses the existing list, editor,
+scrollbars and company-owned divider state. Chart selection and chart-level
+actions stay in Chart of Accounts. Each window keeps the original New and
+Save shortcuts, role checks and contextual return actions. Reopening uses
+the same draft.
+
+The follow-up promotes the settlement draft and NMR list, budget category
+maintenance, recognition draft and proposals, asset editor and history,
+completed depreciation runs and failed assets, inventory items and movement
+history, custody draft and history, audit events and details, fund transfers,
+and event transactions and bank activity. Banking keeps Accounts, Bank Journal
+and Reconcile together in one window with a shared account and statement.
+Import has five windows for files, bank statements, results, messages, and
+approvals. Funds puts SCLX actions in its own toolbar and keeps the divider
+between the fund list and editor.
+
+Java 17 `mvn clean verify` passed in 10:33 on the final source. The main suite
+reported 1,472 tests with zero failures or errors and 251 headless skips. The
+packaged checks reported ten tests with one headless skip. The JavaFX route
+and overflow suite passed 34 tests across both Fluent themes. The Import
+workflow suite passed 24 tests, Banking passed ten, the native chart editor
+passed 20, and the Company Setup wizard passed four. Focused reruns covered
+asset date defaults, the Inventory command, and both Exchequer handoffs.
+Verification used JavaFX under Linux. The implementation is committed locally.
+
+### P29-C18 Reconciliation matching overflow — merged in #480
 
 Start from main `a942d888` after [PR #479](https://github.com/benbaron/sca-jakarta-h2/pull/479).
 Address the recorded narrow-window overflow failure in Banking → Reconcile →
