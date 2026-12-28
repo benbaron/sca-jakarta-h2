@@ -56,7 +56,8 @@ class EventAccountingPanelSourceTest
         String panel = read("src/main/java/org/nonprofitbookkeeping/ui/EventAccountingPanel.java");
 
         assertTrue(panel.contains("TableView.UNCONSTRAINED_RESIZE_POLICY"));
-        assertTrue(panel.contains("CompanySplitPaneStateBinder.bind"));
+        assertTrue(panel.contains("new DetachedMaintenanceWindow(root, linked, \"Linked Transactions\""));
+        assertTrue(panel.contains("new DetachedMaintenanceWindow(root, bank, \"Bank Activity\""));
         assertTrue(panel.contains("CompanyUiFormat.activeCompany()"));
         assertTrue(panel.contains("ActivePeriodContext.activeDateProperty()"));
         assertTrue(panel.contains("service.fiscalRange(selectedPeriodStart)"));
