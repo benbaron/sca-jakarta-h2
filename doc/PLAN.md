@@ -4,9 +4,9 @@ active_phase: P29
 active_slice: P29-C20
 active_status: VERIFYING
 active_branch: codex/P29-C20-direct-workspace-windows
-active_pull_request: null
-active_head: b860bdb8bf746fd18835325a4a655ecf549436ce
-next_action: "Publish the verified local changes and check GitHub CI when requested."
+active_pull_request: 482
+active_head: fe8f2fad3a4aab2a1ca28e342387d176de346ace
+next_action: "Check the Maven PR Tests workflow for PR #482 and resolve any failures before merge."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -24,8 +24,9 @@ The JavaFX run under Xvfb passed all 95 tests. It covered both Fluent themes,
 the ten direct window routes, company setup and return actions, CSV import
 review, Chart of Accounts editing, inventory tabs, and save commands.
 Java 17 `mvn clean verify` passed with zero failures or errors. Surefire
-reported 1,472 tests with 251 headless skips. The implementation is in the
-local branch worktree based on `b860bdb8`. Publication and GitHub CI remain
+reported 1,472 tests with 251 headless skips. The implementation commit
+`fe8f2fad` is based on `b860bdb8` and published in
+[PR #482](https://github.com/benbaron/sca-jakarta-h2/pull/482). GitHub CI is
 pending.
 
 ### P29-C19 Resizable windows for detailed workspaces (merged in PR #481)
