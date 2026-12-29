@@ -22,6 +22,8 @@ import java.util.function.*;
 /** Approved account-scoped Banking workflow over canonical journal and reconciliation services. */
 public final class BankingWorkspacePanel implements AppPanel
 {
+    @Override public DetachedMaintenanceWindow detachedWorkspace() { return workspaceWindow; }
+
     private static final double MATCH_PANE_MIN_WIDTH = 144;
     private static final double MATCH_PANE_MIN_HEIGHT = 128;
 

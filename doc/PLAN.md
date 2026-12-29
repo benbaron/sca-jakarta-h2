@@ -1,17 +1,34 @@
 ---
-plan_version: 616
+plan_version: 617
 active_phase: P29
-active_slice: P29-C19
+active_slice: P29-C20
 active_status: VERIFYING
-active_branch: codex/P29-C19-maintenance-windows
-active_pull_request: 481
-active_head: 2df142592aeb1cd3e42f876fa3db10059bc69cc0
-next_action: "Check the Maven PR Tests workflow for PR #481 and resolve any failures before merge."
+active_branch: codex/P29-C20-direct-workspace-windows
+active_pull_request: null
+active_head: b860bdb8bf746fd18835325a4a655ecf549436ce
+next_action: "Publish the verified local changes and check GitHub CI when requested."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P29-C19 Resizable windows for detailed workspaces
+### P29-C20 Open maintenance workspaces directly
+
+Open or focus the resizable workspace when users select Payees and Counterparties,
+Merchants, Banking, Budget Categories, Asset Register, Inventory, Audit History,
+Funds, Fund Transfers, or Chart of Accounts. Place their file actions and opening
+balance checks inside the workspace. Inventory keeps all actions in one window with
+Items, Movements, and Movement History tabs. Preserve drafts, import review, and
+contextual wizard return actions.
+
+The JavaFX run under Xvfb passed all 95 tests. It covered both Fluent themes,
+the ten direct window routes, company setup and return actions, CSV import
+review, Chart of Accounts editing, inventory tabs, and save commands.
+Java 17 `mvn clean verify` passed with zero failures or errors. Surefire
+reported 1,472 tests with 251 headless skips. The implementation is in the
+local branch worktree based on `b860bdb8`. Publication and GitHub CI remain
+pending.
+
+### P29-C19 Resizable windows for detailed workspaces (merged in PR #481)
 
 Start from main `f5e92cea` after [PR #480](https://github.com/benbaron/sca-jakarta-h2/pull/480).
 Give Accounts and Editor, Payees and Counterparties, and Merchants and Editor

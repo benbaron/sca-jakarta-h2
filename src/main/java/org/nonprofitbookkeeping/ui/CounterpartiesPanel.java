@@ -38,6 +38,8 @@ import java.util.function.BooleanSupplier;
 /** Company-owned, stable-ID Counterparty maintenance. */
 public final class CounterpartiesPanel implements AppPanel
 {
+    @Override public DetachedMaintenanceWindow detachedWorkspace() { return maintenanceWindow; }
+
     @Override
     public void openRepairRecord(long id)
     {

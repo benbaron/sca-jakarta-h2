@@ -26,6 +26,9 @@ public interface AppPanel
     String title();
     Node root();
 
+    /** Existing editor window that can host the complete destination and its setup controls. */
+    default DetachedMaintenanceWindow detachedWorkspace() { return null; }
+
     /** Commands this panel can genuinely perform in its current mode. */
     default Set<AppCommand> commandCapabilities()
     {

@@ -39,11 +39,13 @@ class ProductionPanelRouteComplianceTest
         FileAppStateStore stateStore = new FileAppStateStore(tempDir.resolve("production-ui-state.properties"));
         stateStore.saveDatabaseSelection(session.databaseSelection());
         stateStore.saveMultiCompany(session.multiCompany());
+        var stageRef = new java.util.concurrent.atomic.AtomicReference<javafx.stage.Stage>();
 
         try
         {
             FxTestSupport.onFx(() ->
             {
+                javafx.application.Platform.setImplicitExit(false);
                 ProductionWorkspaceWindow window = new ProductionWorkspaceWindow(
                         stateStore,
                         UiServiceRegistry::prepareDatabaseConnection);
@@ -99,6 +101,13 @@ class ProductionPanelRouteComplianceTest
                 expectedRoutes.remove(AppPanelId.OPENING_CONVERSION);
                 assertEquals(expectedRoutes, canonicalRoutes,
                         "Production smoke must enumerate every canonical destination exactly once.");
+                var stage = new javafx.stage.Stage();
+                stageRef.set(stage);
+                stage.setScene(scene);
+                stage.show();
+                Set<AppPanelId> ownedRoutes = EnumSet.of(AppPanelId.CHART_OF_ACCOUNTS, AppPanelId.COUNTERPARTIES,
+                        AppPanelId.MERCHANTS, AppPanelId.BANKING, AppPanelId.BUDGET_CATEGORIES, AppPanelId.ASSETS_REGISTER,
+                        AppPanelId.INVENTORY, AppPanelId.APPROVAL_AUDIT, AppPanelId.FUNDS, AppPanelId.FUND_TRANSFERS);
                 for (AppPanelId panelId : canonicalRoutes)
                 {
                     window.openPanel(panelId);
@@ -106,6 +115,17 @@ class ProductionPanelRouteComplianceTest
                     window.layout();
                     javafx.scene.Node root = window.panelHost().activeRoot();
                     assertNotNull(root, panelId + " must create a production root.");
+                    javafx.stage.Stage owned = null;
+                    if (ownedRoutes.contains(panelId))
+                    {
+                        assertNotNull(root.getScene(), panelId + " must open directly from navigation");
+                        owned = (javafx.stage.Stage) root.getScene().getWindow();
+                        assertSame(stage, owned.getOwner());
+                        assertTrue(owned.isShowing() && owned.isResizable());
+                        window.openPanel(panelId);
+                        assertSame(owned, root.getScene().getWindow(), panelId + " must reuse its window");
+                        verifyWindowControls(panelId, root);
+                    }
                     var tables = CompanyTableStateBinder.findTables(root);
                     for (var table : tables)
                     {
@@ -127,29 +147,13 @@ class ProductionPanelRouteComplianceTest
                     int rows = maximumStackedTables(root);
                     assertTrue(rows <= 2, panelId + " stacks " + rows + " table or list regions");
                     verifySplitContext(panelId, root);
-                    String launcher = switch (panelId)
-                    {
-                        case CHART_OF_ACCOUNTS -> "#openChartAccountsWindow";
-                        case COUNTERPARTIES -> "#counterpartiesOpenWindow";
-                        case MERCHANTS -> "#merchantsOpenWindow";
-                        case BANKING -> "#bankingOpenWindow";
-                        case BUDGET_CATEGORIES -> "#budgetCategoriesOpenWindow";
-                        case APPROVAL_AUDIT -> "#auditOpenEvents";
-                        case FUND_TRANSFERS -> "#fundTransfersOpenWindow";
-                        default -> null;
-                    };
-                    if (launcher != null)
-                    {
-                        assertNotNull(root.lookup(launcher), panelId + " must expose its maintenance window launcher");
-                        assertTrue(tables.isEmpty(), panelId + " keeps its record table in the maintenance window");
-                    }
                     String[] windowLaunchers = switch (panelId)
                     {
+                        case CHART_OF_ACCOUNTS -> new String[]{"openChartAccountsWindow"};
                         case MERCHANT_SETTLEMENT_ASSISTANT -> new String[]{"merchantSettlementOpenDraft", "merchantSettlementOpenNmr"};
                         case RECOGNITION_ASSISTANT -> new String[]{"recognitionOpenDraft", "recognitionOpenProposals"};
                         case ASSETS_REGISTER -> new String[]{"assetOpenEditor", "assetOpenLifecycle"};
                         case DEPRECIATION_RUNS -> new String[]{"depreciationOpenCompleted", "depreciationOpenFailures"};
-                        case INVENTORY -> new String[]{"inventoryOpenItems", "inventoryOpenHistory"};
                         case PROPERTY_CUSTODY -> new String[]{"propertyCustodyOpenDraft", "propertyCustodyOpenHistory"};
                         case IMPORT_PREVIEW -> new String[]{"importOpenFiles", "importOpenBank", "importOpenResults", "importOpenMessages", "importOpenApprovals"};
                         default -> new String[0];
@@ -207,6 +211,12 @@ class ProductionPanelRouteComplianceTest
                             assertTrue(column.isReorderable(), panelId + " / " + column.getText() + " must reorder.");
                         });
                     }
+                    if (owned != null)
+                    {
+                        owned.close();
+                        var proxy = window.panelHost().getSelectionModel().getSelectedItem().getContent();
+                        assertTrue(FxTestSupport.findById(proxy, "reopenWorkspaceWindow").isVisible());
+                    }
                 }
                 assertTrue(canonicalRoutes.containsAll(EnumSet.of(
                         AppPanelId.DASHBOARD,
@@ -232,6 +242,7 @@ class ProductionPanelRouteComplianceTest
             {
                 FxTestSupport.onFx(() ->
                 {
+                    if (stageRef.get() != null) stageRef.get().close();
                     session.setPreferences(originalPreferences);
                     return null;
                 });
@@ -242,6 +253,35 @@ class ProductionPanelRouteComplianceTest
                 session.setMultiCompany(originalCompany);
                 UiServiceRegistry.reconnectToDatabase(Path.of(originalDatabase.activeDatabasePath()));
             }
+        }
+    }
+
+    private static void verifyWindowControls(AppPanelId id, javafx.scene.Node root)
+    {
+        if (EnumSet.of(AppPanelId.COUNTERPARTIES, AppPanelId.MERCHANTS, AppPanelId.BANKING,
+                AppPanelId.BUDGET_CATEGORIES, AppPanelId.FUNDS).contains(id))
+        {
+            assertNotNull(root.lookup("#setupImportJson"));
+            assertNotNull(root.lookup("#setupExportJson"));
+        }
+        switch (id)
+        {
+            case BANKING, ASSETS_REGISTER -> assertNotNull(root.lookup("#openingBalanceChecksToggle"));
+            case CHART_OF_ACCOUNTS ->
+            {
+                assertNotNull(root.lookup("#coaImportJsonButton"));
+                assertNotNull(root.lookup("#coaExportJsonButton"));
+            }
+            case APPROVAL_AUDIT -> assertNotNull(root.lookup("#auditHistoryTable"));
+            case FUND_TRANSFERS -> assertNotNull(FxTestSupport.findById(root, "fundTransfersTable"));
+            case INVENTORY ->
+            {
+                var views = (javafx.scene.control.TabPane) root.lookup("#inventoryWorkspaceViews");
+                assertEquals(List.of("Items", "Movements", "Movement History"), views.getTabs().stream()
+                        .map(javafx.scene.control.Tab::getText).toList());
+                assertNotNull(FxTestSupport.findById(root, "inventoryReceive"));
+            }
+            default -> { }
         }
     }
 

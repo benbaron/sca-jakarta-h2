@@ -35,6 +35,7 @@ final class SetupDataActions
     private final Section section;
     private final AppPanel panel;
     private final BorderPane workspace;
+    private final Node editor;
     private final VBox root = new VBox(5);
     private final PanelStatus status = new PanelStatus();
     private final PanelStatus warnings = new PanelStatus();
@@ -65,12 +66,13 @@ final class SetupDataActions
         };
     }
 
-    SetupDataActions(FlowPane actions, Section section, AppPanel panel, BorderPane workspace)
+    SetupDataActions(FlowPane actions, Section section, AppPanel panel, BorderPane workspace, Node editor)
     {
         this.actions = actions;
         this.section = section;
         this.panel = panel;
         this.workspace = workspace;
+        this.editor = editor;
         Label title = Wizard.label("SCLX Import Review");
         title.getStyleClass().add("panel-title");
         VBox reviewContent = new VBox(8, title, details);
@@ -90,7 +92,7 @@ final class SetupDataActions
         FlowPane fileActions = panel instanceof FundsPanel funds ? funds.setupFileActions() : actions;
         fileActions.getChildren().addAll(read, write);
         actions.getChildren().addAll(commit, dismiss, chooseAnother, existingRecords, keepExisting);
-        var editing = workspace.centerProperty().isEqualTo(panel.root());
+        var editing = workspace.centerProperty().isEqualTo(editor);
         var reviewing = workspace.centerProperty().isEqualTo(reviewPane);
         read.visibleProperty().bind(editing);
         read.managedProperty().bind(read.visibleProperty());
@@ -155,7 +157,7 @@ final class SetupDataActions
     private void preview(Path path, List<SclxImportConflictSelection> choices)
     {
         if (panel.hasUnsavedChanges() || root.isDisabled()
-                || workspace.getCenter() != panel.root() && visibleReview() == null) return;
+                || workspace.getCenter() != editor && visibleReview() == null) return;
         preview = null;
         chooseAnother.clear();
         existingRecords.getItems().clear();
@@ -278,7 +280,7 @@ final class SetupDataActions
                 record.setOnAction(event -> {
                     if (reviewScope.currentScope() && visibleReview() != null)
                     {
-                        workspace.setCenter(panel.root());
+                        workspace.setCenter(editor);
                         panel.openRepairRecord(id);
                         status.setText("Use Resume SCLX import review to recheck the file after reviewing the record.");
                     }
@@ -327,7 +329,7 @@ final class SetupDataActions
         preview = null;
         scope = null;
         read.setText("Import SCLX…");
-        workspace.setCenter(panel.root());
+        workspace.setCenter(editor);
         status.setText(message);
         warnings.setText("");
     }
