@@ -14,6 +14,16 @@ public final class WorkspaceLayoutPolicy
         return panelId == AppPanelId.DASHBOARD;
     }
 
+    static boolean opensInWindow(AppPanelId panelId)
+    {
+        return switch (panelId)
+        {
+            case COUNTERPARTIES, MERCHANTS, BANKING, BUDGET_CATEGORIES, ASSETS_REGISTER,
+                    INVENTORY, APPROVAL_AUDIT, FUNDS, FUND_TRANSFERS, CHART_OF_ACCOUNTS -> true;
+            default -> false;
+        };
+    }
+
     public static double[] dividerPositions(int visiblePaneCount)
     {
         return switch (visiblePaneCount)

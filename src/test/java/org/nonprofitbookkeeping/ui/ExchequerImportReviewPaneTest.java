@@ -1140,25 +1140,17 @@ class ExchequerImportReviewPaneTest
 
     private static javafx.scene.Node maintenanceNode(PanelHost host, String selector)
     {
-        var inline = host.lookup(selector);
-        if (inline != null) return inline;
-        var active = host.activePanelId();
-        if (active == null) return null;
-        String[] windowControls = switch (active)
-        {
-            case CHART_OF_ACCOUNTS -> new String[]{"#openChartAccountsWindow", "chartAccountsWindow"};
-            case COUNTERPARTIES -> new String[]{"#counterpartiesOpenWindow", "counterpartiesWindow"};
-            case MERCHANTS -> new String[]{"#merchantsOpenWindow", "merchantsWindow"};
-            case BUDGET_CATEGORIES -> new String[]{"#budgetCategoriesOpenWindow", "budgetCategoriesWindow"};
-            default -> null;
-        };
-        if (windowControls == null) return null;
-        var owner = host.getScene().getWindow();
-        var current = maintenanceWindow(owner, windowControls[1]);
-        if (current == null && host.lookup(windowControls[0]) instanceof Button open)
+        if (!(host.activeRoot() instanceof javafx.scene.Parent workspace) || workspace.getScene() == null) return null;
+        workspace.applyCss();
+        workspace.layout();
+        var control = workspace.lookup(selector);
+        if (control != null || host.activePanelId() != AppPanelId.CHART_OF_ACCOUNTS) return control;
+        var owner = workspace.getScene().getWindow();
+        var current = maintenanceWindow(owner, "chartAccountsWindow");
+        if (current == null && workspace.lookup("#openChartAccountsWindow") instanceof Button open)
         {
             open.fire();
-            current = maintenanceWindow(owner, windowControls[1]);
+            current = maintenanceWindow(owner, "chartAccountsWindow");
         }
         if (current == null) return null;
         var view = current.getScene().getRoot();

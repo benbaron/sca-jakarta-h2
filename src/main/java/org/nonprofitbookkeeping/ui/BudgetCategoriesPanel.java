@@ -36,6 +36,8 @@ import java.util.function.BooleanSupplier;
 /** Company-owned, stable-ID Budget Category maintenance. */
 public final class BudgetCategoriesPanel implements AppPanel
 {
+    @Override public DetachedMaintenanceWindow detachedWorkspace() { return maintenanceWindow; }
+
     @Override public void openRepairRecord(long id)
     {
         search.clear();

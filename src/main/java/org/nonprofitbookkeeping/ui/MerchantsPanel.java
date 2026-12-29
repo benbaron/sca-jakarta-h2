@@ -36,6 +36,8 @@ import java.util.function.BooleanSupplier;
 /** Company-owned, stable-ID Merchant maintenance. */
 public final class MerchantsPanel implements AppPanel
 {
+    @Override public DetachedMaintenanceWindow detachedWorkspace() { return maintenanceWindow; }
+
     @Override
     public void openRepairRecord(long id)
     {

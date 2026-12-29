@@ -28,6 +28,8 @@ import java.util.Map;
  */
 public class ApprovalAuditPanel implements AppPanel
 {
+    @Override public DetachedMaintenanceWindow detachedWorkspace() { return eventsWindow; }
+
     private static final int MAX_ROWS = 500;
 
     private final CompanyUiFormat companyFormat = CompanyUiFormat.activeCompany();

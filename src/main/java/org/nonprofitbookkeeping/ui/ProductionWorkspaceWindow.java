@@ -81,7 +81,7 @@ public class ProductionWorkspaceWindow extends BorderPane
         this.workspaceContext = workspaceServices.context();
         this.databaseSessionController = workspaceServices.databaseSessionController();
         this.companySessionController = workspaceServices.companySessionController();
-        this.panelHost = new PanelHost(workspaceServices.panelFactory());
+        this.panelHost = new PanelHost(workspaceServices.panelFactory(), this);
         this.companySessionController.setChangeGuard(this::confirmCompanyChange);
         getStyleClass().add("production-workspace");
         WorkspaceTextContrastEnforcer.install(this);

@@ -129,7 +129,7 @@ class NativeChartEditorPaneTest
         {
             assertNull(accounts.accountsView().getScene(), "Saving the chart does not open the account window");
             button("openChartAccountsWindow").fire();
-            assertSame(stage, ((Stage) accounts.accountsView().getScene().getWindow()).getOwner());
+            assertSame(chartScene().getWindow(), ((Stage) accounts.accountsView().getScene().getWindow()).getOwner());
             accounts.setFormStateForTests(new ChartOfAccountsPanel.FormState(null,"1000","Native group",AccountType.ASSET,null,NormalBalance.DEBIT,null,"",true));
             check("chartOfAccountsPosting").setSelected(false);
             @SuppressWarnings("unchecked") ComboBox<AccountSubtype> subtype = (ComboBox<AccountSubtype>) node("chartOfAccountsSubtype");
@@ -239,7 +239,7 @@ class NativeChartEditorPaneTest
             FxTestSupport.onFx(() ->
             {
                 var host = (PanelHost) stage.getScene().getRoot();
-                assertSame(panel.root(), host.activeRoot());
+                assertSame(chartScene().getRoot(), host.activeRoot());
                 assertTrue(panel.hasUnsavedChanges());
                 assertFalse(feedback.get().handled());
                 assertEquals("Final saved edit", field("chartOfAccountsName").getText());
@@ -455,13 +455,13 @@ class NativeChartEditorPaneTest
         FxTestSupport.onFx(() ->
         {
             screenshot("normal");
-            stage.setWidth(550);
-            stage.setHeight(590);
-            stage.getScene().getRoot().setStyle("-fx-font-size: 18px;");
+            chartScene().getWindow().setWidth(550);
+            chartScene().getWindow().setHeight(590);
+            chartScene().getRoot().setStyle("-fx-font-size: 18px;");
             return null;
         });
         // The window properties update before the window manager resizes the scene.
-        await(() -> stage.getScene().getWidth() <= 550 && stage.getScene().getHeight() <= 590);
+        await(() -> chartScene().getWidth() <= 550 && chartScene().getHeight() <= 590);
         FxTestSupport.onFx(() ->
         {
             SplitPane split = (SplitPane) node("nativeChartEditorSplit");
@@ -712,16 +712,16 @@ class NativeChartEditorPaneTest
         {
             selectAccount("1010");
             screenshot("draft-accounts-normal");
-            stage.setWidth(550);
-            stage.setHeight(650);
-            stage.getScene().getRoot().setStyle("-fx-font-size: 18px;");
+            chartScene().getWindow().setWidth(550);
+            chartScene().getWindow().setHeight(650);
+            chartScene().getRoot().setStyle("-fx-font-size: 18px;");
             var accountsWindow = accounts.accountsView().getScene().getWindow();
             accountsWindow.setWidth(550);
             accountsWindow.setHeight(650);
             accounts.accountsView().setStyle("-fx-font-size: 18px;");
             return null;
         });
-        await(() -> stage.getScene().getWidth()<=550 && stage.getScene().getHeight()<=650);
+        await(() -> chartScene().getWidth()<=550 && chartScene().getHeight()<=650);
         FxTestSupport.onFx(() ->
         {
             layout();
@@ -1184,11 +1184,21 @@ class NativeChartEditorPaneTest
     {
         stage.getScene().getRoot().applyCss();
         stage.getScene().getRoot().layout();
+        if (chartScene() != null)
+        {
+            chartScene().getRoot().applyCss();
+            chartScene().getRoot().layout();
+        }
         if (accounts.accountsView().getScene() != null)
         {
             accounts.accountsView().applyCss();
             accounts.accountsView().layout();
         }
+    }
+
+    private Scene chartScene()
+    {
+        return panel.root().getScene();
     }
 
     private javafx.scene.Node node(String id)
@@ -1240,7 +1250,8 @@ class NativeChartEditorPaneTest
     {
         String base = System.getProperty("native.chart.screenshot");
         if (base == null) return;
-        var image = stage.getScene().snapshot(null);
+        var accountsScene = accounts.accountsView().getScene();
+        var image = (accountsScene == null ? chartScene() : accountsScene).snapshot(null);
         var buffered = new java.awt.image.BufferedImage((int) image.getWidth(),(int) image.getHeight(),java.awt.image.BufferedImage.TYPE_INT_ARGB);
         for (int y=0;y<image.getHeight();y++) for (int x=0;x<image.getWidth();x++) buffered.setRGB(x,y,image.getPixelReader().getArgb(x,y));
         javax.imageio.ImageIO.write(buffered,"png",Path.of(base+"-"+suffix+".png").toFile());

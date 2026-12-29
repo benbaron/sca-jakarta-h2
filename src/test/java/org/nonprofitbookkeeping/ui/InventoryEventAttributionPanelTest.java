@@ -100,6 +100,11 @@ class InventoryEventAttributionPanelTest
             stage = new Stage();
             stage.setScene(new Scene((javafx.scene.Parent) panel.root(), 900, 650));
             stage.show();
+            var views = (javafx.scene.control.TabPane) panel.root().lookup("#inventoryWorkspaceViews");
+            assertEquals(java.util.List.of("Items", "Movements", "Movement History"), views.getTabs().stream()
+                    .map(javafx.scene.control.Tab::getText).toList());
+            views.getSelectionModel().select(1);
+            ((javafx.scene.Parent) panel.root()).layout();
             var event = choices("inventoryMovementEvent");
             var budget = choices("inventoryMovementBudget");
             CheckBox nonEvent = (CheckBox) panel.root().lookup("#inventoryNonEvent");
@@ -137,12 +142,6 @@ class InventoryEventAttributionPanelTest
 
             SplitPane workspace = (SplitPane) panel.root().lookup("#inventoryMovementWorkspaceSplit");
             ScrollPane controls = (ScrollPane) panel.root().lookup("#inventoryMovementControlsScroll");
-            button("inventoryOpenItems").fire();
-            button("inventoryOpenHistory").fire();
-            assertEquals(stage, ((Stage) panel.itemsView().getScene().getWindow()).getOwner());
-            var historyWindow = (Stage) panel.movementsView().getScene().getWindow();
-            assertEquals(stage, historyWindow.getOwner());
-            assertTrue(historyWindow.isResizable());
             for (double width : new double[] {900, 600})
             {
                 stage.setWidth(width);
@@ -161,7 +160,9 @@ class InventoryEventAttributionPanelTest
             workspace.setDividerPositions(0.35);
             ((javafx.scene.Parent) panel.root()).layout();
             assertTrue(controls.getHeight() > smallHeight + 10);
-            var history = panel.movementsView().lookupAll(".table-view").stream().map(TableView.class::cast)
+            views.getSelectionModel().select(2);
+            var historyView = (javafx.scene.Parent) views.getSelectionModel().getSelectedItem().getContent();
+            var history = historyView.lookupAll(".table-view").stream().map(TableView.class::cast)
                     .filter(table -> table.getColumns().stream().anyMatch(column ->
                             "Event / Activity".equals(((TableColumn<?, ?>) column).getText())))
                     .findFirst().orElseThrow();
@@ -173,8 +174,8 @@ class InventoryEventAttributionPanelTest
                     1L, "Event cost", "FAIR — Autumn Fair", "COST — Event Cost");
             history.getItems().setAll(java.util.Collections.nCopies(40, historyRow));
             ((TableColumn<?, ?>) history.getColumns().get(0)).setPrefWidth(1200);
-            panel.movementsView().applyCss();
-            panel.movementsView().layout();
+            stage.getScene().getRoot().applyCss();
+            stage.getScene().getRoot().layout();
             for (javafx.geometry.Orientation orientation : javafx.geometry.Orientation.values())
             {
                 assertTrue(history.lookupAll(".scroll-bar").stream().map(ScrollBar.class::cast)
@@ -182,9 +183,11 @@ class InventoryEventAttributionPanelTest
                         "Movement history must scroll " + orientation);
             }
             assertTrue(history.getHeight() > 100);
-            historyWindow.close();
-            button("inventoryOpenHistory").fire();
+            views.getSelectionModel().select(0);
+            views.getSelectionModel().select(2);
             assertEquals(40, history.getItems().size());
+            views.getSelectionModel().select(1);
+            assertEquals("Event cost draft", notes.getText());
             MainWindow.sharedSessionState().setAuthenticatedUser(UiPermissionTestSessions.viewer());
             assertTrue(button("inventoryReceive").isDisabled());
             assertTrue(button("inventoryIssue").isDisabled());

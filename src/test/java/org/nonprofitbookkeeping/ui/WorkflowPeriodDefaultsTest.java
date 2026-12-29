@@ -310,7 +310,6 @@ class WorkflowPeriodDefaultsTest
         if (panel instanceof MerchantSettlementAssistantPanel settlement) view = settlement.draftView();
         if (panel instanceof RecognitionAssistantPanel recognition) view = recognition.draftView();
         if (panel instanceof PropertyCustodyPanel custody) view = custody.draftView();
-        if (panel instanceof InventoryPanel inventory && id.equals("inventoryAcquisitionDate")) view = inventory.itemsView();
         DatePicker date = (DatePicker) FxTestSupport.findById(view, id);
         assertNotNull(date, id);
         return date;

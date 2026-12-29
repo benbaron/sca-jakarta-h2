@@ -41,6 +41,8 @@ import java.util.function.Function;
 /** Internal resource allocation, with immutable saved history and canonical reversals. */
 public final class FundTransfersPanel implements AppPanel
 {
+    @Override public DetachedMaintenanceWindow detachedWorkspace() { return transferWindow; }
+
     private DetachedMaintenanceWindow transferWindow;
     private final VBox root = new VBox();
     private final TableView<FundTransferView> table = new TableView<>();

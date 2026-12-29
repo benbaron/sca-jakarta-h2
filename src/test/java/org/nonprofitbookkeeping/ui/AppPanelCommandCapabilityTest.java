@@ -122,13 +122,14 @@ class AppPanelCommandCapabilityTest
             {
                 long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
                 while (System.nanoTime() < deadline && FxTestSupport.onFx(() ->
-                        host.activeRoot().lookup("#chartOfAccountsSelection").isDisabled()))
+                        FxTestSupport.findById(host.activeRoot(), "chartOfAccountsSelection").isDisabled()))
                 {
                     Thread.sleep(30);
                 }
                 FxTestSupport.onFx(() ->
                 {
-                    var selector = (javafx.scene.control.ComboBox<?>) host.activeRoot().lookup("#chartOfAccountsSelection");
+                    var selector = (javafx.scene.control.ComboBox<?>) FxTestSupport.findById(
+                            host.activeRoot(), "chartOfAccountsSelection");
                     assertFalse(selector.isDisabled(), "Chart loading must complete");
                     var chart = (org.nonprofitbookkeeping.service.CompanyChartView) selector.getValue();
                     assertEquals(chart != null && chart.activeForCompany() ? editorCommands() : Set.of(),

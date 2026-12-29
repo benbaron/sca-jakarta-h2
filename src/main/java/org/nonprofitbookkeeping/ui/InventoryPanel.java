@@ -39,7 +39,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Function;
 
 /** H2-backed Inventory panel. */
@@ -51,8 +50,7 @@ public class InventoryPanel implements AppPanel
     private final VBox listPanel = new VBox(8);
     private final VBox itemEditorPanel = new VBox(8);
     private final BorderPane itemsView = new BorderPane();
-    private DetachedMaintenanceWindow itemsWindow;
-    private DetachedMaintenanceWindow movementsWindow;
+    private final WorkPaneTabs views = new WorkPaneTabs("inventoryWorkspaceViews");
     private final TableView<InventoryItemView> itemTable = new TableView<>();
     private final TableView<InventoryMovementView> movementTable = new TableView<>();
     private final ErrorAction chooseConfiguration = new ErrorAction("inventoryChooseConfiguration");
@@ -344,9 +342,6 @@ public class InventoryPanel implements AppPanel
         itemsView.setPadding(new Insets(8));
         itemsView.setCenter(listPanel);
         itemsView.setBottom(new VBox(4, itemsStatus, itemsRemedies));
-        AppPanelId panelId = AppPanelId.INVENTORY;
-        itemsWindow = new DetachedMaintenanceWindow(root, itemsView, "Inventory Items", panelId, newItem, saveItem);
-        movementsWindow = new DetachedMaintenanceWindow(root, movements, "Movement History", panelId, Map.of());
         var selectedItem = itemTable.getSelectionModel().selectedItemProperty();
         var itemLabel = new Label();
         itemLabel.setWrapText(true);
@@ -362,12 +357,10 @@ public class InventoryPanel implements AppPanel
         movementControls = controlsScroll;
         var header = (VBox) root.getTop();
         root.setTop(null);
-        header.getChildren().add(new FlowPane(8, 6,
-                itemsWindow.launcherButton("Open Inventory Items", "inventoryOpenItems"),
-                movementsWindow.launcherButton("Open Movement History", "inventoryOpenHistory")));
         SplitPane workspace = ResizablePanelHeader.split(header, controlsScroll, "inventory-movement-workspace", 0.28);
         workspace.setId("inventoryMovementWorkspaceSplit");
-        root.setCenter(workspace);
+        views.addPane("Items", itemsView).addPane("Movements", workspace).addPane("Movement History", movements);
+        root.setCenter(views);
     }
 
     private void configureItemEditorPanel()
@@ -605,7 +598,7 @@ public class InventoryPanel implements AppPanel
         movementControls.setDisable(true);
         movementRemedies.getChildren().clear();
         itemsRemedies.getChildren().setAll(chooseConfiguration, openConfiguration);
-        itemsWindow.showWhenMounted();
+        views.getSelectionModel().selectFirst();
         status.setText(message);
         commandCapabilitiesChangedListener.run();
     }
@@ -1183,12 +1176,4 @@ public class InventoryPanel implements AppPanel
 
     @Override public String title() { return "Inventory"; }
     @Override public Node root() { return root; }
-    BorderPane itemsView() { return itemsView; }
-    javafx.scene.Parent movementsView() { return movementsWindow.view(); }
-
-    @Override public void onPanelClosed()
-    {
-        itemsWindow.close();
-        movementsWindow.close();
-    }
 }

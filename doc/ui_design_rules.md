@@ -67,6 +67,12 @@ Results, Messages, and Approvals and Import independently from the Import
 workspace. In Funds, put the SCLX file actions with the Fund commands and keep
 one divider between the fund list and editor.
 
+Navigation to Payees and Counterparties, Merchants, Banking, Budget Categories,
+Asset Register, Inventory, Audit History, Funds, Fund Transfers, and Chart of
+Accounts opens or focuses the resizable workspace directly. Put file actions,
+opening balance checks, and Return to Wizard in that workspace. Inventory uses
+one window with Items, Movements, and Movement History tabs.
+
 For paired record, editor and history work areas, place the context tab strip
 above the divider. Changing context keeps the shared area, selection and draft.
 Errors use red text and warnings use a contrasting yellow shade on the current

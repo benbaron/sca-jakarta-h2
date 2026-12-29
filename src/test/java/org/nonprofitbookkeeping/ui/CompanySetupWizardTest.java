@@ -171,6 +171,9 @@ class CompanySetupWizardTest
                 host.layout();
                 assertEquals(AppPanelId.BANKING, host.activePanelId());
                 assertEquals("workspaceOpeningBalanceChecks", host.activeRoot().getId());
+                var bankWorkspace = host.activeRoot().getScene().getRoot();
+                bankWorkspace.applyCss();
+                bankWorkspace.layout();
                 var bankChecks = (javafx.scene.control.TableView<?>) host.activeRoot().lookup("#openingBalancesChecks");
                 assertTrue(CompanyTableStateBinder.isCompanyStateOwned(bankChecks));
                 assertEquals(date, ((DatePicker) host.activeRoot().lookup("#openingBalancesCutover")).getValue());
@@ -180,7 +183,7 @@ class CompanySetupWizardTest
             awaitPreviousPreview(host);
             FxTestSupport.onFx(() ->
             {
-                var body = host.getSelectionModel().getSelectedItem().getContent();
+                var body = host.activeRoot().getScene().getRoot();
                 var toggle = (Button) body.lookup("#openingBalanceChecksToggle");
                 assertEquals("Back to Banking", toggle.getText());
                 toggle.fire();
@@ -320,15 +323,14 @@ class CompanySetupWizardTest
                         assertEquals(destinations.get(index), host.activePanelId());
                         host.applyCss();
                         host.layout();
-                        var destination = host.getSelectionModel().getSelectedItem().getContent();
+                        var destination = host.activeRoot().getScene().getRoot();
                         if (index > 0)
                         {
                             var importButton = (Button) destination.lookup("#setupImportJson");
                             assertEquals("Import SCLX…", importButton.getText());
                             assertEquals("Export SCLX…", ((Button) destination.lookup("#setupExportJson")).getText());
                             var section = destinations.get(index);
-                            assertEquals(section != AppPanelId.BANKING && section != AppPanelId.FUNDS,
-                                    hasResizableHeader(importButton));
+                            assertEquals(section == AppPanelId.ACTIVITIES, hasResizableHeader(importButton));
                             if (section == AppPanelId.FUNDS) assertSame(destination.lookup("#fundsActions"), importButton.getParent());
                         }
                         var returnButton = (Button) destination.lookup("#returnToWizard");
@@ -348,7 +350,7 @@ class CompanySetupWizardTest
                     var host = (PanelHost) root.lookup("#productionPanelHost");
                     assertEquals(AppPanelId.DASHBOARD, host.activePanelId());
                     host.show(AppPanelId.FUNDS);
-                    assertFalse(host.getSelectionModel().getSelectedItem().getContent().lookup("#returnToWizard").isVisible());
+                    assertFalse(host.activeRoot().lookup("#returnToWizard").isVisible());
                     root.workspaceWindow().openPanel(AppPanelId.OPENING_CONVERSION);
                     host.applyCss();
                     host.layout();
@@ -532,7 +534,7 @@ class CompanySetupWizardTest
                 AppPanel panel = new PanelFactory().create(AppPanelId.FUNDS);
                 var frame = new BorderPane(panel.root());
                 var actions = new SetupDataActions(new FlowPane(),
-                        org.nonprofitbookkeeping.interchange.sclx.SetupDataTransfer.Section.FUNDS, panel, frame);
+                        org.nonprofitbookkeeping.interchange.sclx.SetupDataTransfer.Section.FUNDS, panel, frame, panel.root());
                 frame.setTop(actions.root());
                 return new SetupImportFixture(panel, frame, actions);
             });
