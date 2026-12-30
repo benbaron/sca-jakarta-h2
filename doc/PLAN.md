@@ -4,9 +4,9 @@ active_phase: P29
 active_slice: P29-C21
 active_status: VERIFYING
 active_branch: codex/P29-C21-journal-master-window
-active_pull_request: null
-active_head: d53822a5da32a8460f774c3a46532ea42bc4d233
-next_action: "Publish the local Journal changes and check GitHub CI when requested."
+active_pull_request: 483
+active_head: 96cbfacc6f00517943c9abd61c38197949f2980e
+next_action: "Check Maven PR Tests on PR #483 and resolve any failures before merge."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -21,8 +21,9 @@ the same draft, New Entry, Save Entry, and save feedback.
 Java 17 `mvn clean verify` completed with zero failures or errors. The main
 suite reported 1,472 tests with 251 headless skips. The final Xvfb run passed
 all 35 focused tests, including both Fluent themes, navigation and draft
-reopening, save feedback, and supplemental tables at narrow widths. The
-changes are in the local branch worktree based on `d53822a5`.
+reopening, save feedback, and supplemental tables at narrow widths. Commit
+`96cbfacc` is based on `d53822a5` and published in
+[PR #483](https://github.com/benbaron/sca-jakarta-h2/pull/483). GitHub CI is pending.
 
 ### P29-C20 Open maintenance workspaces directly (merged in PR #482)
 
