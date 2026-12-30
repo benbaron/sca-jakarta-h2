@@ -1,17 +1,30 @@
 ---
-plan_version: 617
+plan_version: 618
 active_phase: P29
-active_slice: P29-C20
+active_slice: P29-C21
 active_status: VERIFYING
-active_branch: codex/P29-C20-direct-workspace-windows
-active_pull_request: 482
-active_head: fe8f2fad3a4aab2a1ca28e342387d176de346ace
-next_action: "Check the Maven PR Tests workflow for PR #482 and resolve any failures before merge."
+active_branch: codex/P29-C21-journal-master-window
+active_pull_request: null
+active_head: d53822a5da32a8460f774c3a46532ea42bc4d233
+next_action: "Publish the local Journal changes and check GitHub CI when requested."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P29-C20 Open maintenance workspaces directly
+### P29-C21 Journal master window
+
+Open one resizable Journal window from navigation and the legacy Journal routes.
+Keep Entry as a form. Move the accounting grid and its commands to Entry Lines.
+Journal, Entry, Entry Lines, Additional Details, and Supplemental Details share
+the same draft, New Entry, Save Entry, and save feedback.
+
+Java 17 `mvn clean verify` completed with zero failures or errors. The main
+suite reported 1,472 tests with 251 headless skips. The final Xvfb run passed
+all 35 focused tests, including both Fluent themes, navigation and draft
+reopening, save feedback, and supplemental tables at narrow widths. The
+changes are in the local branch worktree based on `d53822a5`.
+
+### P29-C20 Open maintenance workspaces directly (merged in PR #482)
 
 Open or focus the resizable workspace when users select Payees and Counterparties,
 Merchants, Banking, Budget Categories, Asset Register, Inventory, Audit History,
@@ -26,8 +39,7 @@ review, Chart of Accounts editing, inventory tabs, and save commands.
 Java 17 `mvn clean verify` passed with zero failures or errors. Surefire
 reported 1,472 tests with 251 headless skips. The implementation commit
 `fe8f2fad` is based on `b860bdb8` and published in
-[PR #482](https://github.com/benbaron/sca-jakarta-h2/pull/482). GitHub CI is
-pending.
+[PR #482](https://github.com/benbaron/sca-jakarta-h2/pull/482).
 
 ### P29-C19 Resizable windows for detailed workspaces (merged in PR #481)
 

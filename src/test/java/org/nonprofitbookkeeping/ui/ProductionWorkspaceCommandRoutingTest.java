@@ -124,7 +124,7 @@ public class ProductionWorkspaceCommandRoutingTest
             new javafx.scene.Scene(window);
             window.applyCss();
             window.layout();
-            ((javafx.scene.control.TextArea) window.panelHost().activeRoot().lookup("#journalEntryMemo"))
+            ((javafx.scene.control.TextArea) FxTestSupport.findById(window.panelHost().activeRoot(), "journalEntryMemo"))
                     .setText("Unsaved memo");
 
             AppPanel.RunCommandResult cancelled = window.executeCommand(AppCommand.CLOSE_ALL_TABS);

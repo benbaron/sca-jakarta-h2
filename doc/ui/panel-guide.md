@@ -54,11 +54,12 @@ Event filters are both supplied, the same entry line must match both. Each resul
 is a complete transaction; its totals include all lines, not just matching lines.
 Double-click a transaction or choose **Edit Selected** to open **Entry**.
 
-New/Edit uses one draft across Entry, Additional Details and Supplemental Details.
-**Save Entry**, File Save and toolbar Save save the complete transaction together.
-Enter at least two meaningful lines with balanced debits and credits. Add,
-duplicate or remove draft lines as needed. Current validation and totals remain
-visible beside the entry.
+Select **Journal** in navigation to open or focus its resizable window. Enter the
+date and memo in **Entry**, then select **Entry Lines** to add, duplicate, or
+remove accounting lines. Enter at least two meaningful lines with balanced debits
+and credits. Check the totals and validation in Entry. **Save Entry** is available
+on every tab and saves Entry, Entry Lines, Additional Details, and Supplemental
+Details together.
 
 ## Journal: Fund and Event assignments
 

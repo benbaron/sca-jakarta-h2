@@ -18,7 +18,7 @@ public final class WorkspaceLayoutPolicy
     {
         return switch (panelId)
         {
-            case COUNTERPARTIES, MERCHANTS, BANKING, BUDGET_CATEGORIES, ASSETS_REGISTER,
+            case JOURNAL_PANE, COUNTERPARTIES, MERCHANTS, BANKING, BUDGET_CATEGORIES, ASSETS_REGISTER,
                     INVENTORY, APPROVAL_AUDIT, FUNDS, FUND_TRANSFERS, CHART_OF_ACCOUNTS -> true;
             default -> false;
         };

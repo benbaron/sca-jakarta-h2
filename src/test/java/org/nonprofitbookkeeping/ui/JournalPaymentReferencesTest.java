@@ -110,7 +110,7 @@ class JournalPaymentReferencesTest
         await(() -> choices("journalSelectedFund").getItems().size() >= 2);
         FxTestSupport.onFx(() ->
         {
-            ((DatePicker) panel.root().lookup("#journalEntryDate")).setValue(java.time.LocalDate.of(2026, 2, 1));
+            ((DatePicker) FxTestSupport.findById(panel.root(), "journalEntryDate")).setValue(java.time.LocalDate.of(2026, 2, 1));
             var bank = table().getItems().get(0);
             var income = table().getItems().get(1);
             bank.setAccount(new TransactionLineEditorModel.Option(fixture.bank(), "1000", "Bank"));
@@ -119,7 +119,7 @@ class JournalPaymentReferencesTest
             income.setAccount(new TransactionLineEditorModel.Option(fixture.income(), "4000", "Income"));
             income.setFund(bank.getFund());
             income.setCredit("10");
-            ((TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(2);
+            ((TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(3);
             panel.root().applyCss();
             ((javafx.scene.Parent) panel.root()).layout();
             field("journalTransferCheckReference").setText("000042");
@@ -140,7 +140,7 @@ class JournalPaymentReferencesTest
         FxTestSupport.onFx(() ->
         {
             panel.onNew();
-            ((TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(2);
+            ((TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(3);
             panel.root().applyCss();
             ((javafx.scene.Parent) panel.root()).layout();
             assertEquals("", field("journalTransferCheckReference").getText());
@@ -151,14 +151,14 @@ class JournalPaymentReferencesTest
         });
         await(() ->
         {
-            ((TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(2);
+            ((TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(3);
             panel.root().applyCss();
             ((javafx.scene.Parent) panel.root()).layout();
             return field("journalTransferCheckReference") != null && "000042".equals(field("journalTransferCheckReference").getText());
         });
         FxTestSupport.onFx(() ->
         {
-            ((TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(2);
+            ((TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(3);
             panel.root().applyCss();
             ((javafx.scene.Parent) panel.root()).layout();
             assertEquals("000042", field("journalTransferCheckReference").getText());
@@ -189,7 +189,7 @@ class JournalPaymentReferencesTest
         var context = new java.util.concurrent.atomic.AtomicReference<String>();
         FxTestSupport.onFx(() ->
         {
-            ((DatePicker) panel.root().lookup("#journalEntryDate")).setValue(java.time.LocalDate.of(2026, 2, 10));
+            ((DatePicker) FxTestSupport.findById(panel.root(), "journalEntryDate")).setValue(java.time.LocalDate.of(2026, 2, 10));
             var bank = table().getItems().get(0); var income = table().getItems().get(1);
             bank.setAccount(new TransactionLineEditorModel.Option(fixture.bank(), "1000", "Bank"));
             bank.setFund(new TransactionLineEditorModel.Option(fixture.source(), "GENERAL", "General")); bank.setDebit("12.00");
@@ -217,21 +217,17 @@ class JournalPaymentReferencesTest
         FxTestSupport.onFx(() ->
         {
             var link = (Hyperlink) panel.root().lookup("#journalClosedRangeLink");
-            var header = (javafx.scene.control.ScrollPane) panel.root().lookup("#journalWorkspaceFiltersScroll");
             panel.root().applyCss();
             ((javafx.scene.Parent) panel.root()).layout();
-            header.setVvalue(header.getVmax());
-            header.layout();
-            var viewport = header.lookup(".viewport");
-            var clip = viewport.localToScene(viewport.getLayoutBounds());
+            var clip = panel.root().localToScene(panel.root().getLayoutBounds());
             var bounds = link.localToScene(link.getBoundsInLocal());
             assertTrue(bounds.getMinY() >= clip.getMinY() - 1 && bounds.getMaxY() <= clip.getMaxY() + 1,
-                    "Affected-range navigation must be reachable in the scrolled header");
+                    "Affected-range navigation must be reachable from Entry");
             link.fire();
             assertTrue(panel.hasUnsavedChanges());
             assertEquals("12.00", table().getItems().get(0).getDebit());
             assertEquals("12.00", table().getItems().get(1).getCredit());
-            assertEquals(java.time.LocalDate.of(2026, 2, 10), ((DatePicker) panel.root().lookup("#journalEntryDate")).getValue());
+            assertEquals(java.time.LocalDate.of(2026, 2, 10), ((DatePicker) FxTestSupport.findById(panel.root(), "journalEntryDate")).getValue());
             assertEquals(closed.id(), PeriodCloseNavigation.parse(context.get()).orElseThrow().rangeId());
             return null;
         });
@@ -255,13 +251,14 @@ class JournalPaymentReferencesTest
         {
             assertTrue(table().getColumns().stream().anyMatch(c -> "Expense function".equals(c.getText())),
                     "The adopted independent function must be explicitly selectable in Entry Lines");
-            ((DatePicker)panel.root().lookup("#journalEntryDate")).setValue(java.time.LocalDate.of(2026, 2, 1));
+            ((DatePicker)FxTestSupport.findById(panel.root(), "journalEntryDate")).setValue(java.time.LocalDate.of(2026, 2, 1));
             var expense = table().getItems().get(0); var bank = table().getItems().get(1);
             expense.setAccount(new TransactionLineEditorModel.Option(fixture.expense(), "5000", "Expense"));
             expense.setFund(new TransactionLineEditorModel.Option(fixture.source(), "GENERAL", "General")); expense.setDebit("10.1200");
             expense.setActivity(new TransactionLineEditorModel.Option(event.id(), event.code(), event.name()));
             bank.setAccount(new TransactionLineEditorModel.Option(fixture.bank(), "1000", "Bank")); bank.setFund(expense.getFund()); bank.setCredit("10.1200");
             assertEquals("", expense.expenseFunction.get(), "Expense purpose must not be inferred from Event/account");
+            openEntryLines();
             commitExactMoneyCell(0, "debit", "$10.1200");
             commitExactMoneyCell(1, "credit", "10.1200");
             editExpenseFunction("AR"); assertTrue(panel.hasUnsavedChanges());
@@ -413,6 +410,7 @@ class JournalPaymentReferencesTest
         assertEquals("000123", saved.lines().get(1).payment().reference());
         FxTestSupport.onFx(() ->
         {
+            openEntryLines();
             var method = (TableColumn<JournalWorkspacePanel.EditorLine, String>) table().getColumns().stream()
                     .filter(c -> "Payment method".equals(c.getText())).findFirst().orElseThrow();
             table().scrollToColumn(method); table().applyCss(); table().layout(); table().edit(1, method);
@@ -462,7 +460,7 @@ class JournalPaymentReferencesTest
         await(() -> choices("journalSelectedFund").getItems().stream().anyMatch(o -> o.id().equals(nmr.fund())));
         FxTestSupport.onFx(() ->
         {
-            ((DatePicker)panel.root().lookup("#journalEntryDate")).setValue(org.nonprofitbookkeeping.service.NmrItemTestFixture.DATE);
+            ((DatePicker)FxTestSupport.findById(panel.root(), "journalEntryDate")).setValue(org.nonprofitbookkeeping.service.NmrItemTestFixture.DATE);
             var cash = table().getItems().get(0); var liability = table().getItems().get(1);
             cash.setAccount(new TransactionLineEditorModel.Option(nmr.cash(), "1000", "Cash"));
             cash.setFund(new TransactionLineEditorModel.Option(nmr.fund(), "GENERAL", "General")); cash.setDebit("20");
@@ -544,7 +542,7 @@ class JournalPaymentReferencesTest
             stage.setWidth(520);
             stage.setHeight(550);
             panel.root().setStyle("-fx-font-size: 20px;");
-            ((TabPane)panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(3);
+            ((TabPane)panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(4);
             stage.getScene().getRoot().applyCss(); stage.getScene().getRoot().layout();
             assertCompactSupplementalControls(details);
             assertEquals(0, details.getMinWidth()); assertEquals(0, details.getMinHeight());
@@ -648,7 +646,7 @@ class JournalPaymentReferencesTest
             stage.setWidth(520);
             stage.setHeight(550);
             panel.root().setStyle("-fx-font-size: 20px;");
-            ((TabPane)panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(3);
+            ((TabPane)panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(4);
             stage.getScene().getRoot().applyCss(); stage.getScene().getRoot().layout();
             assertCompactSupplementalControls(details);
             assertEquals(0, details.getMinWidth()); assertEquals(0, details.getMinHeight()); return null;
@@ -678,7 +676,8 @@ class JournalPaymentReferencesTest
         VBox content = assertInstanceOf(VBox.class, table.getParent());
         assertEquals(2, content.getChildren().size(), "Only local actions and the table occupy the editor");
         var actions = assertInstanceOf(javafx.scene.layout.FlowPane.class, content.getChildren().get(0));
-        assertTrue(table.getHeight() > actions.getHeight(), "The table receives the space freed by the instruction panel");
+        assertTrue(table.getHeight() > actions.getHeight(),
+                () -> "Supplemental table height " + table.getHeight() + " must exceed the action bar height " + actions.getHeight());
         assertEquals(3, actions.getChildren().size());
         for (var node : actions.getChildren())
         {
@@ -725,25 +724,32 @@ class JournalPaymentReferencesTest
         }
     }
 
+    private void openEntryLines()
+    {
+        ((TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(2);
+        stage.getScene().getRoot().applyCss();
+        stage.getScene().getRoot().layout();
+    }
+
     @SuppressWarnings("unchecked")
     private TableView<JournalWorkspacePanel.EditorLine> table()
     {
-        return (TableView<JournalWorkspacePanel.EditorLine>) panel.root().lookup("#journalWorkspaceEntryLineTable");
+        return (TableView<JournalWorkspacePanel.EditorLine>) FxTestSupport.findById(panel.root(), "journalWorkspaceEntryLineTable");
     }
 
     @SuppressWarnings("unchecked")
     private ComboBox<TransactionLineEditorModel.Option> choices(String id)
     {
-        return (ComboBox<TransactionLineEditorModel.Option>) panel.root().lookup("#" + id);
+        return (ComboBox<TransactionLineEditorModel.Option>) FxTestSupport.findById(panel.root(), id);
     }
 
     private TextField field(String id)
     {
-        return (TextField) panel.root().lookup("#" + id);
+        return (TextField) FxTestSupport.findById(panel.root(), id);
     }
 
     private Button button(String id)
     {
-        return (Button) panel.root().lookup("#" + id);
+        return (Button) FxTestSupport.findById(panel.root(), id);
     }
 }

@@ -208,7 +208,7 @@ Table layout requirements:
 
 The production Journal is created through `JournalWorkspaceCompliancePanel`, which decorates the service-backed `JournalWorkspacePanel` without replacing its accounting services. The compliance layer must preserve the following behavior:
 
-- Journal, Entry, Additional Details and Supplemental Details are separate work panes with their own overflow viewports;
+- Journal opens directly in a resizable window. Journal, Entry, Entry Lines, Additional Details, and Supplemental Details are tabs with their own overflow viewports. Entry is a form and Entry Lines owns the accounting grid;
 - each selected work pane retains at most two major sections and the appropriate draggable divider;
 - every Journal, entry-line, and supplemental table uses unconstrained resizing, sortable/resizable/reorderable columns, independent table scrolling, and a bounded table region;
 - column width, order, sort direction, sort priority, and divider positions are stored through company-owned UI preference state rather than Java global user preferences;

@@ -63,7 +63,7 @@ public final class JournalWorkspaceCompliancePanel implements AppPanel
         stateFlushDelay.setOnFinished(event -> flushState());
 
         Node workspaceRoot = delegate.root();
-        installOverallEditorScroll(workspaceRoot);
+        installDividerState(findById(workspaceRoot, "journalWorkspaceFiltersSplit", SplitPane.class), "filters-v2");
         installCompanyDateEditors(workspaceRoot);
         installTableCompliance(workspaceRoot);
         installTotalFormatting(workspaceRoot);
@@ -151,14 +151,6 @@ public final class JournalWorkspaceCompliancePanel implements AppPanel
     public Optional<JournalSelection> activeJournalSelection()
     {
         return delegate.activeJournalSelection();
-    }
-
-    private void installOverallEditorScroll(Node workspaceRoot)
-    {
-        // Each named work pane has an overflow viewport. Forms keep their own
-        // scroll panes and tables retain native two-axis scrolling.
-        installDividerState(findById(workspaceRoot, "journalWorkspaceFiltersSplit", SplitPane.class), "filters-v2");
-        installDividerState(findById(workspaceRoot, "journalWorkspaceEditorSplit", SplitPane.class), "editor-v2");
     }
 
     private void installCompanyDateEditors(Node workspaceRoot)

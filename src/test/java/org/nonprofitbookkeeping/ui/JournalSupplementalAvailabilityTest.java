@@ -52,7 +52,7 @@ class JournalSupplementalAvailabilityTest
                     stage.show();
                     root.applyCss();
                     root.layout();
-                    ((TabPane) root.lookup("#journalWorkPanes")).getSelectionModel().select(3);
+                    ((TabPane) root.lookup("#journalWorkPanes")).getSelectionModel().select(4);
                     root.applyCss();
                     root.layout();
                     TabPane details = (TabPane) root.lookup("#journalSupplementalTabs");

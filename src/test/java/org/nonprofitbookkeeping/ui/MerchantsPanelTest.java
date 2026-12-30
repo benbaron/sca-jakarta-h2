@@ -249,7 +249,7 @@ class MerchantsPanelTest
             lines(journal[0]).getItems().get(1).setCredit("25.00");
             lines(journal[0]).getItems().get(0).setNotes("Keep draft notes");
             assertTrue(journal[0].hasUnsavedChanges());
-            assertNotNull(journal[0].root().lookup("#journalMerchants"));
+            assertNotNull(FxTestSupport.findById(journal[0].root(), "journalMerchants"));
             return null;
         });
         UiServiceRegistry.merchantAdmin().save(new MerchantCommand(original.id(), "Renamed inactive", null, false));
@@ -274,7 +274,7 @@ class MerchantsPanelTest
     @SuppressWarnings("unchecked")
     private TableView<JournalWorkspacePanel.EditorLine> lines(AppPanel journal)
     {
-        return (TableView<JournalWorkspacePanel.EditorLine>) journal.root().lookup("#journalWorkspaceEntryLineTable");
+        return (TableView<JournalWorkspacePanel.EditorLine>) FxTestSupport.findById(journal.root(), "journalWorkspaceEntryLineTable");
     }
 
     private void await(java.util.function.BooleanSupplier condition) throws Exception
