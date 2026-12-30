@@ -5,8 +5,8 @@ active_slice: P29-C21
 active_status: VERIFYING
 active_branch: codex/P29-C21-journal-master-window
 active_pull_request: 483
-active_head: 96cbfacc6f00517943c9abd61c38197949f2980e
-next_action: "Check Maven PR Tests on PR #483 and resolve any failures before merge."
+active_head: 654f9fafb250fe950eaec1078b12999037c84f4a
+next_action: "Check the new Maven PR Tests run on PR #483 after correcting the Chart of Accounts review fixture."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -23,7 +23,14 @@ suite reported 1,472 tests with 251 headless skips. The final Xvfb run passed
 all 35 focused tests, including both Fluent themes, navigation and draft
 reopening, save feedback, and supplemental tables at narrow widths. Commit
 `96cbfacc` is based on `d53822a5` and published in
-[PR #483](https://github.com/benbaron/sca-jakarta-h2/pull/483). GitHub CI is pending.
+[PR #483](https://github.com/benbaron/sca-jakarta-h2/pull/483).
+
+[Maven PR Tests](https://github.com/benbaron/sca-jakarta-h2/actions/runs/52675498875)
+failed in Run Import workflows and task lifecycle. The Chart of Accounts review
+fixture applied CSS and layout to the main workspace after Chart of Accounts
+had opened in its own window. The fixture now lays out, resizes, and verifies
+the review in the owned Chart of Accounts window. All 16 review tests passed
+under Xvfb. The new GitHub run is pending.
 
 ### P29-C20 Open maintenance workspaces directly (merged in PR #482)
 
