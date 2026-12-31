@@ -4,9 +4,9 @@ active_phase: P29
 active_slice: P29-C22
 active_status: VERIFYING
 active_branch: codex/P29-C22-checkbook-ledger
-active_pull_request: null
-active_head: d031d8de71f8ea3003c42ec0a2e8e876fcda00e8
-next_action: "Publish the verified Checkbook Ledger changes and check GitHub CI when requested."
+active_pull_request: 484
+active_head: f859f60b54a4cc13075d967d38af7163de283917
+next_action: "Check Maven PR Tests on PR #484 and resolve any failures before merge."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
@@ -25,8 +25,9 @@ All 16 focused tests passed under Xvfb. Coverage includes account switching,
 vendor entries, exclusion of entries with only a bank header, clearing dates,
 search without rebasing balances, and both Journal row actions.
 Java 17 `mvn clean verify` passed with zero failures or errors. Surefire
-reported 1,474 tests with 252 headless skips. The implementation is in the
-local branch worktree based on `d031d8de`.
+reported 1,474 tests with 252 headless skips. Commit `f859f60b` is based on
+`d031d8de` and published in [PR #484](https://github.com/benbaron/sca-jakarta-h2/pull/484).
+GitHub CI is pending.
 
 ### P29-C21 Journal master window (merged in PR #483)
 
