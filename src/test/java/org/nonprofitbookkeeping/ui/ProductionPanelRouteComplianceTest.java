@@ -32,6 +32,7 @@ class ProductionPanelRouteComplianceTest
         DatabaseSelectionState originalDatabase = session.databaseSelection();
         MultiCompanyState originalCompany = session.multiCompany();
         var originalPreferences = session.preferences();
+        var originalUser = session.authenticatedUser();
 
         session.setDatabaseSelection(new DatabaseSelectionState(database.toString(), List.of(database.toString())));
         session.setMultiCompany(new MultiCompanyState("DEFAULT", List.of("DEFAULT")));
@@ -105,7 +106,7 @@ class ProductionPanelRouteComplianceTest
                 stageRef.set(stage);
                 stage.setScene(scene);
                 stage.show();
-                Set<AppPanelId> ownedRoutes = EnumSet.of(AppPanelId.CHART_OF_ACCOUNTS, AppPanelId.COUNTERPARTIES,
+                Set<AppPanelId> ownedRoutes = EnumSet.of(AppPanelId.JOURNAL_PANE, AppPanelId.CHART_OF_ACCOUNTS, AppPanelId.COUNTERPARTIES,
                         AppPanelId.MERCHANTS, AppPanelId.BANKING, AppPanelId.BUDGET_CATEGORIES, AppPanelId.ASSETS_REGISTER,
                         AppPanelId.INVENTORY, AppPanelId.APPROVAL_AUDIT, AppPanelId.FUNDS, AppPanelId.FUND_TRANSFERS);
                 for (AppPanelId panelId : canonicalRoutes)
@@ -224,8 +225,28 @@ class ProductionPanelRouteComplianceTest
                         AppPanelId.SETTINGS,
                         AppPanelId.HELP)));
 
-                window.openPanel(AppPanelId.JOURNAL_PANE);
+                session.setAuthenticatedUser(UiPermissionTestSessions.manager());
+                var journalNavigation = workspace.getItems().get(0).lookupAll(".navigation-item").stream()
+                        .map(javafx.scene.control.Button.class::cast)
+                        .filter(button -> "Journal".equals(button.getText())).findFirst().orElseThrow();
+                journalNavigation.fire();
                 javafx.scene.Node journalRoot = window.panelHost().activeRoot();
+                var journalWindow = (javafx.stage.Stage) journalRoot.getScene().getWindow();
+                assertSame(stage, journalWindow.getOwner());
+                var tabs = (javafx.scene.control.TabPane) journalRoot.lookup("#journalWorkPanes");
+                javafx.scene.Scene journalScene = journalWindow.getScene();
+                journalScene.getAccelerators().get(GlobalCommandRegistry.definition(AppCommand.NEW_ACTIVE).accelerator()).run();
+                assertEquals("Entry", tabs.getSelectionModel().getSelectedItem().getText());
+                var memo = (javafx.scene.control.TextArea) FxTestSupport.findById(journalRoot, "journalEntryMemo");
+                memo.setText("Draft retained across Journal windows");
+                var openLines = (javafx.scene.control.Button) FxTestSupport.findById(journalRoot, "journalOpenEntryLines");
+                openLines.fire();
+                assertEquals("Entry Lines", tabs.getSelectionModel().getSelectedItem().getText());
+                journalWindow.close();
+                journalNavigation.fire();
+                assertSame(journalRoot, window.panelHost().activeRoot());
+                assertEquals("Draft retained across Journal windows", memo.getText());
+                assertEquals("Entry Lines", tabs.getSelectionModel().getSelectedItem().getText());
                 int openCount = window.panelHost().openPanelCount();
                 window.openPanel(AppPanelId.LEDGER_REGISTER);
                 assertSame(journalRoot, window.panelHost().activeRoot());
@@ -244,6 +265,7 @@ class ProductionPanelRouteComplianceTest
                 {
                     if (stageRef.get() != null) stageRef.get().close();
                     session.setPreferences(originalPreferences);
+                    originalUser.ifPresentOrElse(session::setAuthenticatedUser, session::clearAuthenticatedUser);
                     return null;
                 });
             }
@@ -266,6 +288,15 @@ class ProductionPanelRouteComplianceTest
         }
         switch (id)
         {
+            case JOURNAL_PANE ->
+            {
+                var views = (javafx.scene.control.TabPane) root.lookup("#journalWorkPanes");
+                assertEquals(List.of("Journal", "Entry", "Entry Lines", "Additional Details", "Supplemental Details"),
+                        views.getTabs().stream().map(javafx.scene.control.Tab::getText).toList());
+                assertTrue(CompanyTableStateBinder.findTables(views.getTabs().get(1).getContent()).isEmpty());
+                assertNotNull(FxTestSupport.findById(views.getTabs().get(2).getContent(), "journalWorkspaceEntryLineTable"));
+                assertNotNull(root.lookup("#journalWorkspaceSaveButton"));
+            }
             case BANKING, ASSETS_REGISTER -> assertNotNull(root.lookup("#openingBalanceChecksToggle"));
             case CHART_OF_ACCOUNTS ->
             {

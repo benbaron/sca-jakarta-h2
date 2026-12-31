@@ -36,7 +36,8 @@ class CoaJsonReviewPaneTest
     private DatabaseSelectionState previousDatabase;
     private MultiCompanyState previousCompany;
     private Optional<AuthenticatedUserSession> previousUser;
-    private Stage stage;
+    private Stage workspaceStage;
+    private Stage chartStage;
     private ChartOfAccountsInterchangePanel panel;
     private ChartOfAccountsPanel maintenance;
     private Path file;
@@ -73,24 +74,24 @@ class CoaJsonReviewPaneTest
             panel = new ChartOfAccountsInterchangePanel(maintenance, (chooser, owner) -> file.toFile());
             PanelFactory.prepareProductionPanel(panel,AppPanelId.CHART_OF_ACCOUNTS);
             PanelHost host = new PanelHost();
-            stage = new Stage();
-            stage.setScene(new Scene(host, 1050, 780));
-            stage.getScene().getStylesheets().add(getClass().getResource("/ui/styles.css").toExternalForm());
-            host.getStyleClass().addAll("production-workspace", "theme-modena");
-            host.setStyle("-fx-font-family: 'DejaVu Sans'; -fx-font-size: 12px;");
-            WorkspaceTextContrastEnforcer.install(host);
-            stage.show();
+            workspaceStage = new Stage();
+            workspaceStage.setScene(new Scene(host, 1050, 780));
+            workspaceStage.getScene().getStylesheets().add(getClass().getResource("/ui/styles.css").toExternalForm());
+            workspaceStage.show();
             host.showReplacement(AppPanelId.CHART_OF_ACCOUNTS, panel);
-            host.applyCss();
-            host.layout();
+            chartStage = assertInstanceOf(Stage.class, panel.root().getScene().getWindow());
+            assertSame(workspaceStage, chartStage.getOwner());
+            assertTrue(chartStage.isShowing());
+            chartStage.getScene().getRoot().setStyle("-fx-font-family: 'DejaVu Sans'; -fx-font-size: 12px;");
+            layoutChart();
             return null;
         });
         await(() -> !maintenance.loadingCharts());
         FxTestSupport.onFx(() ->
         {
             openJson();
-            stage.getScene().getRoot().applyCss();
-            stage.getScene().getRoot().layout();
+            layoutChart();
+            assertReviewStaysInChartWindow();
             assertFalse(button("coaReviewPrevious").isVisible());
             assertTrue(button("coaReviewChooseFile").isVisible());
             button("coaReviewNext").fire();
@@ -110,9 +111,9 @@ class CoaJsonReviewPaneTest
         }
         FxTestSupport.onFx(() ->
         {
-            if (stage != null)
+            if (workspaceStage != null)
             {
-                stage.close();
+                workspaceStage.close();
             }
             var session = MainWindow.sharedSessionState();
             session.setDatabaseSelection(previousDatabase);
@@ -131,8 +132,7 @@ class CoaJsonReviewPaneTest
         {
             proposals().getSelectionModel().select(1);
             button("coaReviewCopy").fire();
-            stage.getScene().getRoot().applyCss();
-            stage.getScene().getRoot().layout();
+            layoutChart();
             assertEquals("", field("coaReviewCode").getText());
             assertEquals("Checking proposal", field("coaReviewName").getText());
             field("coaReviewCode").setText("9050");
@@ -147,8 +147,7 @@ class CoaJsonReviewPaneTest
         {
             button("coaReviewPrevious").fire();
             button("coaReviewNext").fire();
-            stage.getScene().getRoot().applyCss();
-            stage.getScene().getRoot().layout();
+            layoutChart();
             assertEquals(4, proposals().getItems().size());
             edit(2);
             button("coaReviewClearSubtype").fire();
@@ -192,8 +191,7 @@ class CoaJsonReviewPaneTest
             assertNotNull(combo("coaJsonImportMode"));
             assertEquals("Next", button("coaReviewNext").getText());
             button("coaReviewNext").fire();
-            stage.getScene().getRoot().applyCss();
-            stage.getScene().getRoot().layout();
+            layoutChart();
             edit(2);
             button("coaReviewClearSubtype").fire();
             field("coaReviewName").setText("Retained proposal edit");
@@ -262,10 +260,10 @@ class CoaJsonReviewPaneTest
         long before = accountCount();
         FxTestSupport.onFx(() ->
         {
-            assertEquals(1, Window.getWindows().stream().filter(Window::isShowing).count(), "The review is inline");
+            assertReviewStaysInChartWindow();
             assertTrue(button("coaReviewCommit").isDisabled());
             assertTrue(proposalRow(2).getStyleClass().contains("import-entry-invalid"));
-            ThemeTextContrastFxTest.settle(stage.getScene().getRoot());
+            ThemeTextContrastFxTest.settle(chartStage.getScene().getRoot());
             Labeled invalidCell = proposalRow(2).lookupAll(".table-cell").stream().filter(Labeled.class::isInstance)
                     .map(Labeled.class::cast).filter(cell -> "9300".equals(cell.getText())).findFirst().orElseThrow();
             assertNotEquals(javafx.scene.paint.Color.BLACK, invalidCell.getTextFill());
@@ -274,7 +272,7 @@ class CoaJsonReviewPaneTest
             SurfaceContrastAssertions.assertReadable(invalidCell);
             edit(2);
             assertTrue(((Label) panel.root().lookup("#coaReviewEditorValidation")).getText().contains("INVENTORY"));
-            ThemeTextContrastFxTest.settle(stage.getScene().getRoot());
+            ThemeTextContrastFxTest.settle(chartStage.getScene().getRoot());
             assertTrue(combo("coaReviewSubtype").getButtonCell().getStyleClass().contains("import-source-suggestion"));
             assertNotEquals(javafx.scene.paint.Color.BLACK, combo("coaReviewSubtype").getButtonCell().getTextFill());
             button("coaReviewClearSubtype").fire();
@@ -489,7 +487,7 @@ class CoaJsonReviewPaneTest
             assertEquals(3, proposals().getItems().size());
             check("coaReviewAcknowledged").setSelected(true);
             assertTrue(button("coaReviewCommit").isDisabled());
-            assertEquals(1, Window.getWindows().stream().filter(Window::isShowing).count());
+            assertReviewStaysInChartWindow();
             return null;
         });
         assertEquals(before, accountCount());
@@ -510,21 +508,21 @@ class CoaJsonReviewPaneTest
             SplitPane split = (SplitPane) panel.root().lookup("#coaReviewSplit");
             double old = split.getDividerPositions()[0];
             split.setDividerPositions(.38);
-            stage.getScene().getRoot().layout();
+            chartStage.getScene().getRoot().layout();
             assertTrue(split.getDividerPositions()[0] > old + .05);
             assertHorizontalBar((TableView<?>) panel.root().lookup("#coaJsonValidationMessages"));
             ((TabPane) panel.root().lookup("#coaReviewEvidencePages")).getSelectionModel().select(1);
-            stage.getScene().getRoot().applyCss();
-            stage.getScene().getRoot().layout();
+            layoutChart();
             assertTrue(((TextArea) panel.root().lookup("#coaReviewOriginalSource")).getText().contains("INVENTORY"));
             pages().getSelectionModel().select(0);
             edit(2);
-            stage.setWidth(550);
-            stage.setHeight(590);
-            stage.getScene().getRoot().setStyle("-fx-font-size: 18px;");
+            chartStage.setWidth(550);
+            chartStage.setHeight(590);
+            chartStage.getScene().getRoot().setStyle("-fx-font-size: 18px;");
             return null;
         });
-        await(() -> stage.getWidth() <= 550 && panel.root().lookup("#coaReviewApply").getBoundsInLocal().getWidth() > 0);
+        await(() -> chartStage.getScene().getWidth() <= 550 && chartStage.getScene().getHeight() <= 590
+                && button("coaReviewApply") != null && button("coaReviewApply").getWidth() > 0);
         FxTestSupport.onFx(() ->
         {
             for (String id : List.of("coaReviewPrevious", "coaReviewNext", "coaReviewCancel"))
@@ -532,7 +530,7 @@ class CoaJsonReviewPaneTest
                 Button navigation = button(id);
                 assertTrue(navigation.isVisible());
                 var bounds = navigation.localToScene(navigation.getBoundsInLocal());
-                assertTrue(bounds.getMaxY() <= stage.getScene().getHeight(), id + " must stay onscreen");
+                assertTrue(bounds.getMaxY() <= chartStage.getScene().getHeight(), id + " must stay onscreen");
             }
             javafx.scene.Node cursor = button("coaReviewApply");
             while (!(cursor instanceof ScrollPane)) cursor = cursor.getParent();
@@ -544,7 +542,7 @@ class CoaJsonReviewPaneTest
             assertTrue(form.getContent().getBoundsInLocal().getHeight() > form.getViewportBounds().getHeight());
             form.setHvalue(1);
             form.setVvalue(1);
-            stage.getScene().getRoot().layout();
+            chartStage.getScene().getRoot().layout();
             assertEquals(1, form.getHvalue());
             assertEquals(1, form.getVvalue());
             form.setHvalue(0);
@@ -552,7 +550,7 @@ class CoaJsonReviewPaneTest
             String screenshot = System.getProperty("coa.review.screenshot");
             if (screenshot != null)
             {
-                var image = stage.getScene().snapshot(null);
+                var image = chartStage.getScene().snapshot(null);
                 var buffered = new java.awt.image.BufferedImage((int) image.getWidth(), (int) image.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
                 for (int y = 0; y < image.getHeight(); y++)
                 {
@@ -590,8 +588,7 @@ class CoaJsonReviewPaneTest
             assertEquals("", maintenance.readFormStateForTests().code());
             assertTrue(maintenance.hasUnsavedChanges());
             openJson();
-            stage.getScene().getRoot().applyCss();
-            stage.getScene().getRoot().layout();
+            layoutChart();
             assertEquals("Pending JSON proposal name", field("coaReviewName").getText());
             button("coaReviewBack").fire();
             assertEquals("Literal maintenance name", maintenance.readFormStateForTests().name());
@@ -772,7 +769,7 @@ class CoaJsonReviewPaneTest
 
     private void assertRed(Label label)
     {
-        var root = stage.getScene().getRoot();
+        var root = chartStage.getScene().getRoot();
         WorkspaceTextContrastEnforcer.refresh(root);
         root.applyCss();
         var color = (Color) label.getTextFill();
@@ -792,27 +789,41 @@ class CoaJsonReviewPaneTest
             table.getSortOrder().add(name);
             table.sort();
             pages().getSelectionModel().select(2);
-            stage.getScene().getRoot().applyCss();
-            stage.getScene().getRoot().layout();
+            layoutChart();
             TableView<org.nonprofitbookkeeping.interchange.InterchangeValidationMessage> diagnostics =
                     (TableView<org.nonprofitbookkeeping.interchange.InterchangeValidationMessage>) panel.root().lookup("#coaJsonValidationMessages");
             var error = diagnostics.getItems().stream().filter(message -> message.code().equals("COA_SUBTYPE_INCOMPATIBLE")).findFirst().orElseThrow();
             diagnostics.getSelectionModel().select(error);
             button("coaReviewShowDiagnosticAccount").fire();
-            stage.getScene().getRoot().applyCss();
-            stage.getScene().getRoot().layout();
+            layoutChart();
             assertEquals("9300", field("coaReviewCode").getText());
             assertEquals("Net assets proposal", field("coaReviewName").getText());
             return null;
         });
     }
 
+    private void layoutChart()
+    {
+        var root = chartStage.getScene().getRoot();
+        root.applyCss();
+        root.layout();
+    }
+
+    private void assertReviewStaysInChartWindow()
+    {
+        var next = assertInstanceOf(Button.class, panel.root().lookup("#coaReviewNext"));
+        assertSame(chartStage.getScene(), next.getScene());
+        assertEquals(List.of(chartStage), Window.getWindows().stream()
+                .filter(Window::isShowing).filter(Stage.class::isInstance).map(Stage.class::cast)
+                .filter(window -> window.getOwner() == workspaceStage || window.getOwner() == chartStage)
+                .toList(), "Chart import review must stay in the existing Chart of Accounts window");
+    }
+
     private void edit(int row)
     {
         proposals().getSelectionModel().clearAndSelect(row);
         button("coaReviewEdit").fire();
-        stage.getScene().getRoot().applyCss();
-        stage.getScene().getRoot().layout();
+        layoutChart();
     }
 
     private void await(BooleanSupplier condition) throws Exception
@@ -820,8 +831,7 @@ class CoaJsonReviewPaneTest
         long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(40);
         while (!FxTestSupport.onFx(() ->
         {
-            stage.getScene().getRoot().applyCss();
-            stage.getScene().getRoot().layout();
+            layoutChart();
             return condition.getAsBoolean();
         }))
         {

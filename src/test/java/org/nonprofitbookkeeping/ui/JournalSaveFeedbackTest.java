@@ -139,10 +139,11 @@ class JournalSaveFeedbackTest
         clickSave();
         await(() -> !saveButton().isDisabled());
         assertEquals(before + 1, transactions(), "The real service committed before checking completion feedback");
-        await(() -> ((Label) window.panelHost().activeRoot().lookup("#journalWorkspaceStatusLabel")).getText().startsWith("Loaded "));
+        await(() -> ((Label) FxTestSupport.findById(window.panelHost().activeRoot(), "journalRegisterStatus")).getText().startsWith("Loaded "));
         FxTestSupport.onFx(() ->
         {
             assertTrue(footer().getText().startsWith("Saved new transaction #"), footer().getText());
+            assertEquals(footer().getText(), ((Label) window.panelHost().activeRoot().lookup("#journalWorkspaceStatusLabel")).getText());
             assertEquals(footer().getText(), footer().getTooltip().getText());
             assertFalse(window.panelHost().dirtyPanelTitles().contains("Journal"));
             line(0).setDebit("125.00"); line(1).setCredit("125.00");
@@ -253,6 +254,8 @@ class JournalSaveFeedbackTest
             var goToLine = (Button) window.panelHost().activeRoot().lookup("#journalGoToInvalidLine");
             assertTrue(goToLine.isVisible());
             goToLine.fire();
+            assertEquals("Entry Lines", ((TabPane) window.panelHost().activeRoot().lookup("#journalWorkPanes"))
+                    .getSelectionModel().getSelectedItem().getText());
             assertEquals(0, lines().getSelectionModel().getSelectedIndex());
             assertFalse(saveButton().isDisabled());
             assertTrue(window.panelHost().dirtyPanelTitles().contains("Journal"));
@@ -346,7 +349,8 @@ class JournalSaveFeedbackTest
     @SuppressWarnings("unchecked")
     private TableView<JournalWorkspacePanel.EditorLine> lines()
     {
-        return (TableView<JournalWorkspacePanel.EditorLine>) window.panelHost().activeRoot().lookup("#journalWorkspaceEntryLineTable");
+        return (TableView<JournalWorkspacePanel.EditorLine>) FxTestSupport.findById(
+                window.panelHost().activeRoot(), "journalWorkspaceEntryLineTable");
     }
 
     private JournalWorkspacePanel.EditorLine line(int index)

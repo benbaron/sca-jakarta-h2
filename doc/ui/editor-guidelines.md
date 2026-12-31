@@ -84,7 +84,7 @@ The Journal workspace contains:
 4. An Additional Details region containing only transaction fields currently backed by H2 services.
 5. Persisted supplemental-detail regions for Receivable, Payable, Prepaid Expense, Deferred Revenue, Other Asset, and Other Liability.
 
-P29-S2 replaces the nested editor with four named work panes: **Journal** (filters/register), **Entry** (header/entry lines), **Additional Details** (form), and **Supplemental Details** (selected supplemental kind). New and Edit open Entry. Each pane shows at most two major sections. Every pane has an overflow viewport, forms retain their scrollers and each table retains independent horizontal/vertical scrolling. Moving between work panes preserves the same draft and full-transaction Save operation. The old overall editor scroll and nested editor dividers are retired.
+The Journal destination opens one resizable window with five tabs. **Journal** holds the transaction register and filters. **Entry** holds the date, memo, totals, and validation. **Entry Lines** holds the accounting grid and line actions. **Additional Details** and **Supplemental Details** share the same draft. New and Edit open Entry. New Entry, Save Entry, and save feedback are available throughout the window. Every pane has an overflow viewport, and each table retains independent horizontal and vertical scrolling.
 
 Divider positions and table state are remembered for the active company through `CompanyUiPreferencesService`. Table state includes column width, column order, sort direction, and multi-column sort priority. `JournalWorkspaceCompliancePanel` is the sole persistence owner for this state; `JournalWorkspacePanel` provides only default geometry and table configuration and must not read or write Java `Preferences` or any second UI-state store. Every table uses unconstrained resizing and every column remains sortable, resizable, and reorderable.
 
@@ -123,7 +123,7 @@ Manual validation:
 1. Create or select a disposable database.
 2. Run **File -> Database -> Create / Refresh Sample Company Data**.
 3. Open **Journal** and confirm account, fund, budget category, activity, merchant, and counterparty choices are populated.
-4. At laptop width, visit all four Journal work panes, reduce the window size, and confirm all controls remain reachable with the scrollbars and available dividers.
+4. At laptop width, visit all five tabs in the Journal window, reduce the window size, and confirm all controls remain reachable with the scrollbars and available dividers.
 5. Confirm Journal, entry-line, and every supplemental table scroll independently in both directions when content exceeds the viewport.
 6. Reorder and resize columns, apply single- and multi-column sorts, reopen the company, and confirm the state is restored.
 7. Enter and save a balanced transaction with supplemental details.

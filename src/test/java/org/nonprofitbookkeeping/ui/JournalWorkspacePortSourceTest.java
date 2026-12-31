@@ -56,7 +56,6 @@ class JournalWorkspacePortSourceTest
     {
         String source = Files.readString(Path.of("src/main/java/org/nonprofitbookkeeping/ui/JournalWorkspaceCompliancePanel.java"));
 
-        assertTrue(source.contains("installOverallEditorScroll"));
         String panes = Files.readString(Path.of("src/main/java/org/nonprofitbookkeeping/ui/WorkPaneTabs.java"));
         String viewport = Files.readString(Path.of("src/main/java/org/nonprofitbookkeeping/ui/PanelViewport.java"));
         assertTrue(panes.contains("content instanceof javafx.scene.control.ScrollPane"));
@@ -72,7 +71,7 @@ class JournalWorkspacePortSourceTest
         assertTrue(source.contains("restoreTableState"));
         assertTrue(source.contains("installTableStatePersistence"));
         assertTrue(source.contains("markCompanyStateOwned(table)"));
-        assertTrue(source.contains("journalWorkspaceEditorSplit"));
+        assertTrue(source.contains("journalWorkspaceFiltersSplit"));
         assertTrue(source.contains("installDividerState"));
         assertTrue(source.contains("CompanyUiFormat"));
         assertTrue(source.contains("CompanyUiPreferencesService"));

@@ -23,7 +23,6 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Separator;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -109,6 +108,7 @@ public final class JournalWorkspacePanel implements AppPanel
     private final ComboBox<TransactionLineEditorModel.Option> payeeBox = new ComboBox<>();
     private final ComboBox<TransactionLineEditorModel.Option> bankAccountBox = new ComboBox<>();
     private final Label status = new Label("Journal is ready.");
+    private final Label registerStatus = new Label();
     private final ErrorAction reconciliationRepair = new ErrorAction("journalProtectedReconciliation");
     private final ErrorAction entryReconciliationRepair = new ErrorAction("journalEntryProtectedReconciliation");
     private final javafx.scene.control.Hyperlink closedRangeLink = PeriodCloseNavigation.failureLink("journalClosedRangeLink");
@@ -129,8 +129,9 @@ public final class JournalWorkspacePanel implements AppPanel
     private final Button deleteButton = new Button("Delete");
     private final Button removeLineButton = new Button("Remove Line");
     private final Button drillReconciliationButton = new Button("Open Selected Line Reconciliation");
+    private static final int ENTRY_PANE = 1;
+    private static final int ENTRY_LINES_PANE = 2;
     private final WorkPaneTabs workPanes = new WorkPaneTabs("journalWorkPanes");
-    private final SplitPane editorSplit = new SplitPane();
     private final TabPane supplementalTabs = new TabPane();
     private final Map<SupplementalKind, CheckBox> supplementalSelections = new EnumMap<>(SupplementalKind.class);
     private final Map<SupplementalKind, TableView<SupplementalRow>> supplementalTables = new EnumMap<>(SupplementalKind.class);
@@ -163,22 +164,23 @@ public final class JournalWorkspacePanel implements AppPanel
         Node additionalDetails = buildAdditionalDetailsRegion();
         Node supplementalDetails = buildSupplementalRegion();
 
-        editorSplit.setId("journalWorkspaceEditorSplit");
-        editorSplit.setOrientation(Orientation.VERTICAL);
-        editorSplit.getItems().setAll(entryHeaderRegion, lineRegion);
-        editorSplit.setDividerPositions(0.38);
-        editorSplit.setMinSize(0, 500);
-
         SplitPane register = new SplitPane(workspaceHeader, journalRegion);
         register.setId("journalWorkspaceFiltersSplit");
         register.setOrientation(Orientation.VERTICAL);
         register.setDividerPositions(0.30);
         register.setMinSize(0, 0);
         workPanes.addPane("Journal", register)
-                .addPane("Entry", editorSplit)
+                .addPane("Entry", entryHeaderRegion)
+                .addPane("Entry Lines", lineRegion)
                 .addPane("Additional Details", additionalDetails)
                 .addPane("Supplemental Details", supplementalDetails);
+        root.setTop(new FlowPane(8, 6, newButton, saveButton));
         root.setCenter(workPanes);
+        status.setWrapText(true);
+        var remedies = new FlowPane(8, 4, closedRangeLink, reconciliationRepair);
+        remedies.visibleProperty().bind(closedRangeLink.visibleProperty().or(reconciliationRepair.visibleProperty()));
+        remedies.managedProperty().bind(remedies.visibleProperty());
+        root.setBottom(new VBox(4, status, remedies));
 
         configureEditorListeners();
         loadReferenceData();
@@ -220,7 +222,7 @@ public final class JournalWorkspacePanel implements AppPanel
                 new RowActions.Action("Open Journal Entry", () -> loadTransactionIntoEditor(row.transactionId(), true)),
                 RowActions.copy("Copy Transaction #", row.transactionId())));
         javafx.scene.layout.FlowPane actions = new javafx.scene.layout.FlowPane(8, 6,
-                newButton, editButton, saveButton, deleteButton, refreshButton, rowActions);
+                editButton, deleteButton, refreshButton, rowActions);
         actions.setAlignment(Pos.CENTER_LEFT);
 
         applyFilters.setOnAction(event -> reloadJournal());
@@ -259,7 +261,9 @@ public final class JournalWorkspacePanel implements AppPanel
             reconciliationRepair.clear();
             ErrorAction.mark(status, false);
         });
-        VBox header = new VBox(6, title, filters, actions, status, new javafx.scene.layout.FlowPane(8, 4, closedRangeLink, reconciliationRepair), new Separator());
+        registerStatus.setId("journalRegisterStatus");
+        registerStatus.setWrapText(true);
+        VBox header = new VBox(6, title, filters, actions, registerStatus);
         ScrollPane headerScroll = scrollable(header, true);
         headerScroll.setId("journalWorkspaceFiltersScroll");
         headerScroll.setPrefHeight(155);
@@ -402,6 +406,7 @@ public final class JournalWorkspacePanel implements AppPanel
         {
             int row = lineTable.getItems().indexOf(invalidLine);
             if (row < 0) return;
+            workPanes.getSelectionModel().select(ENTRY_LINES_PANE);
             var column = lineTable.getColumns().stream().filter(value -> invalidColumn.equals(value.getId()))
                     .findFirst().orElse(null);
             lineTable.getSelectionModel().clearAndSelect(row);
@@ -415,7 +420,10 @@ public final class JournalWorkspacePanel implements AppPanel
             entryReconciliationRepair.clear();
             ErrorAction.mark(validationMessage, false);
         });
-        VBox content = new VBox(8, editorMode, form, totals, validationMessage, goToInvalidLine, entryReconciliationRepair);
+        Button openLines = new Button("Open Entry Lines");
+        openLines.setId("journalOpenEntryLines");
+        openLines.setOnAction(event -> workPanes.getSelectionModel().select(ENTRY_LINES_PANE));
+        VBox content = new VBox(8, editorMode, form, totals, openLines, validationMessage, goToInvalidLine, entryReconciliationRepair);
         content.setPadding(new Insets(6));
         content.setMinSize(Region.USE_PREF_SIZE, 0);
         ScrollPane scroll = scrollable(content, true);
@@ -432,7 +440,7 @@ public final class JournalWorkspacePanel implements AppPanel
         drillReconciliationButton.setOnAction(event -> openSelectedLineReconciliation());
         removeLineButton.setOnAction(event -> removeSelectedLine());
         ToolBar tools = new ToolBar(addLine, duplicateLine, removeLineButton, drillReconciliationButton);
-        VBox region = new VBox(6, sectionHeading("Entry Lines"), tools, buildTaggingControls(), lineTable);
+        VBox region = new VBox(6, tools, buildTaggingControls(), lineTable);
         region.setPadding(new Insets(4));
         region.setMinSize(0, Region.USE_COMPUTED_SIZE);
         lineTable.setMinHeight(100);
@@ -739,7 +747,7 @@ public final class JournalWorkspacePanel implements AppPanel
         addDetailField(grid, 7, "Incoming check / transfer date", informationIncomingDate);
 
         bankAccountBox.setTooltip(new javafx.scene.control.Tooltip("Header bank context only. Enter payment method and check details on each bank line."));
-        VBox content = new VBox(8, sectionHeading("Additional Details"), grid);
+        VBox content = new VBox(grid);
         content.setPadding(new Insets(4));
         content.setMinSize(0, 0);
         ScrollPane scroll = scrollable(content, true);
@@ -770,12 +778,10 @@ public final class JournalWorkspacePanel implements AppPanel
         supplementalTabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         updateSupplementalAvailability();
 
-        VBox content = new VBox(8,
-                sectionHeading("Supplemental Details"),
-                toggles,
-                supplementalTabs);
+        supplementalTabs.setMinHeight(260);
+        VBox content = new VBox(8, toggles, supplementalTabs);
         content.setPadding(new Insets(4));
-        content.setMinSize(0, 0);
+        content.setMinWidth(0);
         VBox.setVgrow(supplementalTabs, Priority.ALWAYS);
         return content;
     }
@@ -998,7 +1004,8 @@ public final class JournalWorkspacePanel implements AppPanel
 
     private void reloadJournal()
     {
-        status.setText("Loading journal transactions...");
+        ErrorAction.mark(registerStatus, false);
+        registerStatus.setText("Loading journal transactions...");
         Long centerId = requestedTransactionId != null ? requestedTransactionId : selectedTransactionId();
         long generation = ++journalGeneration;
         LocalDate from = fromDate.getValue(), through = toDate.getValue();
@@ -1014,10 +1021,14 @@ public final class JournalWorkspacePanel implements AppPanel
                     journalTable.getItems().setAll(rows);
                     centerJournalSelection(centerId);
                     requestedTransactionId = null;
-                    status.setText("Loaded " + rows.size() + " journal transaction(s).");
+                    registerStatus.setText("Loaded " + rows.size() + " journal transaction(s).");
                     updateActionState();
                 },
-                ex -> status.setText("Failed to load journal transactions: " + UiErrors.safeMessage(ex)));
+                ex -> {
+                    if (generation != journalGeneration) return;
+                    registerStatus.setText("Failed to load journal transactions: " + UiErrors.safeMessage(ex));
+                    ErrorAction.mark(registerStatus, true);
+                });
     }
 
     private void centerJournalSelection(Long transactionId)
@@ -1082,7 +1093,7 @@ public final class JournalWorkspacePanel implements AppPanel
         status.setText("New journal entry ready.");
         if (confirmDiscard)
         {
-            workPanes.getSelectionModel().select(1);
+            workPanes.getSelectionModel().select(ENTRY_PANE);
         }
     }
 
@@ -1110,7 +1121,7 @@ public final class JournalWorkspacePanel implements AppPanel
         }
         long generation = ++editorGeneration;
         status.setText("Loading transaction #" + transactionId + "...");
-        workPanes.getSelectionModel().select(1);
+        workPanes.getSelectionModel().select(ENTRY_PANE);
         UiAsync.run("journal-workspace-edit-" + transactionId,
                 () -> UiServiceRegistry.transactionEntry().load(transactionId),
                 view -> {
@@ -1228,6 +1239,7 @@ public final class JournalWorkspacePanel implements AppPanel
             String message = String.join(" ", result.errors());
             validationMessage.setText(message);
             showBalanceRemedy(command);
+            workPanes.getSelectionModel().select(ENTRY_PANE);
             publishSaveResult(false, "Save blocked: " + message);
             return;
         }
@@ -1271,7 +1283,7 @@ public final class JournalWorkspacePanel implements AppPanel
                         publishSaveResult(false, message);
                         PeriodCloseNavigation.showFailure(closedRangeLink, ex, operationScope.database());
                         BankImportNavigationContext.offerProtection(entryReconciliationRepair, ex, operationScope);
-                        if (entryReconciliationRepair.isVisible()) workPanes.getSelectionModel().select(1);
+                        if (entryReconciliationRepair.isVisible()) workPanes.getSelectionModel().select(ENTRY_PANE);
                         ErrorAction.mark(status, true);
                         ErrorAction.mark(validationMessage, true);
                     }
@@ -1318,6 +1330,7 @@ public final class JournalWorkspacePanel implements AppPanel
     {
         validationMessage.setText(failure.getMessage());
         ErrorAction.mark(validationMessage, true);
+        workPanes.getSelectionModel().select(ENTRY_PANE);
         if (failure instanceof EntryLineException line)
         {
             invalidLine = lineTable.getItems().get(line.row);
@@ -1924,9 +1937,8 @@ public final class JournalWorkspacePanel implements AppPanel
     {
         saveButton.setDisable(saveInProgress);
         newButton.setDisable(saveInProgress);
-        editorSplit.setDisable(saveInProgress);
-        workPanes.getTabs().get(2).getContent().setDisable(saveInProgress);
-        workPanes.getTabs().get(3).getContent().setDisable(saveInProgress);
+        workPanes.getTabs().subList(ENTRY_PANE, workPanes.getTabs().size())
+                .forEach(tab -> tab.getContent().setDisable(saveInProgress));
         editButton.setDisable(saveInProgress || journalTable.getSelectionModel().getSelectedItem() == null);
         deleteButton.setDisable(saveInProgress || (editTransactionId == null && journalTable.getSelectionModel().getSelectedItem() == null));
         removeLineButton.setDisable(lineTable.getSelectionModel().getSelectedItem() == null || lineTable.getItems().size() <= 2);

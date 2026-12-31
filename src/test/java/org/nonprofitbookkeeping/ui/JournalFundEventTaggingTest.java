@@ -106,6 +106,7 @@ class JournalFundEventTaggingTest
             stage = new Stage();
             stage.setScene(new Scene((javafx.scene.Parent) panel.root(), 900, 650));
             stage.show();
+            ((TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(2);
             return null;
         });
         await(() -> choices("journalSelectedEvent").getItems().size() == 2);
@@ -150,8 +151,7 @@ class JournalFundEventTaggingTest
             assertEquals("RELIEF", table().getItems().get(1).getFund().code());
             for (double width : new double[] {900, 600})
             {
-                ((javafx.scene.control.TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(1);
-                ((SplitPane) panel.root().lookup("#journalWorkspaceEditorSplit")).setDividerPositions(0.7);
+                ((javafx.scene.control.TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(2);
                 stage.setWidth(width);
                 panel.root().setStyle("-fx-font-size: " + (width == 600 ? 17 : 13) + "px;");
                 panel.root().applyCss();
@@ -164,14 +164,6 @@ class JournalFundEventTaggingTest
                 assertEquals(ScrollPane.ScrollBarPolicy.AS_NEEDED, tagging.getVbarPolicy());
                 assertTagActionsReachable(tagging);
             }
-            SplitPane split = (SplitPane) panel.root().lookup("#journalWorkspaceEditorSplit");
-            ScrollPane tags = (ScrollPane) panel.root().lookup("#journalTaggingScroll");
-            split.setDividerPositions(0.2);
-            ((javafx.scene.Parent) panel.root()).layout();
-            double smallHeight = tags.getHeight();
-            split.setDividerPositions(0.7);
-            ((javafx.scene.Parent) panel.root()).layout();
-            assertTrue(tags.getHeight() <= smallHeight, "Tags stay bounded while the entry/table region is resized");
             ((javafx.scene.control.TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(0);
             SplitPane filtersSplit = (SplitPane) panel.root().lookup("#journalWorkspaceFiltersSplit");
             ScrollPane filters = (ScrollPane) panel.root().lookup("#journalWorkspaceFiltersScroll");
@@ -183,7 +175,7 @@ class JournalFundEventTaggingTest
             ((javafx.scene.Parent) panel.root()).layout();
             assertTrue(filters.getHeight() > filterHeight + 10);
             assertEquals(ScrollPane.ScrollBarPolicy.AS_NEEDED, filters.getHbarPolicy());
-            ((javafx.scene.control.TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(1);
+            ((javafx.scene.control.TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(2);
             panel.root().applyCss();
             ((javafx.scene.Parent) panel.root()).layout();
             assertTrue(table().getColumns().get(0).getWidth() > table().getWidth(), "Saved wide column retained");
@@ -208,8 +200,7 @@ class JournalFundEventTaggingTest
             stage = new Stage();
             stage.setScene(new Scene((javafx.scene.Parent) panel.root(), 900, 900));
             stage.show();
-            ((TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(1);
-            ((SplitPane) panel.root().lookup("#journalWorkspaceEditorSplit")).setDividerPositions(0.25);
+            ((TabPane) panel.root().lookup("#journalWorkPanes")).getSelectionModel().select(2);
             panel.root().setStyle("-fx-font-size: 17px;");
             panel.root().applyCss();
             ((javafx.scene.Parent) panel.root()).layout();
