@@ -2,6 +2,7 @@ package org.nonprofitbookkeeping.service;
 
 import jakarta.persistence.EntityManager;
 import org.nonprofitbookkeeping.model.BankImportBatch;
+import org.nonprofitbookkeeping.model.BankStatementLine;
 import org.nonprofitbookkeeping.model.Company;
 import org.nonprofitbookkeeping.model.CompanyBankAccount;
 import org.nonprofitbookkeeping.model.TxnSplit;
@@ -13,6 +14,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** Read-only projections of configured accounts and the canonical journal; never a bank ledger. */
 public final class BankingWorkspaceQuery
@@ -46,6 +49,14 @@ public final class BankingWorkspaceQuery
     }
 
     public record StatementHeader(long batchId, String source, LocalDate start, LocalDate end, BigDecimal ending) { }
+    public record CheckbookRow(long transactionId, BigDecimal balance, BigDecimal net, LocalDate date,
+            LocalDate statementDate, String reference, String payee, String notes, String budget, String fund,
+            LocalDate clearedOn) { }
+
+    public record Checkbook(BigDecimal opening, BigDecimal ending, List<CheckbookRow> rows)
+    {
+        public Checkbook { rows = List.copyOf(rows); }
+    }
     private record Instrument(long transactionId, String method, String reference, LocalDate issuedOn) { }
     private final Jpa jpa;
 
@@ -132,16 +143,7 @@ public final class BankingWorkspaceQuery
         try (EntityManager em = jpa.em())
         {
             Company company = new CompanyOwnershipService(jpa).requireCompany(em, companyCode);
-            CompanyBankAccount account = em.find(CompanyBankAccount.class, configuredAccountId);
-            if (account == null || account.getCompany() == null
-                    || !Objects.equals(company.getId(), account.getCompany().getId()))
-            {
-                throw new IllegalArgumentException("Configured bank account belongs to another company or does not exist.");
-            }
-            if (account.getAccount() == null || account.getBank() == null)
-            {
-                throw new IllegalArgumentException("Select a configured bank account linked to a bank and ledger account.");
-            }
+            CompanyBankAccount account = requireBankAccount(em, company, configuredAccountId);
             List<TxnSplit> splits = em.createQuery("""
                     select s from TxnSplit s join fetch s.txn t left join fetch s.matchedBankStatementLine
                     where t.company = :company and s.account = :account and t.txnDate <= :through
@@ -179,6 +181,81 @@ public final class BankingWorkspaceQuery
             }
             return List.copyOf(result);
         }
+    }
+
+    public Checkbook checkbook(String companyCode, long configuredAccountId, LocalDate from, LocalDate through)
+    {
+        if (from == null || through == null || through.isBefore(from))
+            throw new IllegalArgumentException("Enter a valid From and To date range.");
+        try (EntityManager em = jpa.em())
+        {
+            var ownership = new CompanyOwnershipService(jpa);
+            Company company = ownership.requireCompany(em, companyCode);
+            var account = requireBankAccount(em, company, configuredAccountId).getAccount();
+            ownership.requireOwnedBy(company, account, "Configured bank ledger account");
+            BigDecimal priorActivity = em.createQuery("""
+                    select coalesce(sum(s.amountSigned), 0) from TxnSplit s
+                    where s.txn.company = :company and s.account = :account and s.txn.txnDate < :from
+                    """, BigDecimal.class).setParameter("company", company).setParameter("account", account)
+                    .setParameter("from", from).getSingleResult();
+            BigDecimal opening = Objects.requireNonNullElse(account.getOpeningBalance(), BigDecimal.ZERO).add(priorActivity);
+            var splits = em.createQuery("""
+                    select s from TxnSplit s join fetch s.txn t left join fetch t.payee
+                    join fetch s.fund left join fetch s.budgetCategory left join fetch s.matchedBankStatementLine
+                    where t.company = :company and t.txnDate between :from and :through
+                    and exists (select bank.id from TxnSplit bank where bank.txn = t and bank.account = :account)
+                    order by t.txnDate, t.id, s.id
+                    """, TxnSplit.class).setParameter("company", company).setParameter("account", account)
+                    .setParameter("from", from).setParameter("through", through).getResultList();
+
+            var transactions = new LinkedHashMap<Long, List<TxnSplit>>();
+            splits.forEach(split -> transactions.computeIfAbsent(split.getTxn().getId(), ignored -> new ArrayList<>()).add(split));
+            var rows = new ArrayList<CheckbookRow>();
+            BigDecimal balance = opening;
+            for (var group : transactions.values())
+            {
+                var txn = group.get(0).getTxn();
+                var bank = group.stream().filter(split -> account.getId().equals(split.getAccount().getId())).toList();
+                BigDecimal net = bank.stream().map(TxnSplit::getAmountSigned).reduce(BigDecimal.ZERO, BigDecimal::add);
+                balance = balance.add(net);
+                var information = txn.getInformation();
+                String reference = distinctText(bank, TxnSplit::getPaymentReference);
+                if (reference.isEmpty()) reference = Objects.requireNonNullElse(information.transferOrCheckReference(), "");
+                var statementDates = bank.stream().map(TxnSplit::getMatchedBankStatementLine).filter(Objects::nonNull)
+                        .map(BankingWorkspaceQuery::statementDate).filter(Objects::nonNull).distinct().toList();
+                LocalDate statementDate = statementDates.size() == 1 ? statementDates.get(0) : information.statementDate();
+                // A multi-line transaction clears when its last bank line clears.
+                LocalDate cleared = bank.stream().allMatch(s -> s.isBankCleared() && s.getBankClearedOn() != null)
+                        ? bank.stream().map(TxnSplit::getBankClearedOn).max(LocalDate::compareTo).orElse(null) : null;
+                rows.add(new CheckbookRow(txn.getId(), balance, net, txn.getTxnDate(), statementDate,
+                        reference, txn.getPayee() == null ? "" : txn.getPayee().getDisplayName(), txn.getMemo(),
+                        distinctText(group, s -> s.getBudgetCategory() == null ? null : s.getBudgetCategory().getName()),
+                        distinctText(group, s -> s.getFund().getName()), cleared));
+            }
+            return new Checkbook(opening, balance, rows);
+        }
+    }
+
+    private static CompanyBankAccount requireBankAccount(EntityManager em, Company company, long id)
+    {
+        CompanyBankAccount account = em.find(CompanyBankAccount.class, id);
+        if (account == null || account.getCompany() == null
+                || !Objects.equals(company.getId(), account.getCompany().getId()))
+            throw new IllegalArgumentException("Configured bank account belongs to another company or does not exist.");
+        if (account.getAccount() == null || account.getBank() == null)
+            throw new IllegalArgumentException("Select a configured bank account linked to a bank and ledger account.");
+        return account;
+    }
+
+    private static String distinctText(List<TxnSplit> splits, Function<TxnSplit, String> value)
+    {
+        return splits.stream().map(value).filter(text -> text != null && !text.isBlank()).distinct()
+                .collect(Collectors.joining(", "));
+    }
+
+    private static LocalDate statementDate(BankStatementLine line)
+    {
+        return line.getPostedDate() == null ? line.getTransactionDate() : line.getPostedDate();
     }
 
     private static Long statementId(TxnSplit split)

@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 /** Coordinates cross-panel navigation and one-time context handoff. */
 final class DrillThroughCoordinator
 {
+    static final String JOURNAL_VIEW_PREFIX = "View transaction Txn #";
     private static final AtomicReference<String> CONTEXT = new AtomicReference<>();
     private static final Map<AppPanelId, String> PANEL_CONTEXT = new ConcurrentHashMap<>();
     private static final Map<AppPanelId, ImportAddSuggestion> IMPORT_ADD_CONTEXT = new ConcurrentHashMap<>();
@@ -40,6 +41,11 @@ final class DrillThroughCoordinator
     static void openTransactionEditorWithContext(String context)
     {
         openPanelWithContext(AppPanelId.JOURNAL_PANE, context);
+    }
+
+    static void viewJournalEntry(long id)
+    {
+        openPanelWithContext(AppPanelId.JOURNAL_PANE, JOURNAL_VIEW_PREFIX + id);
     }
 
     static void openPanelWithContext(AppPanelId requestedPanelId, String context)

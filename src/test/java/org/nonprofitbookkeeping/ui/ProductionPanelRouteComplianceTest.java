@@ -106,7 +106,8 @@ class ProductionPanelRouteComplianceTest
                 stageRef.set(stage);
                 stage.setScene(scene);
                 stage.show();
-                Set<AppPanelId> ownedRoutes = EnumSet.of(AppPanelId.JOURNAL_PANE, AppPanelId.CHART_OF_ACCOUNTS, AppPanelId.COUNTERPARTIES,
+                Set<AppPanelId> ownedRoutes = EnumSet.of(AppPanelId.JOURNAL_PANE, AppPanelId.CHECKBOOK_LEDGER,
+                        AppPanelId.CHART_OF_ACCOUNTS, AppPanelId.COUNTERPARTIES,
                         AppPanelId.MERCHANTS, AppPanelId.BANKING, AppPanelId.BUDGET_CATEGORIES, AppPanelId.ASSETS_REGISTER,
                         AppPanelId.INVENTORY, AppPanelId.APPROVAL_AUDIT, AppPanelId.FUNDS, AppPanelId.FUND_TRANSFERS);
                 for (AppPanelId panelId : canonicalRoutes)

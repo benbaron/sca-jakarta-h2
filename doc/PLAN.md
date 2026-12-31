@@ -1,17 +1,35 @@
 ---
-plan_version: 618
+plan_version: 619
 active_phase: P29
-active_slice: P29-C21
+active_slice: P29-C22
 active_status: VERIFYING
-active_branch: codex/P29-C21-journal-master-window
-active_pull_request: 483
-active_head: 654f9fafb250fe950eaec1078b12999037c84f4a
-next_action: "Check the new Maven PR Tests run on PR #483 after correcting the Chart of Accounts review fixture."
+active_branch: codex/P29-C22-checkbook-ledger
+active_pull_request: 484
+active_head: f859f60b54a4cc13075d967d38af7163de283917
+next_action: "Check Maven PR Tests on PR #484 and resolve any failures before merge."
 ---
 
 # SCA Bookkeeping Program — Codex Execution Plan
 
-### P29-C21 Journal master window
+### P29-C22 Checkbook Ledger
+
+Add a resizable Checkbook Ledger destination based on the approved worksheet
+mockup. Each account has its own register, switched by the bank account selector.
+Include an entry when a debit or credit line uses the selected ledger account.
+Display running balance before net amount. Show a clearing date when all of that
+account's lines in the transaction have cleared. Double-click inspects the saved
+entry in Journal while keeping the current Journal draft. The row menu offers
+editing to users with bookkeeping write access.
+
+All 16 focused tests passed under Xvfb. Coverage includes account switching,
+vendor entries, exclusion of entries with only a bank header, clearing dates,
+search without rebasing balances, and both Journal row actions.
+Java 17 `mvn clean verify` passed with zero failures or errors. Surefire
+reported 1,474 tests with 252 headless skips. Commit `f859f60b` is based on
+`d031d8de` and published in [PR #484](https://github.com/benbaron/sca-jakarta-h2/pull/484).
+GitHub CI is pending.
+
+### P29-C21 Journal master window (merged in PR #483)
 
 Open one resizable Journal window from navigation and the legacy Journal routes.
 Keep Entry as a form. Move the accounting grid and its commands to Entry Lines.
@@ -30,7 +48,7 @@ failed in Run Import workflows and task lifecycle. The Chart of Accounts review
 fixture applied CSS and layout to the main workspace after Chart of Accounts
 had opened in its own window. The fixture now lays out, resizes, and verifies
 the review in the owned Chart of Accounts window. All 16 review tests passed
-under Xvfb. The new GitHub run is pending.
+under Xvfb before merge.
 
 ### P29-C20 Open maintenance workspaces directly (merged in PR #482)
 

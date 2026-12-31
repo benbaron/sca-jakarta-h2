@@ -13,6 +13,7 @@ public enum AppPanelId
 
     /** Canonical identifier for the unified Journal workspace. */
     JOURNAL_PANE,
+    CHECKBOOK_LEDGER,
 
     /** Compatibility route to the Accounting tab in Events / Activities. */
     EVENT_ACCOUNTING,

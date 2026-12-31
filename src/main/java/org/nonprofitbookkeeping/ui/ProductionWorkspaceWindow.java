@@ -345,11 +345,13 @@ public class ProductionWorkspaceWindow extends BorderPane
         dashboard.setOnAction(event -> openPanel(AppPanelId.DASHBOARD));
         MenuItem journal = new MenuItem("Journal");
         journal.setOnAction(event -> openPanel(AppPanelId.JOURNAL_PANE));
+        MenuItem checkbook = new MenuItem("Checkbook Ledger");
+        checkbook.setOnAction(event -> openPanel(AppPanelId.CHECKBOOK_LEDGER));
         MenuItem administration = new MenuItem("Administration");
         administration.setOnAction(event -> openPanel(AppPanelId.SETTINGS));
         MenuItem help = new MenuItem("Help");
         help.setOnAction(event -> openPanel(AppPanelId.HELP));
-        destinationsMenu.getItems().addAll(dashboard, journal, administration, help);
+        destinationsMenu.getItems().addAll(dashboard, journal, checkbook, administration, help);
 
         MenuBar menuBar = new MenuBar(file, workspaceMenu, destinationsMenu, view);
         menuBar.setId("productionMenuBar");

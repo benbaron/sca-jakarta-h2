@@ -83,6 +83,7 @@ public final class JournalWorkspacePanel implements AppPanel
     private static final String JOURNAL_TABLE_ID = "journalWorkspaceJournalTable";
     private static final String LINE_TABLE_ID = "journalWorkspaceEntryLineTable";
     private final BorderPane root = new BorderPane();
+    private final BorderPane journal = new BorderPane();
     private final TableView<JournalTransactionRow> journalTable = new TableView<>();
     private final TableView<EditorLine> lineTable = new TableView<>();
     private final DatePicker fromDate = new DatePicker();
@@ -140,6 +141,7 @@ public final class JournalWorkspacePanel implements AppPanel
 
     private TransactionLineEditorModel.ReferenceData referenceData = emptyReferenceData();
     private Long editTransactionId;
+    private Long inspectedId;
     private Long requestedTransactionId;
     private boolean dirty;
     private boolean loading;
@@ -174,13 +176,14 @@ public final class JournalWorkspacePanel implements AppPanel
                 .addPane("Entry Lines", lineRegion)
                 .addPane("Additional Details", additionalDetails)
                 .addPane("Supplemental Details", supplementalDetails);
-        root.setTop(new FlowPane(8, 6, newButton, saveButton));
-        root.setCenter(workPanes);
+        journal.setTop(new FlowPane(8, 6, newButton, saveButton));
+        journal.setCenter(workPanes);
         status.setWrapText(true);
         var remedies = new FlowPane(8, 4, closedRangeLink, reconciliationRepair);
         remedies.visibleProperty().bind(closedRangeLink.visibleProperty().or(reconciliationRepair.visibleProperty()));
         remedies.managedProperty().bind(remedies.visibleProperty());
-        root.setBottom(new VBox(4, status, remedies));
+        journal.setBottom(new VBox(4, status, remedies));
+        root.setCenter(journal);
 
         configureEditorListeners();
         loadReferenceData();
@@ -1119,6 +1122,7 @@ public final class JournalWorkspacePanel implements AppPanel
         {
             return;
         }
+        closeInspection();
         long generation = ++editorGeneration;
         status.setText("Loading transaction #" + transactionId + "...");
         workPanes.getSelectionModel().select(ENTRY_PANE);
@@ -1134,6 +1138,31 @@ public final class JournalWorkspacePanel implements AppPanel
                     status.setText("Loaded transaction #" + view.id() + " for editing.");
                 },
                 ex -> status.setText("Could not load transaction #" + transactionId + ": " + UiErrors.safeMessage(ex)));
+    }
+
+    private void inspect(long transactionId)
+    {
+        var scope = CoaJsonReviewPane.Scope.current();
+        var service = UiServiceRegistry.transactionEntry();
+        var format = CompanyUiFormat.activeCompany();
+        var inspection = new JournalEntryInspection(transactionId, this::closeInspection,
+                () -> loadTransactionIntoEditor(transactionId, true));
+        inspectedId = transactionId;
+        root.setCenter(inspection);
+        capabilitiesChanged.run();
+        UiAsync.run("journal-inspection", () -> service.load(transactionId), view -> {
+            if (root.getCenter() == inspection && scope.currentScope()) inspection.display(view, format);
+        }, failure -> {
+            if (root.getCenter() == inspection && scope.currentScope()) inspection.showError(failure);
+        });
+    }
+
+    private void closeInspection()
+    {
+        if (inspectedId == null) return;
+        inspectedId = null;
+        root.setCenter(journal);
+        capabilitiesChanged.run();
     }
 
     private void applyTransactionView(TransactionView view)
@@ -2012,6 +2041,7 @@ public final class JournalWorkspacePanel implements AppPanel
     @Override
     public java.util.Set<AppCommand> commandCapabilities()
     {
+        if (inspectedId != null) return java.util.Set.of();
         if (saveInProgress)
         {
             return AppPanel.capabilities(AppCommand.POST_VALIDATE);
@@ -2061,14 +2091,19 @@ public final class JournalWorkspacePanel implements AppPanel
     @Override
     public void onPanelShown()
     {
+        String context = DrillThroughCoordinator.consumeContext(AppPanelId.JOURNAL_PANE);
+        Long transactionId = transactionIdFromContext(context);
+        if (transactionId != null && context.startsWith(DrillThroughCoordinator.JOURNAL_VIEW_PREFIX))
+        {
+            inspect(transactionId);
+            return;
+        }
         if (saveInProgress)
         {
             status.setText(saveUnavailableReason());
             return;
         }
         loadReferenceData();
-        String context = DrillThroughCoordinator.consumeContext(AppPanelId.JOURNAL_PANE);
-        Long transactionId = transactionIdFromContext(context);
         if (transactionId != null)
         {
             requestedTransactionId = transactionId;
@@ -2095,6 +2130,7 @@ public final class JournalWorkspacePanel implements AppPanel
     @Override
     public Optional<JournalSelection> activeJournalSelection()
     {
+        if (inspectedId != null) return Optional.of(new JournalSelection(inspectedId, "Journal"));
         Long transactionId = selectedTransactionId();
         if (transactionId == null)
         {
