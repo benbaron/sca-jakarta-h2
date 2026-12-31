@@ -46,6 +46,7 @@ public final class PanelFactory
                                 services.context()::activeCompanyCode, services::bankConfigurationService,
                                 services.bankStatementExportActions(), services::reviewedStatementAcceptanceService,
                                 services::transactionReferenceDataService)));
+        factories.put(AppPanelId.CHECKBOOK_LEDGER, () -> new CheckbookLedgerPanel(services::bankingWorkspaceQuery));
 
     }
 
@@ -76,6 +77,7 @@ public final class PanelFactory
     {
         factories.put(AppPanelId.DASHBOARD, dashboardFactory);
         factories.put(AppPanelId.JOURNAL_PANE, JournalWorkspaceCompliancePanel::new);
+        factories.put(AppPanelId.CHECKBOOK_LEDGER, () -> new CheckbookLedgerPanel(UiServiceRegistry::bankingWorkspaceQuery));
         factories.putIfAbsent(AppPanelId.BANKING, BankingWorkspacePanel::new);
         factories.put(AppPanelId.BUDGET_EDITOR, BudgetEditorPanel::new);
         factories.put(AppPanelId.BUDGET_VS_ACTUAL, BudgetVsActualPanel::new);

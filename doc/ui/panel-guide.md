@@ -61,6 +61,22 @@ and credits. Check the totals and validation in Entry. **Save Entry** is availab
 on every tab and saves Entry, Entry Lines, Additional Details, and Supplemental
 Details together.
 
+## Checkbook Ledger
+
+Open **Checkbook Ledger** from Accounting navigation, select a bank account, and
+choose the date range. Each account has its own register. An entry appears when
+one of its debit or credit lines uses the selected bank account. The payee can be
+a vendor, donor, or other counterparty. **Running balance** comes before **Net amount**.
+The opening balance includes the account's ledger opening and activity before From.
+The ending balance includes all activity through To. Search by payee, memo, or
+check or transfer number to narrow the rows while keeping those balances.
+
+**Cleared** is the clearing date from reconciliation. A blank means the bank
+activity has yet to clear in full. **Statement date** is a separate field.
+Double-click a row or press Enter to view its saved entry in Journal. To edit,
+right-click and select **Edit Journal Entry**. The same commands are available
+from **Row actions**.
+
 ## Journal: Fund and Event assignments
 
 Select one or more entry lines, search for a Fund or Event by name/code, and use

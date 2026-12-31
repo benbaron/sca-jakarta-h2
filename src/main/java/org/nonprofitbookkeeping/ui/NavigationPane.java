@@ -50,6 +50,7 @@ public class NavigationPane extends VBox
 
         section(content, "ACCOUNTING");
         addItem(content, AppPanelId.JOURNAL_PANE, "Journal", UiIcons.Glyph.LEDGER);
+        addItem(content, AppPanelId.CHECKBOOK_LEDGER, "Checkbook Ledger", UiIcons.Glyph.BANK);
         addItem(content, AppPanelId.COUNTERPARTIES, "Payees / Counterparties", UiIcons.Glyph.ACCOUNTS);
         addItem(content, AppPanelId.MERCHANTS, "Merchants", UiIcons.Glyph.ACCOUNTS);
         addItem(content, AppPanelId.MERCHANT_SETTLEMENT_ASSISTANT, "Merchant Settlement Assistant", UiIcons.Glyph.CREDIT_CARD);
